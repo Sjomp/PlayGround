@@ -51,6 +51,10 @@ function drawBase(g, world) {
   softBlob(g, 3480, 690, 520, 390, 'rgba(96,166,170,0.28)');
   softBlob(g, 2120, 280, 760, 290, 'rgba(198,204,106,0.38)');
   softBlob(g, 1160, 300, 500, 340, 'rgba(136,176,104,0.3)');
+  softBlob(g, 4380, 2480, 560, 760, 'rgba(160,195,128,0.35)');
+  softBlob(g, 4300, 3300, 520, 300, 'rgba(238,214,158,0.3)');
+  softBlob(g, 2180, 3290, 980, 300, 'rgba(146,196,124,0.32)');
+  softBlob(g, 760, 3310, 720, 330, 'rgba(132,184,112,0.3)');
 
   const rng = mulberry32(5511);
   for (let i = 0; i < 150; i++) {
@@ -659,15 +663,20 @@ function drawWater(g, world, rng) {
       fillEllipse(g, bx - 1.5, by - 1.5, 1.8, 1.5, 'rgba(255,255,255,.55)');
     }
   }
-  // ---- Ocean on the east edge ----
+  // ---- Ocean on the east and south coast ----
   const ocean = world.water.find((w) => w.kind === 'poly');
   if (ocean) {
-    // beach strip following the shoreline
+    // The last two polygon points close the ocean off the right edge of the world.
+    const shoreCount = ocean.pts.length - 2;
+    const traceShore = () => {
+      g.beginPath();
+      g.moveTo(ocean.pts[0][0], ocean.pts[0][1]);
+      for (let i = 1; i < shoreCount; i++) g.lineTo(ocean.pts[i][0], ocean.pts[i][1]);
+    };
+    // beach strip following the whole shoreline
     g.save();
     g.lineJoin = 'round'; g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(ocean.pts[0][0], ocean.pts[0][1]);
-    for (let i = 1; i <= 10; i++) g.lineTo(ocean.pts[i][0], ocean.pts[i][1]);
+    traceShore();
     g.strokeStyle = 'rgba(235,219,180,.55)'; g.lineWidth = 62; g.stroke();
     g.strokeStyle = '#ecdbb2'; g.lineWidth = 46; g.stroke();
     g.restore();
@@ -676,12 +685,12 @@ function drawWater(g, world, rng) {
     g.moveTo(ocean.pts[0][0], ocean.pts[0][1]);
     for (let i = 1; i < ocean.pts.length; i++) g.lineTo(ocean.pts[i][0], ocean.pts[i][1]);
     g.closePath();
-    const og = g.createLinearGradient(3800, 100, 4000, 1700);
+    const og = g.createLinearGradient(3900, 100, 4500, 3100);
     og.addColorStop(0, '#5bb8d0'); og.addColorStop(0.45, '#3e9dbf'); og.addColorStop(1, '#287fa4');
     g.fillStyle = og; g.fill();
     g.clip();
-    for (let i = 0; i < 46; i++) {
-      const y = 80 + rng() * 1720, x = 3800 + rng() * 240, len = 20 + rng() * 46;
+    for (let i = 0; i < 96; i++) {
+      const y = 80 + rng() * 3440, x = 3850 + rng() * 860, len = 20 + rng() * 46;
       g.strokeStyle = `rgba(232,252,255,${0.12 + rng() * 0.22})`;
       g.lineWidth = 2;
       g.lineCap = 'round';
@@ -690,17 +699,15 @@ function drawWater(g, world, rng) {
     g.restore();
     // foam at the shoreline
     g.save();
-    g.beginPath();
-    g.moveTo(ocean.pts[0][0], ocean.pts[0][1]);
-    for (let i = 1; i <= 10; i++) g.lineTo(ocean.pts[i][0], ocean.pts[i][1]);
+    traceShore();
     g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 5; g.lineCap = 'round'; g.stroke();
     g.strokeStyle = 'rgba(220,250,250,.32)'; g.lineWidth = 12; g.stroke();
     g.restore();
     // scattered shells on the beach
-    for (let i = 0; i < 34; i++) {
-      const t = 0.05 + rng() * 0.9;
-      const seg = Math.min(9, Math.floor(t * 10));
-      const u = t * 10 - seg;
+    for (let i = 0; i < 58; i++) {
+      const t = 0.03 + rng() * 0.94;
+      const seg = Math.min(shoreCount - 2, Math.floor(t * (shoreCount - 1)));
+      const u = t * (shoreCount - 1) - seg;
       const px = lerp(ocean.pts[seg][0], ocean.pts[seg + 1][0], u) - 24 - rng() * 22;
       const py = lerp(ocean.pts[seg][1], ocean.pts[seg + 1][1], u) + (rng() - 0.5) * 20;
       fillEllipse(g, px, py, 2.6, 1.7, pick(rng, ['#fff3e2', '#f7d9c4', '#fff8ea']), rng() * 2);
@@ -1097,13 +1104,14 @@ function drawPaved(g, world, rng) {
       g.strokeStyle = 'rgba(34,40,47,.45)'; g.lineWidth = 3; g.stroke();
       roundRectPath(g, a.x + 5, a.y + 5, a.w - 10, a.h - 10, Math.max(2, a.r - 4));
       g.strokeStyle = 'rgba(246,240,224,.45)'; g.lineWidth = 2; g.setLineDash([12, 8]); g.stroke(); g.setLineDash([]);
-      if (a.id === 'truckbay') {
+      if (a.id === 'truckbay' || a.id.startsWith('yard')) {
+        const lx = a.id.startsWith('yard') ? a.x + 42 : a.x + 28;
         g.font = '700 11px Fredoka, sans-serif';
         g.fillStyle = 'rgba(255,232,171,.88)';
         g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText('DEPOT', a.x + 28, a.y + 15);
+        g.fillText('DEPOT', lx, a.y + 15);
         g.strokeStyle = 'rgba(255,232,171,.8)'; g.lineWidth = 2.2; g.lineCap = 'round'; g.lineJoin = 'round';
-        g.beginPath(); g.moveTo(a.x + 30, a.y + 31); g.lineTo(a.x + 52, a.y + 31); g.moveTo(a.x + 45, a.y + 25); g.lineTo(a.x + 52, a.y + 31); g.lineTo(a.x + 45, a.y + 37); g.stroke();
+        g.beginPath(); g.moveTo(lx + 2, a.y + 31); g.lineTo(lx + 24, a.y + 31); g.moveTo(lx + 17, a.y + 25); g.lineTo(lx + 24, a.y + 31); g.lineTo(lx + 17, a.y + 37); g.stroke();
       }
     } else if (a.type === 'deck') {
       roundRectPath(g, a.x + 1.5, a.y + 1.5, a.w - 3, a.h - 3, a.r);
@@ -1201,6 +1209,9 @@ function drawGroundScatter(g, world, floor, rng) {
   scatterClusters([1570, 2230, 2970, 2980], 110, ['#fff5e2', '#ffd166', '#ff9fb5', '#a9d8ff'], 4);
   scatterClusters([40, 2230, 1480, 2980], 90, ['#fff5e2', '#ffd166', '#ff9fb5', '#c5b3ff'], 4);
   scatterClusters([3020, 2230, 3970, 2980], 80, ['#ffd166', '#fff5e2', '#c5b3ff'], 4);
+  scatterClusters([4040, 1780, 4630, 2980], 70, ['#ffd166', '#fff5e2', '#ff9fb5', '#c5b3ff'], 4);
+  scatterClusters([3060, 3020, 4620, 3500], 80, ['#fff5e2', '#ffd166', '#c5b3ff', '#a9d8ff'], 4);
+  scatterClusters([50, 3020, 1460, 3520], 70, ['#fff5e2', '#ffd166', '#ff9fb5', '#c5b3ff'], 4);
   scatterClusters([720, 40, 2980, 2980], 170, palette, 3);
 
   // Forest floor: leaf litter, ferns and mushrooms

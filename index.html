@@ -138,10 +138,11 @@
           <p class="tagline">Bezorg de zon door de vallei</p>
         </div>
 
-        <p class="title-desc">Wandel over kronkelpaadjes, ontdek verborgen plekjes en spring in je truck. Rij over de wegen vol levend verkeer en bezorg pakketjes bij de bakkerij, de boerderij, de haven en het theehuis.</p>
+        <p class="title-desc">Wandel over kronkelpaadjes, ontdek verborgen plekjes en spring in je truck. Rij over de wegen vol levend verkeer en kies bij vier depots je rit op basis van verwachte tijd en beloning.</p>
 
         <div class="title-chips" aria-label="Spelkenmerken">
           <span class="chip"><i class="chip-dot gold"></i>5 bezorgritten</span>
+          <span class="chip"><i class="chip-dot teal"></i>4 truckdepots</span>
           <span class="chip"><i class="chip-dot coral"></i>16 pakketjes</span>
           <span class="chip"><i class="chip-dot teal"></i>Levend verkeer</span>
           <span class="chip"><i class="chip-dot lavender"></i>Dag &amp; nacht</span>
@@ -186,7 +187,8 @@
           <div class="help-col">
             <h3><span class="help-ico">🧭</span> Zo speel je</h3>
             <ul>
-              <li>Volg de gouden pijl en bezorg elke rit in de gouden ring. Binnen de bonustijd verdien je <b>+€10</b> extra.</li>
+              <li>Volg de gouden pijl en bezorg elke rit in de gouden ring. Binnen de verwachte tijd verdien je <b>+€10</b> extra.</li>
+              <li>Bij de balie van elk depot kies je een rit. Vergelijk de verwachte tijd en vergoeding; elke rit kan vanaf meerdere depots.</li>
               <li>Op de wegen is de truck sneller dan op het gras. Blijf rechts rijden en pas op voor het verkeer.</li>
               <li>De 16 verloren pakketjes liggen verstopt op bijzondere plekjes. Elk pakketje levert <b>€5</b> op.</li>
             </ul>
@@ -210,10 +212,27 @@
         <p id="job-modal-sub">De verse aardbeien zijn safe bij de bakkerij.</p>
         <div class="job-reward">
           <div class="reward-row"><span>Ritvergoeding</span><b id="job-pay">€ 30</b></div>
-          <div class="reward-row bonus-row" id="job-bonus-row"><span>Snelle bezorging</span><b id="job-bonus">+ € 10</b></div>
+          <div class="reward-row bonus-row" id="job-bonus-row"><span>Binnen verwachte tijd</span><b id="job-bonus">+ € 10</b></div>
           <div class="reward-total"><span>Totaal verdiend</span><b id="job-total">€ 40</b></div>
         </div>
         <button id="btn-job-continue" class="btn-primary" type="button">Volgende rit</button>
+      </div>
+    </div>
+
+    <!-- ======================= Depot & route selection modal ======================= -->
+    <div id="modal-depot" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="depot-title">
+      <div class="modal-card depot-card glass-strong">
+        <button class="modal-close" data-close="modal-depot" aria-label="Sluiten" type="button">×</button>
+        <div class="modal-kicker">Depotbalie · Rit kiezen</div>
+        <h2 id="depot-title">Kies je rit</h2>
+        <p id="depot-blurb" class="depot-blurb"></p>
+        <div id="depot-tabs" class="depot-tabs" role="tablist" aria-label="Kies een depot"></div>
+        <div id="depot-routes" class="depot-routes"></div>
+        <p id="depot-empty" class="depot-empty hidden">Alle ritten vanaf dit depot zijn al bezorgd. Kies een ander depot of blijf rondrijden.</p>
+        <div class="depot-foot">
+          <span class="depot-hint">Kies op verwachte tijd en vergoeding.</span>
+          <button id="btn-depot-close" class="btn-secondary" type="button">Sluiten</button>
+        </div>
       </div>
     </div>
 
