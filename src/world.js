@@ -3,11 +3,11 @@ import {
   mulberry32, rand, randInt, pick, lerp
 } from './utils.js';
 import {
-  WORLD_W, WORLD_H, ROAD_W, EXT_W, roadsRaw, loopSpecs, waterShapes, pavedAreas, paths,
+  BASE_W, BASE_H, WORLD_W, WORLD_H, WORLD_SCALE, ROAD_W, EXT_W, roadsRaw, loopSpecs, waterShapes, pavedAreas, paths,
   buildings, buildingFront, depots, jobs, collectibleDefs, npcDefs, signDefs, zones, zoneForPoint
 } from './data.js';
 
-export { WORLD_W, WORLD_H, zoneForPoint };
+export { WORLD_W, WORLD_H, WORLD_SCALE, BASE_W, BASE_H, zoneForPoint };
 
 /* ------------------------------------------------------------------ */
 /*  Geometry helpers                                                   */
@@ -106,8 +106,8 @@ function solidBounds(s) {
 }
 
 export function buildSolidGrid(world) {
-  const cols = Math.ceil(WORLD_W / CELL) + 1;
-  const rows = Math.ceil(WORLD_H / CELL) + 1;
+  const cols = Math.ceil(world.W / CELL) + 1;
+  const rows = Math.ceil(world.H / CELL) + 1;
   const grid = new Array(cols * rows);
   world.solids.forEach((s, idx) => {
     const [x0, y0, x1, y1] = solidBounds(s);
@@ -169,9 +169,9 @@ export function pointInSolid(world, x, y, pad = 0) {
 /*  World construction                                                 */
 /* ------------------------------------------------------------------ */
 
-export function buildWorld() {
+export function buildWorldBase() {
   const world = {
-    W: WORLD_W, H: WORLD_H,
+    W: BASE_W, H: BASE_H,
     roads: prepareRoads(),
     loops: [],
     water: waterShapes,
@@ -446,7 +446,7 @@ export function buildWorld() {
   };
 
   function freeSpot(x, y, r, extra = {}) {
-    if (x < 26 + r || x > WORLD_W - 26 - r || y < 26 + r || y > WORLD_H - 26 - r) return false;
+    if (x < 26 + r || x > BASE_W - 26 - r || y < 26 + r || y > BASE_H - 26 - r) return false;
     if (inWater(world, x, y, r + 12)) return false;
     if (inPavedArea(x, y, r + 8)) return false;
     if (nearRoad(world, x, y, r + 8)) return false;
@@ -582,7 +582,7 @@ export function buildWorld() {
 
   // Street lamps
   function pushLamp(x, y, opts = {}) {
-    if (x < 28 || x > WORLD_W - 28 || y < 28 || y > WORLD_H - 28) return false;
+    if (x < 28 || x > BASE_W - 28 || y < 28 || y > BASE_H - 28) return false;
     if (inWater(world, x, y, 14)) return false;
     if (!opts.allowPaved && inPavedArea(x, y, opts.manual ? 0 : 4)) return false;
     if (!opts.allowRoad && nearRoad(world, x, y, 3)) return false;
@@ -635,6 +635,79 @@ export function buildWorld() {
   }
 
   return world;
+}
+
+/* ------------------------------------------------------------------ */
+/*  World scaling (area x6: every axis x sqrt(6) ~ 2.45)              */
+/* ------------------------------------------------------------------ */
+
+export function scaleWorld(base) {
+  const S = WORLD_SCALE;
+  const w = JSON.parse(JSON.stringify(base));
+  w.W = WORLD_W; w.H = WORLD_H;
+  const pt = (p) => { p[0] *= S; p[1] *= S; return p; };
+  const xy = (o) => { o.x *= S; o.y *= S; return o; };
+
+  // Terrain geometry: scale positions and dimensions uniformly
+  for (const r of w.roads) {
+    pt(r.a); pt(r.b); r.w *= S; r.trimA = (r.trimA || 0) * S; r.trimB = (r.trimB || 0) * S; r.len *= S;
+  }
+  for (const wt of w.water) {
+    if (wt.kind === 'ellipse') { wt.x *= S; wt.y *= S; wt.rx *= S; wt.ry *= S; }
+    if (wt.kind === 'basin') { wt.x *= S; wt.y *= S; wt.w *= S; wt.h *= S; wt.r *= S; }
+    if (wt.pts) for (const p of wt.pts) { p[0] *= S; p[1] *= S; }
+    if (wt.island) { wt.island.x *= S; wt.island.y *= S; wt.island.rx *= S; wt.island.ry *= S; }
+    if (wt.bridge) { wt.bridge.x *= S; wt.bridge.y *= S; wt.bridge.w *= S; wt.bridge.h *= S; }
+  }
+  for (const a of w.pavedAreas) { a.x *= S; a.y *= S; a.w *= S; a.h *= S; a.r *= S; }
+  for (const p of w.paths) { for (const q of p.pts) { q[0] *= S; q[1] *= S; } p.w *= S; }
+  for (const f of w.fields) { f.x *= S; f.y *= S; f.w *= S; f.h *= S; if (f.r) f.r *= S; }
+  for (const f of w.fences) { f.x1 *= S; f.y1 *= S; f.x2 *= S; f.y2 *= S; }
+
+  // Buildings & props keep their authored local dimensions (sprites are drawn at
+  // scale S around their scaled anchor), but every anchor moves by S.
+  for (const b of w.buildings) {
+    b.x *= S; b.y *= S; b.baseY = (b.baseY ?? (b.y / S + b.h + buildingFront)) * S;
+    if (b.smoke) { b.smoke[0] *= S; b.smoke[1] *= S; }
+  }
+  for (const p of w.props) {
+    p.x *= S; p.y *= S;
+    if (p.r !== undefined) p.r /= S;       // local draw radius stays authored; collision solids are scaled below
+  }
+  for (const t of w.trees) { t.x *= S; t.y *= S; }
+  for (const b of w.bushes) { b.x *= S; b.y *= S; }
+  for (const l of w.lamps) { l.x *= S; l.y *= S; }
+  for (const s of w.signs) { s.x *= S; s.y *= S; }
+
+  // Restore prop local dimensions that we must NOT scale for drawing
+  // (p.r was divided above to undo an accidental scale only if needed; keep it simple below)
+  for (const p of w.props) { p.r = p.r !== undefined ? p.r * S : undefined; if (p.r === undefined) delete p.r; }
+
+  for (const n of w.npcs) { n.x *= S; n.y *= S; }
+  for (const c of w.collectibles) { c.x *= S; c.y *= S; }
+  for (const j of w.jobs) { j.target[0] *= S; j.target[1] *= S; }
+  for (const d of w.depots) { d.counter[0] *= S; d.counter[1] *= S; }
+  for (const a of w.animals) {
+    a.x *= S; a.y *= S;
+    if (a.homeX !== undefined) { a.homeX *= S; a.homeY *= S; }
+    if (a.cx !== undefined) { a.cx *= S; a.cy *= S; a.rx *= S; a.ry *= S; }
+  }
+  for (const b of w.boats) { b.x *= S; b.y *= S; }
+  for (const r of w.reserved) { r.x *= S; r.y *= S; r.w *= S; r.h *= S; }
+
+  // Collision geometry scales fully
+  for (const s of w.solids) {
+    if (s.type === 'rect') { s.x *= S; s.y *= S; s.w *= S; s.h *= S; }
+    else if (s.type === 'circle') { s.x *= S; s.y *= S; s.r *= S; }
+    else if (s.type === 'segment') { s.x1 *= S; s.y1 *= S; s.x2 *= S; s.y2 *= S; s.r *= S; }
+  }
+
+  w.zoneAt = (x, y) => zoneForPoint(x / S, y / S);
+  return w;
+}
+
+export function buildWorld() {
+  return scaleWorld(buildWorldBase());
 }
 
 class RngStream {

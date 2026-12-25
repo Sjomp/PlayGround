@@ -2,8 +2,12 @@ import {
   TAU, clamp, dist, distToPolyline, pointInPolygon, mulberry32, rand, randInt, pick, pickOne
 } from './utils.js';
 
-export const WORLD_W = 4800;
-export const WORLD_H = 3600;
+export const BASE_W = 4800;
+export const BASE_H = 3600;
+// De wereld is zes keer zo groot in oppervlakte: elke as wordt met √6 (~2,45) vermenigvuldigd.
+export const WORLD_SCALE = 2.45;
+export const WORLD_W = Math.round(BASE_W * WORLD_SCALE); // 11760
+export const WORLD_H = Math.round(BASE_H * WORLD_SCALE); // 8820
 export const ROAD_W = 116;
 export const EXT_W = 92;
 
@@ -153,10 +157,10 @@ export const depots = [
     buildingId: 'depot', counter: [1400, 1124],
     blurb: 'Het hoofddepot aan het Marktplein. Dichtbij de bakkerij, maar ook een prima vertrekpunt voor een langere rit.',
     routes: [
-      { job: 'bakkerij', seconds: 35, pay: 30 },
-      { job: 'boerderij', seconds: 55, pay: 45 },
-      { job: 'theehuis', seconds: 75, pay: 55 },
-      { job: 'zonneweide', seconds: 50, pay: 50 }
+      { job: 'bakkerij', seconds: 85, pay: 30 },
+      { job: 'boerderij', seconds: 130, pay: 45 },
+      { job: 'theehuis', seconds: 180, pay: 55 },
+      { job: 'zonneweide', seconds: 120, pay: 50 }
     ]
   },
   {
@@ -164,10 +168,10 @@ export const depots = [
     buildingId: 'depotHaven', counter: [3610, 1782],
     blurb: 'Vlak bij de kade en de kustweg. Kies hier een korte rit of pak de lange route naar het park of de weide.',
     routes: [
-      { job: 'haven', seconds: 45, pay: 55 },
-      { job: 'boerderij', seconds: 70, pay: 65 },
-      { job: 'theehuis', seconds: 45, pay: 45 },
-      { job: 'zonneweide', seconds: 105, pay: 85 }
+      { job: 'haven', seconds: 110, pay: 55 },
+      { job: 'boerderij', seconds: 170, pay: 65 },
+      { job: 'theehuis', seconds: 110, pay: 45 },
+      { job: 'zonneweide', seconds: 250, pay: 85 }
     ]
   },
   {
@@ -175,10 +179,10 @@ export const depots = [
     buildingId: 'depotMeerzicht', counter: [2124, 3312],
     blurb: 'Aan de zuidelijke meerkust. Vanaf hier rijd je zo naar het Kersenpark, de haven of het Marktplein.',
     routes: [
-      { job: 'zonneweide', seconds: 90, pay: 80 },
-      { job: 'theehuis', seconds: 80, pay: 70 },
-      { job: 'bakkerij', seconds: 115, pay: 95 },
-      { job: 'haven', seconds: 120, pay: 110 }
+      { job: 'zonneweide', seconds: 215, pay: 80 },
+      { job: 'theehuis', seconds: 190, pay: 70 },
+      { job: 'bakkerij', seconds: 275, pay: 95 },
+      { job: 'haven', seconds: 290, pay: 110 }
     ]
   },
   {
@@ -186,10 +190,10 @@ export const depots = [
     buildingId: 'depotZonnekust', counter: [3584, 3312],
     blurb: 'Het zonnigste depot aan de kust. Voor wie graag een langere route met een goede vergoeding rijdt.',
     routes: [
-      { job: 'zonneweide', seconds: 125, pay: 105 },
-      { job: 'haven', seconds: 105, pay: 95 },
-      { job: 'boerderij', seconds: 115, pay: 95 },
-      { job: 'bakkerij', seconds: 145, pay: 120 }
+      { job: 'zonneweide', seconds: 300, pay: 105 },
+      { job: 'haven', seconds: 250, pay: 95 },
+      { job: 'boerderij', seconds: 275, pay: 95 },
+      { job: 'bakkerij', seconds: 350, pay: 120 }
     ]
   }
 ];
@@ -199,27 +203,27 @@ export const buildingFront = 18;
 export const jobs = [
   {
     id: 'bakkerij', title: 'Bakkerij De Gouden Korst', place: 'Marktplein', target: [815, 1114], radius: 82,
-    cargo: 'Kist verse aardbeien', pay: 30, bonusTime: 45,
+    cargo: 'Kist verse aardbeien', pay: 30, bonusTime: 110,
     note: 'Voor de aardbeientaartjes van Bakker Bert.'
   },
   {
     id: 'boerderij', title: 'Boerderij Zonnebloem', place: 'Zonneweide-noord', target: [2418, 980], radius: 92,
-    cargo: 'Kippenvoer & bloemzakken', pay: 45, bonusTime: 85,
+    cargo: 'Kippenvoer & bloemzakken', pay: 45, bonusTime: 205,
     note: 'Boerin Bloem wacht bij de grote rode schuur.'
   },
   {
     id: 'haven', title: 'Havenkantoor Zon', place: 'Haven van Zon', target: [3195, 892], radius: 88,
-    cargo: 'Postzakken voor de haven', pay: 55, bonusTime: 90,
+    cargo: 'Postzakken voor de haven', pay: 55, bonusTime: 215,
     note: 'Pal voor het blauwe dak aan de kade.'
   },
   {
     id: 'theehuis', title: 'Theehuis De Kersenbloesem', place: 'Kersenpark', target: [2770, 1722], radius: 88,
-    cargo: 'Theeblaadjes & kersenjam', pay: 50, bonusTime: 95,
+    cargo: 'Theeblaadjes & kersenjam', pay: 50, bonusTime: 230,
     note: 'Aan het einde van het parklaantje, bij de roze bloei.'
   },
   {
     id: 'zonneweide', title: 'Zonneweide', place: 'Zonneweide', target: [1045, 1838], radius: 94,
-    cargo: 'Picknickmand voor het team', pay: 60, bonusTime: 100,
+    cargo: 'Picknickmand voor het team', pay: 60, bonusTime: 240,
     note: 'Bij de picknickdeken onder de oude reuzenboom.'
   }
 ];
