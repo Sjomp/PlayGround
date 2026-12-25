@@ -95,13 +95,25 @@
     <div id="touch-ui" aria-hidden="true">
       <div id="joystick" aria-label="Bewegingsjoystick">
         <div id="joystick-ring"></div>
-        <div id="joy-hints">
-          <span class="joy-hint gas">GAS</span>
-          <span class="joy-hint rem">REM</span>
-          <span class="joy-hint left">◀</span>
-          <span class="joy-hint right">▶</span>
-        </div>
         <div id="joystick-knob"></div>
+      </div>
+      <div id="drive-controls" role="group" aria-label="Truckbesturing">
+        <div class="steer-cluster">
+          <button id="btn-steer-left" class="drive-btn steer" aria-label="Links sturen" type="button">
+            <span class="drive-ico" aria-hidden="true">◀</span><small>LINKS</small>
+          </button>
+          <button id="btn-steer-right" class="drive-btn steer" aria-label="Rechts sturen" type="button">
+            <span class="drive-ico" aria-hidden="true">▶</span><small>RECHTS</small>
+          </button>
+        </div>
+        <div class="pedal-cluster">
+          <button id="btn-brake" class="drive-btn pedal brake" aria-label="Remmen" type="button">
+            <span class="pedal-ico" aria-hidden="true">▼</span><span>REM</span>
+          </button>
+          <button id="btn-gas" class="drive-btn pedal gas" aria-label="Gas geven" type="button">
+            <span class="pedal-ico" aria-hidden="true">▲</span><span>GAS</span>
+          </button>
+        </div>
       </div>
       <div id="touch-buttons">
         <button id="btn-horn" class="round-btn horn" aria-label="Claxon" type="button"><span>TOET</span></button>
@@ -139,7 +151,7 @@
           <button id="btn-start" type="button"><span class="play-ico" aria-hidden="true"></span><span>Start</span></button>
           <div class="title-hint">
             <span class="desktop-hint"><b>WASD</b> lopen · <b>E</b> actie · <b>F</b> toeter · <b>H</b> hulp</span>
-            <span class="mobile-hint"><b>Joystick</b> bewegen · <b>A</b> actie · <b>TOET</b> claxon</span>
+            <span class="mobile-hint"><b>Joystick</b> lopen · <b>A</b> actie · aparte truckknoppen</span>
           </div>
         </div>
       </div>
@@ -165,8 +177,8 @@
             </ul>
             <h3><span class="help-ico">🚚</span> In de truck</h3>
             <ul>
-              <li><b>W / S</b> of joystick omhoog/omlaag: gas en rem</li>
-              <li><b>A / D</b> of joystick links/rechts: sturen</li>
+              <li><b>W / S</b>: gas en rem · <b>A / D</b>: sturen</li>
+              <li><b>Mobiel:</b> aparte knoppen voor sturen, gas en rem</li>
               <li><b>E</b> of <b>A</b>: uitstappen, of bezorgen in een gouden ring</li>
               <li><b>F</b> of <b>TOET</b>: claxonneren</li>
             </ul>

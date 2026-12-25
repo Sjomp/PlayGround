@@ -271,7 +271,14 @@ body.dialogue-open #context-hint { opacity: 0; }
    Touch controls
    ========================================================================== */
 
-#touch-ui { display: none; position: absolute; inset: 0; z-index: 22; pointer-events: none; }
+#touch-ui {
+  --steer-w: 76px; --steer-h: 86px;
+  --pedal-w: 72px; --pedal-h: 88px;
+  --drive-gap: 10px; --drive-stack-gap: 10px;
+  --touch-edge: 16px; --touch-bottom: 18px;
+  --action-size: 78px; --horn-size: 52px; --touch-btn-gap: 8px;
+  display: none; position: absolute; inset: 0; z-index: 22; pointer-events: none;
+}
 body.playing.touch-ui #touch-ui { display: block; }
 body.playing.touch-ui.dialogue-open #touch-ui { opacity: 0; pointer-events: none; transition: opacity .18s ease; }
 body.playing.touch-ui.dialogue-open #touch-ui * { pointer-events: none !important; }
@@ -294,40 +301,80 @@ body.playing.touch-ui #touch-ui .round-btn { transition: opacity .2s, transform 
   border: 3px solid rgba(255, 255, 255, .78);
   box-shadow: 0 6px 14px rgba(0, 0, 0, .35), inset 0 -4px 0 rgba(160, 90, 20, .24);
 }
-#joy-hints { position: absolute; inset: 0; pointer-events: none; font-family: var(--font-ui); font-weight: 700; font-size: 10px; letter-spacing: .12em; color: rgba(255, 247, 230, .7); opacity: 0; transition: opacity .25s; }
-body.driving #joy-hints { opacity: 1; }
-.joy-hint { position: absolute; }
-.joy-hint.gas { top: 9px; left: 50%; transform: translateX(-50%); }
-.joy-hint.rem { bottom: 9px; left: 50%; transform: translateX(-50%); }
-.joy-hint.left { left: 13px; top: 50%; transform: translateY(-50%); font-size: 12px; }
-.joy-hint.right { right: 13px; top: 50%; transform: translateY(-50%); font-size: 12px; }
+body.driving #joystick { display: none; }
+
+/* Truck controls: steering on the left, pedals on the right */
+#drive-controls { display: none; position: absolute; inset: 0; pointer-events: none; }
+body.driving #drive-controls { display: block; }
+.steer-cluster, .pedal-cluster {
+  position: absolute; bottom: calc(var(--touch-bottom) + var(--safe-b));
+  display: flex; gap: var(--drive-gap); pointer-events: none;
+}
+.steer-cluster { left: calc(var(--touch-edge) + var(--safe-l)); }
+.pedal-cluster { right: calc(var(--touch-edge) + var(--safe-r)); }
+
+.drive-btn {
+  pointer-events: auto; touch-action: none; cursor: pointer; padding: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  border: 2px solid rgba(255, 255, 255, .72); border-radius: 24px;
+  font-family: var(--font-ui); -webkit-user-drag: none; user-select: none;
+  transition: transform .08s ease, box-shadow .08s ease, filter .12s ease;
+}
+.drive-btn.steer {
+  width: var(--steer-w); height: var(--steer-h);
+  background: linear-gradient(180deg, #fff8e8, #f3d9a5); color: #654716;
+  box-shadow: 0 5px 0 #c4914a, 0 12px 22px rgba(0, 0, 0, .28), inset 0 2px 0 rgba(255, 255, 255, .65);
+}
+.drive-btn.pedal {
+  width: var(--pedal-w); height: var(--pedal-h); border-radius: 26px;
+}
+.drive-btn.pedal.gas {
+  background: radial-gradient(circle at 38% 26%, #b6f0c0, #5cc68a 62%, #359b6c); color: #0e3d28;
+  box-shadow: 0 5px 0 #1f7650, 0 12px 22px rgba(0, 0, 0, .28), inset 0 2px 0 rgba(255, 255, 255, .4);
+}
+.drive-btn.pedal.brake {
+  background: radial-gradient(circle at 38% 26%, #ffb2a0, #ef6a52 62%, #cd4a35); color: #fff8ee;
+  text-shadow: 0 1px 0 rgba(110, 28, 20, .35);
+  box-shadow: 0 5px 0 #96392a, 0 12px 22px rgba(0, 0, 0, .3), inset 0 2px 0 rgba(255, 255, 255, .35);
+}
+.drive-btn .drive-ico { font-size: 24px; line-height: 1; }
+.drive-btn small { font-size: 9.5px; font-weight: 700; letter-spacing: .08em; line-height: 1; }
+.drive-btn.pedal .pedal-ico { font-size: 20px; line-height: 1; }
+.drive-btn.pedal > span:last-child { font-size: 12.5px; font-weight: 700; letter-spacing: .06em; line-height: 1; }
+.drive-btn.pressed, .drive-btn:active { transform: translateY(4px); }
+.drive-btn.steer.pressed, .drive-btn.steer:active { box-shadow: 0 1px 0 #c4914a, 0 5px 12px rgba(0, 0, 0, .26), inset 0 2px 0 rgba(255, 255, 255, .65); }
+.drive-btn.pedal.gas.pressed, .drive-btn.pedal.gas:active { box-shadow: 0 1px 0 #1f7650, 0 5px 12px rgba(0, 0, 0, .26), inset 0 2px 0 rgba(255, 255, 255, .4); }
+.drive-btn.pedal.brake.pressed, .drive-btn.pedal.brake:active { box-shadow: 0 1px 0 #96392a, 0 5px 12px rgba(0, 0, 0, .28), inset 0 2px 0 rgba(255, 255, 255, .35); }
 
 #touch-buttons {
-  position: absolute; right: calc(16px + var(--safe-r)); bottom: calc(18px + var(--safe-b));
-  display: flex; align-items: flex-end; gap: 12px; pointer-events: none;
+  position: absolute; right: calc(var(--touch-edge) + var(--safe-r)); bottom: calc(var(--touch-bottom) + var(--safe-b));
+  display: flex; align-items: flex-end; gap: var(--touch-btn-gap); pointer-events: none;
+}
+body.driving #touch-buttons {
+  bottom: calc(var(--touch-bottom) + var(--safe-b) + var(--pedal-h) + var(--drive-stack-gap));
 }
 .round-btn {
   pointer-events: auto; touch-action: none; border-radius: 50%; cursor: pointer; padding: 0;
   border: 2px solid rgba(255, 255, 255, .68); -webkit-user-drag: none; user-select: none;
 }
 .round-btn.action {
-  width: 94px; height: 94px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: var(--action-size); height: var(--action-size); position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
   background: radial-gradient(circle at 35% 28%, #ffe28a, #f2b33d 62%, #d99328); color: #402b10;
   box-shadow: 0 6px 0 #a8671b, 0 14px 26px rgba(0, 0, 0, .34), inset 0 2px 0 rgba(255, 255, 255, .5);
   transition: transform .1s ease, box-shadow .1s ease;
 }
 .round-btn.action:active, .round-btn.action.pressed { transform: translateY(4px) scale(.97); box-shadow: 0 2px 0 #a8671b, 0 6px 14px rgba(0, 0, 0, .3); }
-#btn-action-sub { font-size: 9px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .72; line-height: 1; margin-bottom: 2px; }
-#btn-action-label { font-size: 14.5px; font-weight: 700; line-height: 1.05; max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#btn-action-sub { font-size: 8px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .72; line-height: 1; margin-bottom: 2px; }
+#btn-action-label { font-size: 13px; font-weight: 700; line-height: 1.05; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btn-badge {
-  position: absolute; top: 7px; right: 7px; width: 21px; height: 21px; border-radius: 50%;
+  position: absolute; top: 5px; right: 5px; width: 18px; height: 18px; border-radius: 50%;
   background: rgba(64, 43, 16, .86); color: #ffe2a0; display: grid; place-items: center;
-  font-family: var(--font-ui); font-weight: 700; font-size: 11px;
+  font-family: var(--font-ui); font-weight: 700; font-size: 10px;
 }
 .round-btn.horn {
-  width: 66px; height: 66px; margin-bottom: 20px; display: grid; place-items: center;
+  width: var(--horn-size); height: var(--horn-size); margin-bottom: 0; display: grid; place-items: center;
   background: radial-gradient(circle at 35% 28%, #ff9a86, #ef6a52 62%, #c94a35); color: #fff8ee;
-  font-weight: 700; font-size: 12.5px; letter-spacing: .08em;
+  font-weight: 700; font-size: 11px; letter-spacing: .08em;
   box-shadow: 0 5px 0 #96392a, 0 10px 20px rgba(0, 0, 0, .3), inset 0 2px 0 rgba(255, 255, 255, .35);
   opacity: 0; pointer-events: none; transform: scale(.6);
   transition: opacity .22s ease, transform .22s cubic-bezier(.2, 1.5, .4, 1);
@@ -335,6 +382,10 @@ body.driving #joy-hints { opacity: 1; }
 body.driving #btn-horn { opacity: 1; pointer-events: auto; transform: scale(1); }
 .round-btn.horn:active { transform: translateY(3px) scale(.96); }
 body.touch-ui #context-hint { display: none; }
+/* On large touch screens the truck pedals sit bottom-right; keep the speedometer centred. */
+@media (min-width: 901px) and (min-height: 561px) {
+  body.touch-ui #drive-meter { left: 50%; bottom: calc(22px + var(--safe-b)); transform: translateX(-50%); }
+}
 
 /* ==========================================================================
    Title overlay
@@ -694,9 +745,24 @@ body.touch-ui #dialogue { width: min(620px, calc(100vw - 20px)); }
   #drive-meter { left: 50%; bottom: calc(12px + var(--safe-b)); transform: translateX(-50%); width: 112px; }
   #joystick { width: 122px; height: 122px; }
   #joystick-knob { width: 52px; height: 52px; }
-  .round-btn.action { width: 80px; height: 80px; }
-  #btn-action-label { font-size: 12.5px; max-width: 64px; }
-  .round-btn.horn { width: 56px; height: 56px; margin-bottom: 14px; font-size: 11px; }
+  #touch-ui {
+    --steer-w: 64px; --steer-h: 70px;
+    --pedal-w: 60px; --pedal-h: 72px;
+    --drive-gap: 8px; --drive-stack-gap: 8px;
+    --touch-edge: 12px; --touch-bottom: 12px;
+    --action-size: 68px; --horn-size: 46px; --touch-btn-gap: 8px;
+  }
+  /* Landscape: park the compact action/horn pair above the steering cluster,
+     so the right-hand toasts stay clear of the truck pedals. */
+  body.driving #touch-buttons { left: calc(var(--touch-edge) + var(--safe-l)); right: auto; }
+  #btn-action-label { font-size: 11.5px; max-width: 58px; }
+  #btn-action-sub { font-size: 7.5px; }
+  .btn-badge { top: 4px; right: 4px; width: 17px; height: 17px; font-size: 9px; }
+  .round-btn.horn { font-size: 10px; }
+  .drive-btn .drive-ico { font-size: 20px; }
+  .drive-btn small { font-size: 8.5px; }
+  .drive-btn.pedal .pedal-ico { font-size: 17px; }
+  .drive-btn.pedal > span:last-child { font-size: 11px; }
   #dialogue { bottom: calc(10px + var(--safe-b)); padding: 10px 14px; gap: 10px; }
   .dlg-avatar { width: 40px; height: 40px; font-size: 19px; }
   #dlg-text { font-size: 14px; min-height: 0; margin: 3px 0 5px; }
@@ -739,14 +805,25 @@ body.touch-ui #dialogue { width: min(620px, calc(100vw - 20px)); }
   #obj-cargo { display: none; }
   .obj-top { flex-wrap: wrap; gap: 3px 5px; }
   #obj-step { white-space: nowrap; }
-  /* Keep the joystick and action cluster separated. */
   #joystick { left: calc(12px + var(--safe-l)); bottom: calc(16px + var(--safe-b)); width: 126px; height: 126px; }
   #joystick-knob { width: 54px; height: 54px; }
-  #touch-buttons { right: calc(12px + var(--safe-r)); bottom: calc(16px + var(--safe-b)); gap: 8px; }
-  .round-btn.action { width: 78px; height: 78px; }
-  #btn-action-label { font-size: 12px; max-width: 66px; }
-  .round-btn.horn { width: 54px; height: 54px; margin-bottom: 12px; font-size: 10.5px; }
-  #drive-meter { bottom: calc(164px + var(--safe-b)); width: 108px; }
+  #touch-ui {
+    --steer-w: 68px; --steer-h: 80px;
+    --pedal-w: 64px; --pedal-h: 80px;
+    --drive-gap: 8px; --drive-stack-gap: 8px;
+    --touch-edge: 12px; --touch-bottom: 14px;
+    --action-size: 66px; --horn-size: 46px; --touch-btn-gap: 6px;
+  }
+  #btn-action-label { font-size: 11.5px; max-width: 56px; }
+  #btn-action-sub { font-size: 7px; letter-spacing: .09em; }
+  .btn-badge { top: 4px; right: 4px; width: 17px; height: 17px; font-size: 9px; }
+  .round-btn.horn { font-size: 10px; }
+  .drive-btn .drive-ico { font-size: 20px; }
+  .drive-btn small { font-size: 8.5px; }
+  .drive-btn.pedal .pedal-ico { font-size: 17px; }
+  .drive-btn.pedal > span:last-child { font-size: 11px; }
+  /* Sit between two wrapped toasts and the action/horn pair above the pedals. */
+  #drive-meter { bottom: calc(160px + var(--safe-b)); width: 108px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

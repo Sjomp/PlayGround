@@ -81,6 +81,14 @@ let isTouchLayout = false;
 
 const keys = {};
 const joy = { active: false, pointerId: null, x: 0, y: 0, cx: 0, cy: 0, radius: 46 };
+const touchDrive = { left: false, right: false, gas: false, brake: false };
+const touchDrivePointers = { left: null, right: null, gas: null, brake: null };
+
+function resetTouchDrive() {
+  touchDrive.left = touchDrive.right = touchDrive.gas = touchDrive.brake = false;
+  for (const key of Object.keys(touchDrivePointers)) touchDrivePointers[key] = null;
+  document.querySelectorAll('.drive-btn.pressed').forEach((el) => el.classList.remove('pressed'));
+}
 
 function detectTouch() {
   const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -448,6 +456,7 @@ function openDialogue(name, role, pages, initial) {
   $('dlg-more').style.visibility = pages.length > 1 ? 'visible' : 'hidden';
   $('dialogue').classList.remove('hidden');
   body.classList.add('dialogue-open');
+  resetTouchDrive();
   G.hero.vx = G.hero.vy = 0;
   G.hero.moving = false;
   audio.sfx('talk');
@@ -487,6 +496,7 @@ function toggleHelp() {
   if (G.modalOpen === 'modal-help') { closeHelp(); return; }
   if (G.state !== 'playing' || G.modalOpen) return;
   if (G.dialogue) closeDialogue();
+  resetTouchDrive();
   G.modalOpen = 'modal-help';
   $('modal-help').classList.remove('hidden');
   audio.sfx('click');
@@ -553,6 +563,8 @@ function enterTruck() {
   if (G.inTruck) return;
   G.inTruck = true;
   body.classList.add('driving');
+  joyResetFn();
+  resetTouchDrive();
   G.hero.vx = G.hero.vy = 0;
   G.hero.moving = false;
   G.truck.speed = 0;
@@ -590,6 +602,7 @@ function exitTruck() {
   }
   G.inTruck = false;
   body.classList.remove('driving');
+  resetTouchDrive();
   tr.speed = 0;
   tr.braking = false;
   G.hero.x = spot[0];
@@ -620,6 +633,7 @@ function completeDelivery() {
   G.money += pay;
   G.completedJobs.push(job.id);
   G.jobTimes.push(jobTime);
+  resetTouchDrive();
   tr.speed = 0;
   tr.braking = false;
   audio.setEngine(0, false);
@@ -673,6 +687,7 @@ function showEnding() {
     : (left === 1
       ? 'Er ligt nog 1 pakketje verstopt in de vallei. Blijf rondrijden om het te vinden!'
       : `Er liggen nog ${left} pakketjes verstopt in de vallei. Blijf rondrijden om ze allemaal te vinden!`);
+  resetTouchDrive();
   $('modal-ending').classList.remove('hidden');
   G.modalOpen = 'modal-ending';
   audio.setEngine(0, false);
@@ -1858,13 +1873,17 @@ function update(dt) {
     G.env = computeEnv();
 
     const inputAllowed = !G.dialogue;
+    let truckThrottle = 0;
     if (G.inTruck) {
       const kUp = keys.up ? 1 : 0, kDown = keys.down ? 1 : 0;
       const kLeft = keys.left ? 1 : 0, kRight = keys.right ? 1 : 0;
-      let throttle = (kUp - kDown) || (inputAllowed ? -joy.y : 0);
-      let steer = (kRight - kLeft) || (inputAllowed ? joy.x : 0);
-      throttle = clamp(throttle, -1, 1);
-      steer = clamp(steer, -1, 1);
+      const tGas = inputAllowed && touchDrive.gas ? 1 : 0;
+      const tBrake = inputAllowed && touchDrive.brake ? 1 : 0;
+      const tLeft = inputAllowed && touchDrive.left ? 1 : 0;
+      const tRight = inputAllowed && touchDrive.right ? 1 : 0;
+      const throttle = clamp((kUp - kDown) + (tGas - tBrake), -1, 1);
+      const steer = clamp((kRight - kLeft) + (tRight - tLeft), -1, 1);
+      truckThrottle = throttle;
       updateTruck(dt, throttle, steer);
       checkTrafficCollision(dt);
       updateCollectibles();
@@ -1900,7 +1919,7 @@ function update(dt) {
     updatePlayCamera();
     smoothCamera(dt, 5.2);
     updateViewBounds();
-    updateEffects(dt, G.inTruck ? clamp(-joy.y + ((keys.up ? 1 : 0) - (keys.down ? 1 : 0)), -1, 1) : 0);
+    updateEffects(dt, truckThrottle);
     updateParticles(dt);
     drawMinimap();
   } else {
@@ -1920,6 +1939,7 @@ let joyResetFn = () => {};
 function clearInputs() {
   keys.up = keys.down = keys.left = keys.right = false;
   joyResetFn();
+  resetTouchDrive();
   if (G.inTruck) audio.setEngine(0, false);
 }
 
@@ -2060,6 +2080,38 @@ function bindUI() {
   joyEl.addEventListener('pointerup', (e) => { if (e.pointerId === joy.pointerId) joyReset(); });
   joyEl.addEventListener('pointercancel', (e) => { if (e.pointerId === joy.pointerId) joyReset(); });
   joyEl.addEventListener('lostpointercapture', () => { if (joy.active) joyReset(); });
+
+  // ---- separate truck buttons: steer left/right, brake, gas ----
+  const driveButtons = [
+    ['btn-steer-left', 'left'],
+    ['btn-steer-right', 'right'],
+    ['btn-brake', 'brake'],
+    ['btn-gas', 'gas']
+  ];
+  for (const [id, key] of driveButtons) {
+    const btn = $(id);
+    const pressDrive = (e) => {
+      if (G.state !== 'playing' || G.modalOpen || G.dialogue || !G.inTruck) return;
+      if (touchDrivePointers[key] !== null) return;
+      e.preventDefault();
+      touchDrivePointers[key] = e.pointerId;
+      touchDrive[key] = true;
+      btn.classList.add('pressed');
+      try { btn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    };
+    const releaseDrive = (e) => {
+      if (touchDrivePointers[key] !== e.pointerId) return;
+      touchDrivePointers[key] = null;
+      touchDrive[key] = false;
+      btn.classList.remove('pressed');
+    };
+    btn.addEventListener('pointerdown', pressDrive);
+    btn.addEventListener('pointerup', releaseDrive);
+    btn.addEventListener('pointercancel', releaseDrive);
+    btn.addEventListener('lostpointercapture', releaseDrive);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    btn.addEventListener('click', (e) => e.preventDefault());
+  }
 
   const actionBtn = $('btn-action');
   actionBtn.addEventListener('pointerdown', (e) => {
