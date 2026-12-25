@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Stadsimperium</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="game"><canvas id="world"></canvas></div>
+<header>
+  <div class="brand"><div class="logo">S</div><div><b>STADSIMPERIUM</b><small>ECONOMIE & STADSBOUW</small></div></div>
+  <div class="stats"><div class="stat"><span>LIQUIDE MIDDELEN</span><strong id="cash">€ 24.800</strong></div><div class="stat"><span>INKOMEN / 30 SEC</span><strong id="income">+€ 0</strong></div><div class="stat"><span>POPULATIE</span><strong id="pop">148</strong></div></div>
+  <button id="sound" class="icon-btn" title="Geluid">♪</button>
+</header>
+<aside class="quest"><small>HUIDIGE MISSION</small><div><span class="coin">€</span><b id="questTitle">Eerste wijk</b></div><p id="questText">Plaats 3 huizen</p><div class="progress"><i id="questBar"></i></div><em id="questCount">0 / 3</em></aside>
+<div class="location"><span>●</span><b id="zoneName">Centrum</b></div>
+<nav class="build-menu">
+  <button class="tool active" data-tool="inspect" title="Bekijken"><span>◎</span><small>BEKIJKEN</small></button>
+  <button class="tool" data-tool="buy" title="Grond kopen"><span>◫</span><small>GROND</small></button>
+  <button class="tool" data-tool="house" title="Huis bouwen"><span>⌂</span><small>HUIS</small></button>
+  <button class="tool" data-tool="shop" title="Winkel bouwen"><span>▥</span><small>WINKEL</small></button>
+  <button class="tool" data-tool="office" title="Kantoor bouwen"><span>▦</span><small>KANTOOR</small></button>
+  <button class="tool" data-tool="park" title="Park bouwen"><span>♧</span><small>PARK</small></button>
+  <button class="tool" data-tool="port" title="Haven bouwen"><span>⚓</span><small>HAVEN</small></button>
+  <button class="tool" data-tool="road" title="Weg bouwen"><span>══</span><small>WEG</small></button>
+  <button class="tool" data-tool="bulldoze" title="Sloop"><span>⌫</span><small>SLOOP</small></button>
+</nav>
+<div id="info" class="info-card hidden"><button id="closeInfo">×</button><small id="infoType">GROND</small><h3 id="infoName">Vakje 14, 8</h3><p id="infoText">Beschikbare bouwgrond.</p><div id="infoValue"></div></div>
+<div class="controls"><button id="zoomOut">−</button><button id="zoomIn">＋</button></div>
+<div class="toast" id="toast"></div>
+<div id="mobileControls"><button id="left">◀</button><button id="up">▲</button><button id="down">▼</button><button id="right">▶</button></div>
+<script src="game.js"></script>
+</body>
+</html>
