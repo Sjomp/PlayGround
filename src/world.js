@@ -4,8 +4,7 @@ import {
 } from './utils.js';
 import {
   BASE_W, BASE_H, WORLD_W, WORLD_H, WORLD_SCALE, ROAD_W, EXT_W, roadsRaw, loopSpecs, waterShapes, pavedAreas, paths,
-  buildings, buildingFront, depots, jobs, collectibleDefs, npcDefs, signDefs, zones, zoneForPoint,
-  getLoopSpecs, PIERS
+  buildings, buildingFront, depots, jobs, collectibleDefs, npcDefs, signDefs, zones, zoneForPoint, pierDefs
 } from './data.js';
 
 export { WORLD_W, WORLD_H, WORLD_SCALE, BASE_W, BASE_H, zoneForPoint };
@@ -64,28 +63,27 @@ export function inPavedArea(x, y, margin = 0, areas = pavedAreas) {
 }
 
 export function inWater(world, x, y, margin = 0) {
-  const k = world && world.W ? world.W / BASE_W : 1;
-  const dock = (pier, px, py) => {
-    const x0 = pier.x * k, y0 = pier.y * k, x1 = (pier.x + pier.w) * k, y1 = (pier.y + pier.h) * k;
-    return px >= x0 && px <= x1 && py >= y0 && py <= y1;
-  };
+  // Use the world's own (possibly scaled) water and piers so the same check
+  // works while building the base valley and while traversing the scaled one.
   const shapes = (world && world.water) || waterShapes;
+  const piers = (world && world.piers) || pierDefs;
+  // Walkable docks, piers and bridges punch holes in the water mask.
+  for (const p of piers) {
+    if (x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) return false;
+  }
   for (const w of shapes) {
     if (w.kind === 'ellipse') {
-      // cut-outs: island, bridge and piers
+      // cut-outs: island and bridge
       if (w.island) {
         const dx = (x - w.island.x) / (w.island.rx - 2);
         const dy = (y - w.island.y) / (w.island.ry - 2);
         if (dx * dx + dy * dy <= 1) continue;
       }
       if (w.bridge && x >= w.bridge.x && x <= w.bridge.x + w.bridge.w && y >= w.bridge.y && y <= w.bridge.y + w.bridge.h) continue;
-      if (w.id === 'forestlake' && dock(PIERS[0], x, y)) continue;
-      if (w.id === 'lake' && dock(PIERS[1], x, y)) continue;
       const dx = (x - w.x) / (w.rx + margin);
       const dy = (y - w.y) / (w.ry + margin);
       if (dx * dx + dy * dy <= 1) return true;
     } else if (w.kind === 'basin') {
-      if (w.id === 'harborbasin' && dock(PIERS[2], x, y)) continue;
       if (x >= w.x - margin && x <= w.x + w.w + margin && y >= w.y - margin && y <= w.y + w.h + margin) return true;
     } else if (w.kind === 'poly') {
       const pts = w.pts;
@@ -176,45 +174,12 @@ export function pointInSolid(world, x, y, pad = 0) {
 /*  World construction                                                 */
 /* ------------------------------------------------------------------ */
 
-export const TREE_DEFS = {
-  oak: { trunk: 15 }, birch: { trunk: 8.5 }, pine: { trunk: 10 }, blossom: { trunk: 10.5 },
-  willow: { trunk: 13.5 }, poplar: { trunk: 8 }, fruit: { trunk: 10 }
-};
-
-// Tree scatter regions are authored in base-world coordinates. The scaled
-// world reuses them in scaled space to keep the same visual tree density.
-export const TREE_SCATTER = [
-  { region: [46, 70, 672, 1200], count: 112, types: ['oak', 'birch', 'pine', 'pine', 'oak', 'birch'], s0: 0.84, s1: 1.14, seed: 11 },
-  { region: [724, 596, 1438, 1232], count: 13, types: ['blossom', 'oak', 'birch', 'blossom'], s0: 0.8, s1: 1.02, seed: 23 },
-  { region: [1584, 666, 2948, 1218], count: 12, types: ['poplar', 'oak', 'birch', 'poplar'], s0: 0.82, s1: 1.02, seed: 37 },
-  { region: [1584, 1392, 2940, 2132], count: 27, types: ['blossom', 'blossom', 'blossom', 'oak', 'birch', 'willow'], s0: 0.8, s1: 1.1, seed: 41 },
-  { region: [764, 1372, 1442, 2126], count: 13, types: ['blossom', 'oak', 'birch', 'blossom'], s0: 0.82, s1: 1.08, seed: 53 },
-  { region: [756, 52, 2936, 552], count: 40, types: ['pine', 'oak', 'birch', 'poplar', 'pine'], s0: 0.82, s1: 1.1, seed: 67 },
-  { region: [3060, 58, 3872, 430], count: 14, types: ['pine', 'birch', 'oak'], s0: 0.78, s1: 1.02, seed: 71 },
-  { region: [1572, 2232, 2938, 2966], count: 33, types: ['willow', 'oak', 'blossom', 'birch', 'willow'], s0: 0.82, s1: 1.1, seed: 83 },
-  { region: [46, 2254, 1410, 2966], count: 15, types: ['oak', 'birch', 'willow', 'blossom'], s0: 0.84, s1: 1.08, seed: 97, avoidBox: [768, 2420, 1408, 2966] },
-  { region: [3014, 2238, 3960, 2968], count: 15, types: ['poplar', 'oak', 'birch', 'poplar'], s0: 0.82, s1: 1.06, seed: 101, avoidBox: [3190, 2280, 3950, 2940] },
-  { region: [4020, 1780, 4610, 2980], count: 28, types: ['poplar', 'oak', 'birch', 'poplar', 'blossom'], s0: 0.8, s1: 1.08, seed: 113 },
-  { region: [3060, 3010, 4590, 3500], count: 34, types: ['poplar', 'oak', 'birch', 'willow', 'poplar', 'blossom'], s0: 0.82, s1: 1.1, seed: 127 },
-  { region: [50, 3010, 1460, 3510], count: 26, types: ['oak', 'birch', 'willow', 'oak'], s0: 0.84, s1: 1.12, seed: 131 }
-];
-
-export const ORCHARD_COLS = [804, 894, 984, 1074, 1164, 1254, 1344];
-export const ORCHARD_ROWS = [2470, 2560, 2820, 2902];
-
-export const BUSH_REGIONS = [
-  [[60, 80, 680, 1180], 22, 0.25], [[720, 600, 1440, 1220], 10, 0.5], [[1580, 660, 2940, 1210], 9, 0.2],
-  [[1580, 1380, 2940, 2120], 18, 0.55], [[760, 1370, 1440, 2120], 15, 0.6], [[760, 60, 2940, 550], 14, 0.4],
-  [[3060, 60, 3860, 430], 7, 0.3], [[1572, 2230, 2940, 2960], 14, 0.55], [[50, 2250, 1400, 2960], 10, 0.35],
-  [[3015, 2240, 3950, 2960], 9, 0.25], [[4030, 1780, 4600, 2980], 10, 0.45],
-  [[3060, 3020, 4590, 3500], 15, 0.5], [[50, 3020, 1450, 3500], 11, 0.45]
-];
-
 export function buildWorldBase() {
   const world = {
     W: BASE_W, H: BASE_H,
     roads: prepareRoads(),
-    loops: [],
+    loops: loopSpecs.map((sp) => ({ ...sp, seed: [...sp.seed] })),
+    piers: pierDefs.map((p) => ({ ...p })),
     water: waterShapes,
     pavedAreas, paths,
     buildings: buildings.map((b) => ({ ...b, baseY: b.y + b.h + buildingFront })),
@@ -481,10 +446,15 @@ export function buildWorldBase() {
   world.rng = rng;
   for (const f of world.fields) reserved(f.x + f.w / 2, f.y + f.h / 2, f.w + 18, f.h + 18);
 
+  const TREE_DEFS = {
+    oak: { trunk: 15 }, birch: { trunk: 8.5 }, pine: { trunk: 10 }, blossom: { trunk: 10.5 },
+    willow: { trunk: 13.5 }, poplar: { trunk: 8 }, fruit: { trunk: 10 }
+  };
+
   function freeSpot(x, y, r, extra = {}) {
     if (x < 26 + r || x > BASE_W - 26 - r || y < 26 + r || y > BASE_H - 26 - r) return false;
     if (inWater(world, x, y, r + 12)) return false;
-    if (inPavedArea(x, y, r + 8)) return false;
+    if (inPavedArea(x, y, r + 8, world.pavedAreas)) return false;
     if (nearRoad(world, x, y, r + 8)) return false;
     if (distToPaths(world, x, y).d < r + 9) return false;
     if (circleHitsSolid(world, x, y, r + 5)) return false;
@@ -535,18 +505,38 @@ export function buildWorldBase() {
   tryTree(574, 432, 'birch', 1.14, { variant: 1 });
   tryTree(1668, 1404, 'blossom', 1.08, { variant: 0 });
 
-  for (const def of TREE_SCATTER) {
-    const extra = { seed: def.seed };
-    if (def.avoidBox) {
-      const b = def.avoidBox;
-      extra.avoid = (x, y) => x > b[0] && x < b[2] && y > b[1] && y < b[3];
-    }
-    scatter(def.region, def.count, def.types, def.s0, def.s1, extra);
-  }
+  // Wild forest
+  scatter([46, 70, 672, 1200], 112, ['oak', 'birch', 'pine', 'pine', 'oak', 'birch'], 0.84, 1.14, { seed: 11 });
+  // Town greenery
+  scatter([724, 596, 1438, 1232], 13, ['blossom', 'oak', 'birch', 'blossom'], 0.8, 1.02, { seed: 23 });
+  // Farm edges and corners
+  scatter([1584, 666, 2948, 1218], 12, ['poplar', 'oak', 'birch', 'poplar'], 0.82, 1.02, { seed: 37 });
+  // Kersenpark
+  scatter([1584, 1392, 2940, 2132], 27, ['blossom', 'blossom', 'blossom', 'oak', 'birch', 'willow'], 0.8, 1.1, { seed: 41 });
+  // Sunflower meadow
+  scatter([764, 1372, 1442, 2126], 13, ['blossom', 'oak', 'birch', 'blossom'], 0.82, 1.08, { seed: 53 });
+  // Hills and campsite (camp clearing is reserved)
+  scatter([756, 52, 2936, 552], 40, ['pine', 'oak', 'birch', 'poplar', 'pine'], 0.82, 1.1, { seed: 67 });
+  // Witte Kliffen
+  scatter([3060, 58, 3872, 430], 14, ['pine', 'birch', 'oak'], 0.78, 1.02, { seed: 71 });
+  // Spiegelmeer
+  scatter([1572, 2232, 2938, 2966], 33, ['willow', 'oak', 'blossom', 'birch', 'willow'], 0.82, 1.1, { seed: 83 });
+  // Orchard edges (keep the grid itself tidy)
+  scatter([46, 2254, 1410, 2966], 15, ['oak', 'birch', 'willow', 'blossom'], 0.84, 1.08, {
+    seed: 97, avoid: (x, y) => x > 768 && x < 1408 && y > 2420 && y < 2966
+  });
+  // Lavender borders
+  scatter([3014, 2238, 3960, 2968], 15, ['poplar', 'oak', 'birch', 'poplar'], 0.82, 1.06, {
+    seed: 101, avoid: (x, y) => x > 3190 && x < 3950 && y > 2280 && y < 2940
+  });
+  // Zonnekust coast, dunes and southern boulevards
+  scatter([4020, 1780, 4610, 2980], 28, ['poplar', 'oak', 'birch', 'poplar', 'blossom'], 0.8, 1.08, { seed: 113 });
+  scatter([3060, 3010, 4590, 3500], 34, ['poplar', 'oak', 'birch', 'willow', 'poplar', 'blossom'], 0.82, 1.1, { seed: 127 });
+  scatter([50, 3010, 1460, 3510], 26, ['oak', 'birch', 'willow', 'oak'], 0.84, 1.12, { seed: 131 });
 
   // Orchard rows
-  const orchardCols = ORCHARD_COLS;
-  const orchardRows = ORCHARD_ROWS;
+  const orchardCols = [804, 894, 984, 1074, 1164, 1254, 1344];
+  const orchardRows = [2470, 2560, 2820, 2902];
   for (let ri = 0; ri < orchardRows.length; ri++) {
     for (let ci = 0; ci < orchardCols.length; ci++) {
       const x = orchardCols[ci] + ((ri % 2) ? 10 : 0);
@@ -562,7 +552,14 @@ export function buildWorldBase() {
     world.bushes.push({ type: bloom ? 'bushFlower' : 'bush', x, y, scale, variant: Math.floor(rng() * 3), bloomVariant: Math.floor(rng() * 3), seed: rng() * TAU });
     return true;
   }
-  for (const [region, count, bloomChance] of BUSH_REGIONS) {
+  const bushRegions = [
+    [[60, 80, 680, 1180], 22, 0.25], [[720, 600, 1440, 1220], 10, 0.5], [[1580, 660, 2940, 1210], 9, 0.2],
+    [[1580, 1380, 2940, 2120], 18, 0.55], [[760, 1370, 1440, 2120], 15, 0.6], [[760, 60, 2940, 550], 14, 0.4],
+    [[3060, 60, 3860, 430], 7, 0.3], [[1572, 2230, 2940, 2960], 14, 0.55], [[50, 2250, 1400, 2960], 10, 0.35],
+    [[3015, 2240, 3950, 2960], 9, 0.25], [[4030, 1780, 4600, 2980], 10, 0.45],
+    [[3060, 3020, 4590, 3500], 15, 0.5], [[50, 3020, 1450, 3500], 11, 0.45]
+  ];
+  for (const [region, count, bloomChance] of bushRegions) {
     let placed = 0, tries = 0;
     while (placed < count && tries++ < count * 55) {
       const x = lerp(region[0], region[2], rng()), y = lerp(region[1], region[3], rng());
@@ -593,7 +590,7 @@ export function buildWorldBase() {
   function pushLamp(x, y, opts = {}) {
     if (x < 28 || x > BASE_W - 28 || y < 28 || y > BASE_H - 28) return false;
     if (inWater(world, x, y, 14)) return false;
-    if (!opts.allowPaved && inPavedArea(x, y, opts.manual ? 0 : 4)) return false;
+    if (!opts.allowPaved && inPavedArea(x, y, opts.manual ? 0 : 4, world.pavedAreas)) return false;
     if (!opts.allowRoad && nearRoad(world, x, y, 3)) return false;
     if (!opts.allowPath && distToPaths(world, x, y).d < 12) return false;
     if (!opts.allowField) {
@@ -607,9 +604,9 @@ export function buildWorldBase() {
       for (const c of world.collectibles) if (dist(c.x, c.y, x, y) < 28) return false;
     }
     if (!opts.ignoreSpacing && world.lamps.some((l) => dist(l.x, l.y, x, y) < 78)) return false;
-    const lamp = { x, y, variant: opts.variant ?? 'classic', roadLamp: !!opts.roadLamp };
+    const lamp = { x, y, variant: opts.variant ?? 'classic' };
     world.lamps.push(lamp);
-    world.props.push({ type: 'lamp', x, y, variant: lamp.variant, roadLamp: lamp.roadLamp });
+    world.props.push({ type: 'lamp', x, y, variant: lamp.variant });
     return true;
   }
   // A few hand-placed plaza and park lamps
@@ -638,7 +635,7 @@ export function buildWorldBase() {
       for (let s = start; s <= end; s += step) {
         const x = r.a[0] + r.ux * s + nx * side * sgn;
         const y = r.a[1] + r.uy * s + ny * side * sgn;
-        pushLamp(x, y, { roadLamp: true });
+        pushLamp(x, y, {});
       }
     }
   }
@@ -650,48 +647,57 @@ export function buildWorldBase() {
 /*  World scaling (area x6: every axis x sqrt(6) ~ 2.45)              */
 /* ------------------------------------------------------------------ */
 
+/*
+ * De vallei heeft zes keer zoveel oppervlakte gekregen: elke as is met
+ * WORLD_SCALE (2,45) vermenigvuldigd. Ankerpunten, wegtracés, velden, water
+ * en zones schalen mee, terwijl lokale objecten (gebouwen, bomen, voertuigen,
+ * wegbreedte, paden, botsingen en loopafstanden) hun handgemaakte maat houden.
+ * Zo blijft de bediening en het beeld taal precies hetzelfde, maar is er
+ * tweeënhalf keer zoveel afstand en zes keer zoveel land om te doorkruisen.
+ */
 export function scaleWorld(base) {
   const S = WORLD_SCALE;
   const w = JSON.parse(JSON.stringify(base));
   w.W = WORLD_W; w.H = WORLD_H;
   const pt = (p) => { p[0] *= S; p[1] *= S; return p; };
-  const xy = (o) => { o.x *= S; o.y *= S; return o; };
 
-  // Terrain geometry: scale positions and dimensions uniformly
+  // Roads keep their width and junction trims; only their course grows.
   for (const r of w.roads) {
-    pt(r.a); pt(r.b); r.w *= S; r.trimA = (r.trimA || 0) * S; r.trimB = (r.trimB || 0) * S; r.len *= S;
+    pt(r.a); pt(r.b);
+    r.len *= S;
+  }
+  // Traffic loops sit 24px inside the road centre lines; keep that inset.
+  for (const sp of w.loops) {
+    sp.x0 = (sp.x0 - 24) * S + 24;
+    sp.x1 = (sp.x1 + 24) * S - 24;
+    sp.y0 = (sp.y0 - 24) * S + 24;
+    sp.y1 = (sp.y1 + 24) * S - 24;
+    sp.seed = sp.seed.map((v) => v * S);
   }
   for (const wt of w.water) {
     if (wt.kind === 'ellipse') { wt.x *= S; wt.y *= S; wt.rx *= S; wt.ry *= S; }
-    if (wt.kind === 'basin') { wt.x *= S; wt.y *= S; wt.w *= S; wt.h *= S; wt.r *= S; }
+    if (wt.kind === 'basin') { wt.x *= S; wt.y *= S; wt.w *= S; wt.h *= S; }
     if (wt.pts) for (const p of wt.pts) { p[0] *= S; p[1] *= S; }
     if (wt.island) { wt.island.x *= S; wt.island.y *= S; wt.island.rx *= S; wt.island.ry *= S; }
-    if (wt.bridge) { wt.bridge.x *= S; wt.bridge.y *= S; wt.bridge.w *= S; wt.bridge.h *= S; }
+    if (wt.bridge) { wt.bridge.x *= S; wt.bridge.y *= S; wt.bridge.w *= S; }
   }
-  for (const a of w.pavedAreas) { a.x *= S; a.y *= S; a.w *= S; a.h *= S; a.r *= S; }
-  for (const p of w.paths) { for (const q of p.pts) { q[0] *= S; q[1] *= S; } p.w *= S; }
-  for (const f of w.fields) { f.x *= S; f.y *= S; f.w *= S; f.h *= S; if (f.r) f.r *= S; }
+  for (const a of w.pavedAreas) { a.x *= S; a.y *= S; a.w *= S; a.h *= S; }
+  for (const p of w.paths) { for (const q of p.pts) { q[0] *= S; q[1] *= S; } }
+  for (const f of w.fields) { f.x *= S; f.y *= S; f.w *= S; f.h *= S; }
   for (const f of w.fences) { f.x1 *= S; f.y1 *= S; f.x2 *= S; f.y2 *= S; }
+  for (const p of w.piers) { p.x *= S; p.y *= S; }
 
-  // Buildings & props keep their authored local dimensions (sprites are drawn at
-  // scale S around their scaled anchor), but every anchor moves by S.
+  // Local objects: anchor moves, authored size stays.
   for (const b of w.buildings) {
-    b.x *= S; b.y *= S; b.baseY = (b.baseY ?? (b.y / S + b.h + buildingFront)) * S;
+    b.x *= S; b.y *= S;
+    b.baseY = b.y + b.h + buildingFront;
     if (b.smoke) { b.smoke[0] *= S; b.smoke[1] *= S; }
   }
-  for (const p of w.props) {
-    p.x *= S; p.y *= S;
-    if (p.r !== undefined) p.r /= S;       // local draw radius stays authored; collision solids are scaled below
-  }
+  for (const p of w.props) { p.x *= S; p.y *= S; }
   for (const t of w.trees) { t.x *= S; t.y *= S; }
   for (const b of w.bushes) { b.x *= S; b.y *= S; }
   for (const l of w.lamps) { l.x *= S; l.y *= S; }
   for (const s of w.signs) { s.x *= S; s.y *= S; }
-
-  // Restore prop local dimensions that we must NOT scale for drawing
-  // (p.r was divided above to undo an accidental scale only if needed; keep it simple below)
-  for (const p of w.props) { p.r = p.r !== undefined ? p.r * S : undefined; if (p.r === undefined) delete p.r; }
-
   for (const n of w.npcs) { n.x *= S; n.y *= S; }
   for (const c of w.collectibles) { c.x *= S; c.y *= S; }
   for (const j of w.jobs) { j.target[0] *= S; j.target[1] *= S; }
@@ -704,11 +710,12 @@ export function scaleWorld(base) {
   for (const b of w.boats) { b.x *= S; b.y *= S; }
   for (const r of w.reserved) { r.x *= S; r.y *= S; r.w *= S; r.h *= S; }
 
-  // Collision geometry scales fully
+  // Collision geometry: positions/endpoints move with the world, footprints
+  // keep the same local size as the drawn object they belong to.
   for (const s of w.solids) {
-    if (s.type === 'rect') { s.x *= S; s.y *= S; s.w *= S; s.h *= S; }
-    else if (s.type === 'circle') { s.x *= S; s.y *= S; s.r *= S; }
-    else if (s.type === 'segment') { s.x1 *= S; s.y1 *= S; s.x2 *= S; s.y2 *= S; s.r *= S; }
+    if (s.type === 'rect') { s.x *= S; s.y *= S; }
+    else if (s.type === 'circle') { s.x *= S; s.y *= S; }
+    else if (s.type === 'segment') { s.x1 *= S; s.y1 *= S; s.x2 *= S; s.y2 *= S; }
   }
 
   w.zoneAt = (x, y) => zoneForPoint(x / S, y / S);

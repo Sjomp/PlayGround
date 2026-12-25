@@ -1,5 +1,5 @@
 import { clamp, roundRectPath, ellipse } from './utils.js';
-import { WORLD_W, WORLD_H, WORLD_SCALE, PIERS, buildingFront } from './data.js';
+import { WORLD_W, WORLD_H, buildingFront } from './data.js';
 
 /**
  * A quarter-resolution colour mask of the world.
@@ -35,9 +35,9 @@ export function buildFloor(world) {
       ctx.fill();
     }
   }
-  // Docks & piers (scaled with the world)
-  for (const pier of PIERS) {
-    roundRectPath(ctx, pier.x * WORLD_SCALE, pier.y * WORLD_SCALE, pier.w * WORLD_SCALE, pier.h * WORLD_SCALE, 4);
+  // Docks & piers (same anchors and footprints as the drawn piers)
+  for (const p of world.piers) {
+    roundRectPath(ctx, p.x, p.y, p.w, p.h, 3);
     ctx.fill();
   }
 

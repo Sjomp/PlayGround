@@ -57,12 +57,14 @@
           <button id="btn-sound" class="util glass" aria-label="Geluid aan of uit" title="Geluid (M)">
             <span id="sound-icon" aria-hidden="true">♪</span>
           </button>
+          <button id="btn-map" class="util glass" aria-label="Kaart openen" title="Kaart (K)"><span aria-hidden="true">🗺</span></button>
           <button id="btn-help" class="util glass" aria-label="Hulp en besturing" title="Hulp (H)">?</button>
         </div>
-        <div id="minimap-wrap" class="glass">
+        <button id="minimap-wrap" class="glass" type="button" aria-label="Open de grote kaart" title="Open kaart (K)">
           <canvas id="minimap" width="220" height="165" aria-label="Minikaart"></canvas>
-          <div id="minimap-label">Zonnevallei</div>
-        </div>
+          <span id="minimap-label">Zonnevallei</span>
+          <span class="minimap-expand" aria-hidden="true">⤢</span>
+        </button>
       </div>
 
       <div id="zone-banner"><span class="zone-banner-sun" aria-hidden="true"></span><span id="zone-banner-text">Zonnevallei</span></div>
@@ -195,6 +197,7 @@
             <h3><span class="help-ico">⌨️</span> Handig</h3>
             <ul>
               <li><b>M</b>: geluid aan/uit · <b>T</b>: tijd doorspoelen</li>
+              <li><b>K</b> of klik op de minikaart: open de grote kaart met zoomen, slepen en markers.</li>
               <li>Klik op de klok om een paar uur vooruit te spoelen en de lampen aan te zien gaan.</li>
             </ul>
           </div>
@@ -232,6 +235,45 @@
         <div class="depot-foot">
           <span class="depot-hint">Kies op verwachte tijd en vergoeding.</span>
           <button id="btn-depot-close" class="btn-secondary" type="button">Sluiten</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================= Enlarged map modal ======================= -->
+    <div id="modal-map" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="map-title">
+      <div class="modal-card map-card glass-strong">
+        <div class="map-head">
+          <div>
+            <div class="modal-kicker">Kaart van de Zonnevallei</div>
+            <h2 id="map-title">Verken de hele vallei</h2>
+          </div>
+          <button class="modal-close map-close" data-close="modal-map" aria-label="Kaart sluiten" type="button">×</button>
+        </div>
+        <div class="map-toolbar">
+          <div class="map-zoom-group" role="group" aria-label="Zoomen en centreren">
+            <button id="map-zoom-out" class="map-tool" type="button" aria-label="Uitzoomen">−</button>
+            <span id="map-zoom-level" aria-live="polite">155%</span>
+            <button id="map-zoom-in" class="map-tool" type="button" aria-label="Inzoomen">+</button>
+            <button id="map-center" class="map-tool wide" type="button" title="Centreer op jou">Bij mij</button>
+          </div>
+          <div class="map-legend" aria-label="Legenda">
+            <span><i class="map-key goal"></i>Doel</span>
+            <span><i class="map-key depot">D</i>Depot</span>
+            <span><i class="map-key parcel"></i>Pakketje</span>
+            <span><i class="map-key you"></i>Jij</span>
+          </div>
+        </div>
+        <div id="map-viewport" class="map-viewport">
+          <canvas id="map-canvas" aria-label="Vergrote kaart van de Zonnevallei"></canvas>
+        </div>
+        <div class="map-foot">
+          <span class="map-zone-pill"><span class="zone-dot" aria-hidden="true"></span><span id="map-zone">Zonnevallei</span></span>
+          <p id="map-readout" aria-live="polite">Klik op een depot, doel of pakketje voor info · sleep om te verschuiven</p>
+        </div>
+        <div class="map-hints" aria-hidden="true">
+          <span><b>Sleep</b> om te verschuiven</span>
+          <span><b>Scroll / knijp</b> om te zoomen</span>
+          <span><b>Klik</b> op een marker voor info</span>
         </div>
       </div>
     </div>
