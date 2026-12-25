@@ -1,5 +1,5 @@
 import { clamp, roundRectPath, ellipse } from './utils.js';
-import { WORLD_W, WORLD_H, buildingFront } from './data.js';
+import { WORLD_W, WORLD_H, WORLD_SCALE, PIERS, buildingFront } from './data.js';
 
 /**
  * A quarter-resolution colour mask of the world.
@@ -35,10 +35,11 @@ export function buildFloor(world) {
       ctx.fill();
     }
   }
-  // Docks & piers
-  roundRectPath(ctx, 230, 500, 40, 104, 3); ctx.fill();           // forest dock
-  roundRectPath(ctx, 3322, 982, 168, 36, 4); ctx.fill();          // harbor pier
-  roundRectPath(ctx, 1780, 2610, 214, 40, 4); ctx.fill();         // lake pier
+  // Docks & piers (scaled with the world)
+  for (const pier of PIERS) {
+    roundRectPath(ctx, pier.x * WORLD_SCALE, pier.y * WORLD_SCALE, pier.w * WORLD_SCALE, pier.h * WORLD_SCALE, 4);
+    ctx.fill();
+  }
 
   // Paved areas (green)
   ctx.fillStyle = '#00ff00';

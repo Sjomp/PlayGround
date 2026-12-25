@@ -63,7 +63,7 @@ export const waterShapes = [
     [3934, 1000], [3876, 1148], [3866, 1320], [3924, 1500], [4008, 1636], [4190, 1722],
     [4460, 1768], [4650, 1870], [4700, 2030], [4712, 2210], [4702, 2440], [4714, 2700],
     [4726, 2950], [4712, 3200], [4722, 3400], [4728, 3600],
-    [WORLD_W, 3600], [WORLD_W, 70]
+    [BASE_W, 3600], [BASE_W, 70]
   ] }
 ];
 
@@ -199,6 +199,13 @@ export const depots = [
 ];
 
 export const buildingFront = 18;
+
+// Docks and piers are structural terrain: their footprint grows with the world.
+export const PIERS = [
+  { id: 'forestdock', x: 230, y: 500, w: 40, h: 104, horizontal: false },
+  { id: 'lakepier', x: 1780, y: 2610, w: 214, h: 40, horizontal: true, bollard: true },
+  { id: 'harborpier', x: 3322, y: 982, w: 168, h: 36, horizontal: true, bollard: true }
+];
 
 export const jobs = [
   {
@@ -371,3 +378,20 @@ export const zoneForPoint = (x, y) => {
   for (const z of zones) if (x >= z.x0 && x < z.x1 && y >= z.y0 && y < z.y1) return z;
   return { id: 'valley', name: 'Zonnevallei' };
 };
+
+
+// Traffic loops are positioned relative to the road grid. The lane inset (24)
+// and corner radius stay authored so vehicles keep the same lane position and
+// corner feel in the enlarged layout; only the loop spans and counts grow.
+export const LOOP_INSET = 24;
+export function getLoopSpecs() {
+  return loopSpecs.map((sp) => ({
+    ...sp,
+    x0: (sp.x0 - LOOP_INSET) * WORLD_SCALE + LOOP_INSET,
+    y0: (sp.y0 - LOOP_INSET) * WORLD_SCALE + LOOP_INSET,
+    x1: (sp.x1 + LOOP_INSET) * WORLD_SCALE - LOOP_INSET,
+    y1: (sp.y1 + LOOP_INSET) * WORLD_SCALE - LOOP_INSET,
+    seed: [sp.seed[0] * WORLD_SCALE, sp.seed[1] * WORLD_SCALE],
+    count: Math.round(sp.count * 1.6)
+  }));
+}
