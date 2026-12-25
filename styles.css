@@ -266,6 +266,9 @@ body.driving #drive-meter { opacity: 1; visibility: visible; }
 @keyframes nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
 #dlg-count { background: rgba(31, 60, 58, .08); padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
 body.dialogue-open #context-hint { opacity: 0; }
+body.modal-open #context-hint { opacity: 0; }
+body.modal-open #touch-ui { opacity: 0; pointer-events: none; }
+body.modal-open #touch-ui * { pointer-events: none !important; }
 
 /* ==========================================================================
    Touch controls
@@ -581,6 +584,52 @@ body.playing #title-overlay { opacity: 0; visibility: hidden; pointer-events: no
 .reward-total { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 9px; padding-top: 10px; border-top: 2px dotted rgba(120, 90, 50, .28); font-family: var(--font-ui); font-weight: 600; font-size: 17px; color: var(--ink); }
 .reward-total b { font-family: var(--font-ui); font-weight: 700; font-size: 25px; color: var(--teal-deep); }
 
+.depot-card { width: min(680px, 100%); }
+.depot-blurb { margin: 0 0 14px; font-size: 14.5px; line-height: 1.48; font-weight: 600; color: #566d67; }
+.depot-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.depot-tab {
+  cursor: pointer; border: 2px solid rgba(31, 127, 124, .16); border-radius: 15px; padding: 8px 6px;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  background: rgba(255, 255, 255, .58); color: var(--ink-soft);
+  font-family: var(--font-ui); font-weight: 600; font-size: 14px; line-height: 1.15;
+  transition: background .18s, border-color .18s, transform .12s;
+}
+.depot-tab small { font-family: var(--font-body); font-size: 9.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; opacity: .68; }
+.depot-tab:hover { background: rgba(255, 255, 255, .86); }
+.depot-tab:active { transform: translateY(1px); }
+.depot-tab.active { background: linear-gradient(180deg, #fff4cc, #ffe29a); border-color: #d69a32; color: #6f4a12; box-shadow: 0 3px 0 rgba(182, 130, 46, .25); }
+.depot-routes { display: flex; flex-direction: column; gap: 8px; }
+.route-card {
+  position: relative; width: 100%; cursor: pointer; text-align: left;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px 10px 14px; border-radius: 17px;
+  border: 2px solid rgba(160, 120, 70, .22); background: rgba(255, 255, 255, .68); color: var(--ink);
+  font-family: var(--font-body); transition: border-color .16s, background .16s, transform .1s, box-shadow .16s;
+}
+.route-card:hover:not(:disabled) { border-color: rgba(31, 127, 124, .55); background: #fffdf7; transform: translateY(-1px); box-shadow: 0 5px 14px rgba(40, 70, 60, .1); }
+.route-card:active:not(:disabled) { transform: translateY(1px); }
+.route-card.active { border-color: #1f7f7c; background: linear-gradient(100deg, #eefbf4, #fff8e3); box-shadow: 0 0 0 3px rgba(31, 127, 124, .12); opacity: 1; }
+.route-card.completed { opacity: .56; cursor: default; background: rgba(239, 235, 224, .7); }
+.route-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.route-job { font-family: var(--font-ui); font-weight: 700; font-size: 15.5px; line-height: 1.18; color: var(--ink); }
+.route-meta { font-size: 11.5px; line-height: 1.32; font-weight: 700; color: #6b7c76; }
+.route-status { margin-top: 3px; font-family: var(--font-ui); font-weight: 700; font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--teal); }
+.route-card.completed .route-status { color: #7a847d; }
+.route-stats { flex: none; display: flex; gap: 7px; }
+.route-stat {
+  min-width: 70px; padding: 5px 8px 6px; border-radius: 12px; text-align: center;
+  display: flex; flex-direction: column; gap: 1px; background: rgba(242, 179, 61, .18);
+}
+.route-stat small { font-size: 9px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: #8a6a32; }
+.route-stat b { font-family: var(--font-ui); font-weight: 700; font-size: 16px; line-height: 1.05; color: #8c5a0d; }
+.route-stat.pay { background: rgba(31, 127, 124, .12); }
+.route-stat.pay small { color: #4a7774; }
+.route-stat.pay b { color: var(--teal-deep); }
+.depot-empty { margin: 10px 0 0; padding: 12px 14px; border-radius: 14px; background: rgba(242, 179, 61, .16); font-size: 13.5px; font-weight: 700; color: #7c622f; }
+.depot-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+.depot-hint { font-size: 12px; font-weight: 700; color: #7c8c86; }
+.depot-foot .btn-secondary { padding: 9px 20px; font-size: 15px; }
+
 .ending-card { text-align: center; width: min(600px, 100%); }
 .ending-sun {
   width: 72px; height: 72px; margin: 2px auto 14px; border-radius: 50%;
@@ -672,6 +721,7 @@ body.playing #title-overlay { opacity: 0; visibility: hidden; pointer-events: no
 
   #zone-banner { top: calc(206px + var(--safe-t)); font-size: 13.5px; padding: 7px 15px 7px 11px; }
   #toasts { top: calc(248px + var(--safe-t)); width: min(340px, 84vw); gap: 5px; }
+  #toasts .toast:nth-last-child(n+3) { display: none; }
   .toast { font-size: 12.5px; padding: 7px 13px; }
 
   #drive-meter {
@@ -704,6 +754,10 @@ body.touch-ui #dialogue { width: min(620px, calc(100vw - 20px)); }
   .util#btn-clock { padding: 0 8px; }
   /* keep the speedometer clear of the joystick on narrow phones */
   #drive-meter { left: 50%; bottom: calc(186px + var(--safe-b)); transform: translateX(-50%); }
+  .depot-tabs { grid-template-columns: repeat(2, 1fr); }
+  .route-card { flex-direction: column; align-items: stretch; gap: 7px; }
+  .route-stats { justify-content: flex-start; }
+  .route-stat { flex: 1; }
 }
 
 @media (max-width: 900px) and (max-height: 700px) {
@@ -773,6 +827,18 @@ body.touch-ui #dialogue { width: min(620px, calc(100vw - 20px)); }
   .help-col li { font-size: 12.5px; margin-bottom: 2px; }
   .job-badge { width: 56px; height: 56px; font-size: 28px; margin-bottom: 8px; }
   .job-reward { margin: 10px 0 14px; padding: 10px 14px; }
+  .depot-blurb { margin-bottom: 8px; font-size: 12.5px; }
+  .depot-tabs { gap: 5px; margin-bottom: 8px; }
+  .depot-tab { padding: 5px 4px; font-size: 12px; border-radius: 11px; }
+  .depot-tab small { font-size: 8px; }
+  .depot-routes { gap: 5px; }
+  .route-card { padding: 7px 9px 7px 11px; border-radius: 13px; gap: 8px; }
+  .route-job { font-size: 13.5px; }
+  .route-meta { font-size: 10.5px; }
+  .route-stat { min-width: 62px; padding: 4px 6px 5px; border-radius: 9px; }
+  .route-stat b { font-size: 14px; }
+  .route-stat small { font-size: 8px; }
+  .depot-foot { margin-top: 9px; }
   .ending-sun { width: 50px; height: 50px; margin-bottom: 8px; }
   .ending-stats { margin: 10px 0 8px; }
   .ending-stats > div { padding: 8px 6px; }

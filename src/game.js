@@ -4,7 +4,7 @@
 import {
   TAU, PI, clamp, lerp, smoothstep, formatTime, roundRectPath, angleLerp
 } from './utils.js';
-import { jobs, collectibleDefs, zoneForPoint } from './data.js';
+import { jobs, collectibleDefs, zoneForPoint, depots } from './data.js';
 import {
   buildWorld, buildSolidGrid, circleHitsSolid, WORLD_W, WORLD_H
 } from './world.js';
@@ -35,6 +35,13 @@ let lastFrame = 0;
 
 const glowCache = {};
 
+const firstDepot = depots.find((d) => d.id === 'centrum') || depots[0] || null;
+const firstRoute = firstDepot && firstDepot.routes ? firstDepot.routes[0] : null;
+const initialJobIndex = Math.max(0, jobs.findIndex((j) => j.id === (firstRoute && firstRoute.job)));
+const initialRoute = firstRoute
+  ? { depotId: firstDepot.id, job: firstRoute.job, seconds: firstRoute.seconds, pay: firstRoute.pay }
+  : null;
+
 const G = {
   state: 'title',
   animTime: 0,
@@ -45,7 +52,9 @@ const G = {
   parcels: 0,
   collected: new Set(),
   completedJobs: [],
-  jobIndex: 0,
+  jobIndex: initialJobIndex,
+  activeRoute: initialRoute,
+  depotTab: firstDepot ? firstDepot.id : null,
   jobStart: 0,
   jobTimes: [],
   inTruck: false,
@@ -456,7 +465,7 @@ function openDialogue(name, role, pages, initial) {
   $('dlg-more').style.visibility = pages.length > 1 ? 'visible' : 'hidden';
   $('dialogue').classList.remove('hidden');
   body.classList.add('dialogue-open');
-  resetTouchDrive();
+  clearInputs();
   G.hero.vx = G.hero.vy = 0;
   G.hero.moving = false;
   audio.sfx('talk');
@@ -485,10 +494,26 @@ function closeDialogue() {
 /*  Modal helpers                                                      */
 /* ------------------------------------------------------------------ */
 
+function openModal(id) {
+  clearInputs();
+  G.modalOpen = id;
+  body.classList.add('modal-open');
+  const el = $(id);
+  if (el) el.classList.remove('hidden');
+}
+
+function closeModal(id) {
+  if (G.modalOpen !== id) return;
+  const el = $(id);
+  if (el) el.classList.add('hidden');
+  G.modalOpen = null;
+  body.classList.remove('modal-open');
+  clearInputs();
+}
+
 function closeHelp() {
   if (G.modalOpen !== 'modal-help') return;
-  $('modal-help').classList.add('hidden');
-  G.modalOpen = null;
+  closeModal('modal-help');
   audio.sfx('click');
 }
 
@@ -496,11 +521,187 @@ function toggleHelp() {
   if (G.modalOpen === 'modal-help') { closeHelp(); return; }
   if (G.state !== 'playing' || G.modalOpen) return;
   if (G.dialogue) closeDialogue();
-  resetTouchDrive();
-  G.modalOpen = 'modal-help';
-  $('modal-help').classList.remove('hidden');
+  openModal('modal-help');
   audio.sfx('click');
   audio.setEngine(0, false);
+}
+
+/* ------------------------------------------------------------------ */
+/*  Depot & route selection                                            */
+/* ------------------------------------------------------------------ */
+
+function depotById(id) {
+  return depots.find((d) => d.id === id) || null;
+}
+
+function depotShortName(id) {
+  const depot = depotById(id);
+  return depot ? depot.short : '';
+}
+
+function routeInfoFor(depotId, jobId) {
+  const depot = depotById(depotId);
+  if (!depot) return null;
+  const route = depot.routes.find((r) => r.job === jobId);
+  if (!route) return null;
+  return { depotId: depot.id, job: route.job, seconds: route.seconds, pay: route.pay };
+}
+
+function activeRouteInfo() {
+  const job = jobs[G.jobIndex];
+  if (!job) return null;
+  if (G.activeRoute && G.activeRoute.job === job.id) {
+    const fresh = routeInfoFor(G.activeRoute.depotId, G.activeRoute.job);
+    if (fresh) return fresh;
+  }
+  for (const depot of depots) {
+    const route = depot.routes.find((r) => r.job === job.id);
+    if (route) return { depotId: depot.id, job: route.job, seconds: route.seconds, pay: route.pay };
+  }
+  return { depotId: null, job: job.id, seconds: job.bonusTime, pay: job.pay };
+}
+
+function nextAvailableRoute(preferredDepotId) {
+  const isDone = (jobId) => G.completedJobs.includes(jobId);
+  const preferred = depotById(preferredDepotId);
+  if (preferred) {
+    const route = preferred.routes.find((r) => !isDone(r.job));
+    if (route) return { depotId: preferred.id, job: route.job, seconds: route.seconds, pay: route.pay };
+  }
+  for (const depot of depots) {
+    const route = depot.routes.find((r) => !isDone(r.job));
+    if (route) return { depotId: depot.id, job: route.job, seconds: route.seconds, pay: route.pay };
+  }
+  return null;
+}
+
+function renderDepotModal() {
+  const depot = depotById(G.depotTab) || depots[0];
+  if (!depot) return;
+  G.depotTab = depot.id;
+  $('depot-title').textContent = `Kies je rit bij ${depot.short}`;
+  $('depot-blurb').textContent = depot.blurb;
+
+  const tabsEl = $('depot-tabs');
+  tabsEl.textContent = '';
+  for (const d of depots) {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.id = `depot-tab-${d.id}`;
+    tab.className = 'depot-tab' + (d.id === depot.id ? ' active' : '');
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-selected', d.id === depot.id ? 'true' : 'false');
+    tab.dataset.depot = d.id;
+    const name = document.createElement('span');
+    name.textContent = d.short;
+    const place = document.createElement('small');
+    place.textContent = d.place;
+    tab.append(name, place);
+    tab.addEventListener('click', () => {
+      if (G.modalOpen !== 'modal-depot' || G.depotTab === d.id) return;
+      G.depotTab = d.id;
+      audio.sfx('click');
+      renderDepotModal();
+    });
+    tabsEl.appendChild(tab);
+  }
+
+  const routesEl = $('depot-routes');
+  routesEl.textContent = '';
+  const activeRoute = activeRouteInfo();
+  let available = 0;
+  for (const r of depot.routes) {
+    const job = jobs.find((j) => j.id === r.job);
+    if (!job) continue;
+    const completed = G.completedJobs.includes(r.job);
+    const isActive = !!activeRoute && activeRoute.job === r.job && !completed;
+    if (!completed) available++;
+
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.id = `route-${depot.id}-${r.job}`;
+    card.className = 'route-card' + (completed ? ' completed' : '') + (isActive ? ' active' : '');
+    card.dataset.job = r.job;
+    card.dataset.route = r.job;
+    card.dataset.depot = depot.id;
+    card.disabled = completed;
+    card.setAttribute('aria-label', `${job.title}, verwachte tijd ${r.seconds} seconden, vergoeding € ${r.pay}`);
+
+    const main = document.createElement('span');
+    main.className = 'route-main';
+    const title = document.createElement('span');
+    title.className = 'route-job';
+    title.textContent = job.title;
+    const meta = document.createElement('span');
+    meta.className = 'route-meta';
+    meta.textContent = `${job.place} · ${job.cargo}`;
+    const status = document.createElement('span');
+    status.className = 'route-status';
+    if (completed) status.textContent = 'Bezorgd';
+    else if (isActive) status.textContent = activeRoute.depotId === depot.id ? 'Actieve rit' : `Actief vanaf ${depotShortName(activeRoute.depotId)}`;
+    else status.textContent = 'Kies deze rit';
+    main.append(title, meta, status);
+
+    const stats = document.createElement('span');
+    stats.className = 'route-stats';
+    const timeStat = document.createElement('span');
+    timeStat.className = 'route-stat';
+    timeStat.title = `${r.seconds} seconden verwacht`;
+    const timeLabel = document.createElement('small');
+    timeLabel.textContent = 'Verwacht';
+    const timeValue = document.createElement('b');
+    timeValue.textContent = `${r.seconds} s`;
+    timeStat.append(timeLabel, timeValue);
+    const payStat = document.createElement('span');
+    payStat.className = 'route-stat pay';
+    const payLabel = document.createElement('small');
+    payLabel.textContent = 'Vergoeding';
+    const payValue = document.createElement('b');
+    payValue.textContent = `€ ${r.pay}`;
+    payStat.append(payLabel, payValue);
+    stats.append(timeStat, payStat);
+
+    card.append(main, stats);
+    card.addEventListener('click', () => chooseDepotRoute(depot.id, r.job));
+    routesEl.appendChild(card);
+  }
+  $('depot-empty').classList.toggle('hidden', available > 0);
+}
+
+function openDepotModal(depotId) {
+  if (G.state !== 'playing' || G.modalOpen) return;
+  if (G.dialogue) closeDialogue();
+  G.depotTab = depotById(depotId) ? depotId : (firstDepot ? firstDepot.id : null);
+  openModal('modal-depot');
+  renderDepotModal();
+  audio.sfx('click');
+  updateContextUI(true);
+}
+
+function closeDepotModal() {
+  if (G.modalOpen !== 'modal-depot') return;
+  closeModal('modal-depot');
+  G.ctx = null;
+  audio.sfx('click');
+  updateContextUI(true);
+}
+
+function chooseDepotRoute(depotId, jobId) {
+  if (G.modalOpen !== 'modal-depot') return;
+  const route = routeInfoFor(depotId, jobId);
+  const jobIdx = jobs.findIndex((j) => j.id === jobId);
+  if (!route || jobIdx < 0) return;
+  if (G.completedJobs.includes(jobId)) { audio.sfx('deny'); return; }
+  const current = activeRouteInfo();
+  const sameActive = !!current && current.depotId === depotId && current.job === jobId && G.jobIndex === jobIdx;
+  if (sameActive) { closeDepotModal(); return; }
+  G.activeRoute = { ...route };
+  G.jobIndex = jobIdx;
+  G.jobStart = G.time;
+  closeDepotModal();
+  audio.sfx('pickup');
+  pulseObjective();
+  toast(`Rit gekozen: ${jobs[jobIdx].title} · ${route.seconds}s · €${route.pay}`, 'gold');
 }
 
 function toggleSound() {
@@ -626,12 +827,15 @@ function completeDelivery() {
     toast('Rij eerst in de gouden ring!', 'coral');
     return;
   }
+  const route = activeRouteInfo();
+  const expectedSeconds = route ? route.seconds : job.bonusTime;
+  const basePay = route ? route.pay : job.pay;
   const jobTime = G.time - G.jobStart;
-  const timed = jobTime <= job.bonusTime;
+  const timed = jobTime <= expectedSeconds;
   const bonus = timed ? 10 : 0;
-  const pay = job.pay + bonus;
+  const pay = basePay + bonus;
   G.money += pay;
-  G.completedJobs.push(job.id);
+  if (!G.completedJobs.includes(job.id)) G.completedJobs.push(job.id);
   G.jobTimes.push(jobTime);
   resetTouchDrive();
   tr.speed = 0;
@@ -643,37 +847,42 @@ function completeDelivery() {
   spawnSparkles(tr.x, tr.y - 10, 18, '#ffe27a');
   addFloatText(tr.x, tr.y - 46, `+ €${pay}`, '#ffe27a');
 
-  const last = G.jobIndex + 1 >= jobs.length;
-  $('job-modal-kicker').textContent = `Rit ${G.jobIndex + 1} van ${jobs.length} voltooid`;
+  const allDone = G.completedJobs.length >= jobs.length;
+  $('job-modal-kicker').textContent = `Rit ${G.completedJobs.length} van ${jobs.length} voltooid`;
   $('job-modal-title').textContent = timed ? 'Supersnel bezorgd!' : 'Bezorgd!';
-  $('job-modal-sub').textContent = job.note + (timed ? ' En netjes binnen de bonustijd!' : ' De volgende keer vast binnen de bonustijd.');
-  $('job-pay').textContent = `€ ${job.pay}`;
+  $('job-modal-sub').textContent = job.note + (timed ? ' En netjes binnen de verwachte tijd!' : ' De volgende keer vast binnen de verwachte tijd.');
+  $('job-pay').textContent = `€ ${basePay}`;
   $('job-bonus').textContent = timed ? '+ € 10' : '–';
   $('job-bonus-row').classList.toggle('off', !timed);
   $('job-total').textContent = `€ ${pay}`;
-  $('btn-job-continue').textContent = last ? 'Voltooien' : 'Volgende rit';
-  $('modal-job').classList.remove('hidden');
-  G.modalOpen = 'modal-job';
+  $('btn-job-continue').textContent = allDone ? 'Voltooien' : 'Volgende rit';
+  openModal('modal-job');
   G.ctx = null;
   updateContextUI(true);
 }
 
 function onJobContinue() {
   if (G.modalOpen !== 'modal-job') return;
-  $('modal-job').classList.add('hidden');
-  G.modalOpen = null;
+  const currentDepotId = G.activeRoute ? G.activeRoute.depotId : null;
+  closeModal('modal-job');
   audio.sfx('click');
-  if (G.jobIndex + 1 >= jobs.length) {
+  if (G.completedJobs.length >= jobs.length) {
     G.jobIndex = jobs.length;
+    G.activeRoute = null;
     updateZone(true);
     showEnding();
     return;
   }
-  G.jobIndex++;
-  G.jobStart = G.time;
-  pulseObjective();
-  toast(`Nieuwe rit: ${jobs[G.jobIndex].title}`, 'gold');
-  G.camTarget.zoom = basePlayZoom() * (G.inTruck ? 0.95 : 1);
+  const next = nextAvailableRoute(currentDepotId);
+  if (next) {
+    G.activeRoute = { ...next };
+    G.jobIndex = jobs.findIndex((j) => j.id === next.job);
+    G.jobStart = G.time;
+    pulseObjective();
+    const nextJob = jobs[G.jobIndex];
+    toast(`Nieuwe rit: ${nextJob.title} · ${next.seconds}s · €${next.pay}`, 'gold');
+    G.camTarget.zoom = basePlayZoom() * (G.inTruck ? 0.95 : 1);
+  }
   updateContextUI(true);
 }
 
@@ -688,8 +897,7 @@ function showEnding() {
       ? 'Er ligt nog 1 pakketje verstopt in de vallei. Blijf rondrijden om het te vinden!'
       : `Er liggen nog ${left} pakketjes verstopt in de vallei. Blijf rondrijden om ze allemaal te vinden!`);
   resetTouchDrive();
-  $('modal-ending').classList.remove('hidden');
-  G.modalOpen = 'modal-ending';
+  openModal('modal-ending');
   audio.setEngine(0, false);
   audio.sfx('complete');
   setTimeout(() => spawnConfetti(G.actorX, G.actorY - 10, 110), 120);
@@ -717,6 +925,8 @@ function doAction() {
     exitTruck();
   } else if (c.type === 'deliver') {
     completeDelivery();
+  } else if (c.type === 'depot') {
+    openDepotModal(c.depot.id);
   }
 }
 
@@ -942,6 +1152,21 @@ function computeContext() {
       if (!best || score < best.score) best = { type: 'sign', sign: s, score, text: 'Lees het bord', label: 'Lees', sub: 'Lezen' };
     }
   }
+  for (const d of world.depots) {
+    const [cx, cy] = d.counter;
+    const nx = clamp(h.x, cx - 36, cx + 36);
+    const ny = clamp(h.y, cy - 12, cy + 14);
+    const dCounter = Math.hypot(h.x - nx, h.y - ny);
+    if (dCounter < 72) {
+      const score = dCounter / 72 - 0.03;
+      if (!best || score < best.score) {
+        best = {
+          type: 'depot', depot: d, score,
+          text: `Kies een rit bij Depot ${d.short}`, label: 'Ritten', sub: 'Rit kiezen'
+        };
+      }
+    }
+  }
   const dTruck = obbDist(h.x, h.y, G.truck.x, G.truck.y, G.truck.angle, 46, 21);
   if (dTruck < 48) {
     const score = 0.3 + Math.max(0, dTruck) / 190;
@@ -1026,7 +1251,9 @@ function updateHud() {
   const ax = G.actorX, ay = G.actorY;
 
   if (activeJob) {
-    step = `Rit ${G.jobIndex + 1} van ${total}`;
+    const route = activeRouteInfo();
+    const expectedSeconds = route ? route.seconds : activeJob.bonusTime;
+    step = `Rit ${G.completedJobs.length + 1} van ${total}`;
     title = activeJob.title;
     place = activeJob.place;
     cargo = activeJob.cargo;
@@ -1041,7 +1268,7 @@ function updateHud() {
       else { gx = jx; gy = jy; }
       mode = 'Stap in de truck';
     }
-    const remaining = activeJob.bonusTime - (G.time - G.jobStart);
+    const remaining = expectedSeconds - (G.time - G.jobStart);
     if (remaining > 0) {
       bonusText = `Bonus +€10 · ${Math.ceil(remaining)}s`;
       urgent = remaining <= 10;
@@ -1956,6 +2183,13 @@ function onKeyDown(e) {
   if (k === 'enter' || k === ' ') {
     if (G.state === 'title') { startGame(); return; }
     if (G.state === 'playing' && !G.modalOpen) { doAction(); return; }
+    if (G.modalOpen === 'modal-depot') {
+      const ae = document.activeElement;
+      if (ae && ae.tagName === 'BUTTON' && ae.closest && ae.closest('#modal-depot')) {
+        ae.click();
+      }
+      return;
+    }
     if (G.modalOpen === 'modal-job') { onJobContinue(); return; }
     if (G.modalOpen === 'modal-ending') {
       const btn = $('btn-ending-continue');
@@ -1972,6 +2206,7 @@ function onKeyDown(e) {
   if (k === 'h') { if (G.state === 'playing') toggleHelp(); return; }
   if (k === 'escape') {
     if (G.modalOpen === 'modal-help') closeHelp();
+    else if (G.modalOpen === 'modal-depot') closeDepotModal();
     else if (G.dialogue) closeDialogue();
     return;
   }
@@ -2004,16 +2239,20 @@ function bindUI() {
     el.addEventListener('click', () => {
       const id = el.getAttribute('data-close');
       if (id === 'modal-help') closeHelp();
+      else if (id === 'modal-depot') closeDepotModal();
     });
   });
   $('modal-help').addEventListener('click', (e) => {
     if (e.target === $('modal-help')) closeHelp();
   });
+  $('modal-depot').addEventListener('click', (e) => {
+    if (e.target === $('modal-depot')) closeDepotModal();
+  });
+  $('btn-depot-close').addEventListener('click', closeDepotModal);
   $('btn-job-continue').addEventListener('click', onJobContinue);
   $('btn-ending-continue').addEventListener('click', () => {
     if (G.modalOpen !== 'modal-ending') return;
-    $('modal-ending').classList.add('hidden');
-    G.modalOpen = null;
+    closeModal('modal-ending');
     audio.sfx('click');
     pulseObjective();
     updateContextUI(true);

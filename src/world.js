@@ -4,7 +4,7 @@ import {
 } from './utils.js';
 import {
   WORLD_W, WORLD_H, ROAD_W, EXT_W, roadsRaw, loopSpecs, waterShapes, pavedAreas, paths,
-  buildings, buildingFront, jobs, collectibleDefs, npcDefs, signDefs, zones, zoneForPoint
+  buildings, buildingFront, depots, jobs, collectibleDefs, npcDefs, signDefs, zones, zoneForPoint
 } from './data.js';
 
 export { WORLD_W, WORLD_H, zoneForPoint };
@@ -177,6 +177,7 @@ export function buildWorld() {
     water: waterShapes,
     pavedAreas, paths,
     buildings: buildings.map((b) => ({ ...b, baseY: b.y + b.h + buildingFront })),
+    depots: depots.map((d) => ({ ...d, counter: [...d.counter], routes: d.routes.map((r) => ({ ...r })) })),
     props: [], trees: [], bushes: [], lamps: [], signs: [], npcs: [], collectibles: [], jobs,
     solids: [], fences: [], fields: [], reserved: [], rocks: [], boats: [], animals: []
   };
@@ -353,6 +354,19 @@ export function buildWorld() {
   P('bench', 3332, 322, { angle: -0.6, color: '#c98d55' });
   addCircle(3332, 322, 9, 'bench');
 
+  // --- Zonnekust beach props ---
+  P('beachset', 4678, 2520, { color: '#ff7b5a' });
+  P('beachset', 4684, 2960, { color: '#3ba7a3' });
+  P('beachset', 4672, 3315, { color: '#f2b33d' });
+
+  // --- Depot counters: little service desks next to each depot ---
+  for (const d of world.depots) {
+    const [cx, cy] = d.counter;
+    P('depotdesk', cx, cy, { w: 72, h: 26 });
+    addRect(cx - 34, cy - 10, 68, 22, 'depotdesk:' + d.id);
+    reserved(cx, cy, 116, 96);
+  }
+
   // --- Signs ---
   for (const s of signDefs) {
     const sign = { ...s, type: 'sign' };
@@ -509,6 +523,10 @@ export function buildWorld() {
   scatter([3014, 2238, 3960, 2968], 15, ['poplar', 'oak', 'birch', 'poplar'], 0.82, 1.06, {
     seed: 101, avoid: (x, y) => x > 3190 && x < 3950 && y > 2280 && y < 2940
   });
+  // Zonnekust coast, dunes and southern boulevards
+  scatter([4020, 1780, 4610, 2980], 28, ['poplar', 'oak', 'birch', 'poplar', 'blossom'], 0.8, 1.08, { seed: 113 });
+  scatter([3060, 3010, 4590, 3500], 34, ['poplar', 'oak', 'birch', 'willow', 'poplar', 'blossom'], 0.82, 1.1, { seed: 127 });
+  scatter([50, 3010, 1460, 3510], 26, ['oak', 'birch', 'willow', 'oak'], 0.84, 1.12, { seed: 131 });
 
   // Orchard rows
   const orchardCols = [804, 894, 984, 1074, 1164, 1254, 1344];
@@ -532,7 +550,8 @@ export function buildWorld() {
     [[60, 80, 680, 1180], 22, 0.25], [[720, 600, 1440, 1220], 10, 0.5], [[1580, 660, 2940, 1210], 9, 0.2],
     [[1580, 1380, 2940, 2120], 18, 0.55], [[760, 1370, 1440, 2120], 15, 0.6], [[760, 60, 2940, 550], 14, 0.4],
     [[3060, 60, 3860, 430], 7, 0.3], [[1572, 2230, 2940, 2960], 14, 0.55], [[50, 2250, 1400, 2960], 10, 0.35],
-    [[3015, 2240, 3950, 2960], 9, 0.25]
+    [[3015, 2240, 3950, 2960], 9, 0.25], [[4030, 1780, 4600, 2980], 10, 0.45],
+    [[3060, 3020, 4590, 3500], 15, 0.5], [[50, 3020, 1450, 3500], 11, 0.45]
   ];
   for (const [region, count, bloomChance] of bushRegions) {
     let placed = 0, tries = 0;
@@ -555,7 +574,9 @@ export function buildWorld() {
     [430, 520, 1.0], [146, 1030, 0.85], [602, 1110, 0.8], [486, 1010, 0.7],
     [1770, 1720, 0.8], [2730, 2050, 0.9], [1700, 2306, 0.85],
     [860, 2160, 0.8], [1380, 1460, 0.65], [3048, 2428, 0.9], [3660, 2262, 1.0],
-    [1938, 2748, 0.75], [2780, 2900, 0.9]
+    [1938, 2748, 0.75], [2780, 2900, 0.9],
+    [4300, 1840, 0.9], [4610, 2560, 0.8], [4650, 2240, 0.75], [4300, 3100, 0.9],
+    [3320, 3300, 0.7], [870, 3120, 0.8]
   ];
   for (const [x, y, s] of rockSpots) tryRock(x, y, s, { ignoreReserved: false });
 

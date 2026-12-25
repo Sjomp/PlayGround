@@ -2,8 +2,8 @@ import {
   TAU, clamp, dist, distToPolyline, pointInPolygon, mulberry32, rand, randInt, pick, pickOne
 } from './utils.js';
 
-export const WORLD_W = 4000;
-export const WORLD_H = 3000;
+export const WORLD_W = 4800;
+export const WORLD_H = 3600;
 export const ROAD_W = 116;
 export const EXT_W = 92;
 
@@ -24,13 +24,17 @@ export const roadsRaw = [
   { id: 'KJ', a: [3700, 500], b: [3700, 1300], w: 116, sidewalk: false, trimA: 46, trimB: 66 },
   { id: 'GH', a: [700, 1300], b: [700, 2200], w: 116, sidewalk: false, trimA: 66, trimB: 66 },
   { id: 'FG', a: [1500, 2200], b: [700, 2200], w: 116, sidewalk: false, trimA: 66, trimB: 66 },
-  { id: 'AF', a: [1500, 1300], b: [1500, 2200], w: 116, sidewalk: false, trimA: 66, trimB: 66 },
+  { id: 'AF', a: [1500, 1300], b: [1500, 3400], w: 116, sidewalk: false, trimA: 66, trimB: 66 },
   { id: 'EF', a: [3000, 2200], b: [1500, 2200], w: 116, sidewalk: false, trimA: 62, trimB: 66 },
-  { id: 'DE', a: [3000, 1300], b: [3000, 2200], w: 116, sidewalk: false, trimA: 66, trimB: 62 },
+  { id: 'DE', a: [3000, 1300], b: [3000, 3400], w: 116, sidewalk: false, trimA: 66, trimB: 66 },
+  // Zonnekust loop: boulevard along the lake, coastal road and beach lane
+  { id: 'ZW', a: [1500, 3400], b: [3000, 3400], w: 116, sidewalk: false, trimA: 66, trimB: 66 },
+  { id: 'ZO', a: [3000, 3400], b: [4500, 3400], w: 116, sidewalk: false, trimA: 66, trimB: 66 },
+  { id: 'OK', a: [3000, 1900], b: [4500, 1900], w: 116, sidewalk: false, trimA: 66, trimB: 66 },
+  { id: 'KK', a: [4500, 1900], b: [4500, 3400], w: 116, sidewalk: false, trimA: 66, trimB: 66 },
   // Scenic dead-end extensions
   { id: 'Hwest', a: [700, 1300], b: [160, 1300], w: 92, sidewalk: false, trimA: 66, trimB: 26, ext: true },
-  { id: 'Bnorth', a: [1500, 600], b: [1500, 148], w: 92, sidewalk: false, trimA: 66, trimB: 22, ext: true },
-  { id: 'Fsouth', a: [1500, 2200], b: [1500, 2862], w: 92, sidewalk: false, trimA: 66, trimB: 22, ext: true }
+  { id: 'Bnorth', a: [1500, 600], b: [1500, 148], w: 92, sidewalk: false, trimA: 66, trimB: 22, ext: true }
 ];
 
 // Traffic loops are clockwise rounded rectangles. Inset 24 from the centre line.
@@ -38,7 +42,9 @@ export const loopSpecs = [
   { id: 'sw', x0: 724, y0: 1324, x1: 1476, y1: 2176, r: 38, seed: [1220, 1324], count: 5, kinds: ['car', 'van', 'pickup', 'car', 'truck'] },
   { id: 'ne', x0: 1524, y0: 624, x1: 2976, y1: 1276, r: 38, seed: [1730, 1276], count: 7, kinds: ['truck', 'car', 'bus', 'van', 'hatch', 'pickup', 'car'] },
   { id: 'se', x0: 1524, y0: 1324, x1: 2976, y1: 2176, r: 38, seed: [1860, 1324], count: 7, kinds: ['van', 'car', 'hatch', 'truck', 'car', 'pickup', 'bus'] },
-  { id: 'harbor', x0: 3024, y0: 524, x1: 3676, y1: 1276, r: 38, seed: [3310, 1276], count: 5, kinds: ['truck', 'car', 'van', 'hatch', 'car'] }
+  { id: 'harbor', x0: 3024, y0: 524, x1: 3676, y1: 1276, r: 38, seed: [3310, 1276], count: 5, kinds: ['truck', 'car', 'van', 'hatch', 'car'] },
+  { id: 'lake', x0: 1524, y0: 2224, x1: 2976, y1: 3376, r: 38, seed: [1820, 3376], count: 6, kinds: ['van', 'car', 'hatch', 'pickup', 'truck', 'car'] },
+  { id: 'coast', x0: 3024, y0: 1924, x1: 4476, y1: 3376, r: 38, seed: [3260, 3376], count: 7, kinds: ['car', 'truck', 'van', 'hatch', 'pickup', 'car', 'bus'] }
 ];
 
 export const waterShapes = [
@@ -47,7 +53,14 @@ export const waterShapes = [
   { id: 'forestlake', kind: 'ellipse', x: 250, y: 430, rx: 190, ry: 130, forest: true },
   { id: 'harborbasin', kind: 'basin', x: 3370, y: 800, w: 280, h: 410, r: 26 },
   { id: 'lake', kind: 'ellipse', x: 2280, y: 2630, rx: 470, ry: 235, lake: true },
-  { id: 'ocean', kind: 'poly', pts: [[4000, 70], [3924, 110], [3872, 300], [3836, 470], [3832, 650], [3872, 820], [3896, 1000], [3838, 1150], [3828, 1320], [3888, 1500], [3928, 1680], [3962, 1780], [4000, 1780]] }
+  // The ocean wraps around the north-east cliffs and follows the Zonnekust shoreline south.
+  { id: 'ocean', kind: 'poly', pts: [
+    [4050, 70], [3990, 112], [3934, 300], [3896, 470], [3888, 650], [3918, 820],
+    [3934, 1000], [3876, 1148], [3866, 1320], [3924, 1500], [4008, 1636], [4190, 1722],
+    [4460, 1768], [4650, 1870], [4700, 2030], [4712, 2210], [4702, 2440], [4714, 2700],
+    [4726, 2950], [4712, 3200], [4722, 3400], [4728, 3600],
+    [WORLD_W, 3600], [WORLD_W, 70]
+  ] }
 ];
 
 export const pavedAreas = [
@@ -59,7 +72,10 @@ export const pavedAreas = [
   { id: 'parkingNorth', type: 'parking', x: 1428, y: 94, w: 144, h: 92, r: 10 },
   { id: 'parkingSouth', type: 'parking', x: 1424, y: 2792, w: 168, h: 66, r: 10 },
   { id: 'harborQuay', type: 'quay', x: 3055, y: 838, w: 296, h: 398, r: 14 },
-  { id: 'theePad', type: 'plaza', x: 2696, y: 1686, w: 148, h: 78, r: 12 }
+  { id: 'theePad', type: 'plaza', x: 2696, y: 1686, w: 148, h: 78, r: 12 },
+  { id: 'yardHaven', type: 'asphalt', x: 3482, y: 1758, w: 232, h: 86, r: 10 },
+  { id: 'yardMeerzicht', type: 'asphalt', x: 2002, y: 3286, w: 232, h: 58, r: 10 },
+  { id: 'yardZonnekust', type: 'asphalt', x: 3462, y: 3286, w: 232, h: 58, r: 10 }
 ];
 
 // Dirt trails, gravel lanes and yard surfaces (not paved, just visual)
@@ -93,7 +109,11 @@ export const paths = [
   // Lighthouse path
   { pts: [[3220, 860], [3270, 800], [3330, 740], [3400, 700], [3470, 690], [3535, 675]], w: 30, stone: true },
   // Cliff viewpoint
-  { pts: [[3340, 448], [3355, 400], [3380, 345], [3405, 305]], w: 28, stone: true }
+  { pts: [[3340, 448], [3355, 400], [3380, 345], [3405, 305]], w: 28, stone: true },
+  // Zonnekust beach trail from the pavilion down to the shoreline
+  { pts: [[4196, 3148], [4320, 3180], [4450, 3120], [4560, 3140], [4620, 3220]], w: 32 },
+  // Meerzicht depot path to the lake boulevard
+  { pts: [[2234, 3312], [2340, 3310], [2440, 3344], [2520, 3378]], w: 30 }
 ];
 
 export const buildings = [
@@ -119,7 +139,59 @@ export const buildings = [
   { id: 'harboroffice', kind: 'shop', name: 'Havenkantoor Zon', x: 3110, y: 690, w: 170, h: 125, roof: '#396d92', roof2: '#2b5677', wall: '#fff3df', accent: '#ffd166', awning: ['#5aa9d6', '#fff7ea'], icon: 'anchor', windowGlow: true },
   { id: 'fishmarket', kind: 'market', name: 'Vishal De Zoute Haring', x: 3100, y: 1010, w: 182, h: 110, roof: '#d8773f', roof2: '#b65d2c', wall: '#fbf0da', accent: '#f26b5b', awning: ['#f26b5b', '#fff7ea'], icon: 'fish', windowGlow: true },
   // South lake kiosk
-  { id: 'strandtent', kind: 'kiosk', name: 'Strandtent De Zoute Zoen', x: 1590, y: 2320, w: 122, h: 90, roof: '#2f9aa0', roof2: '#237c82', wall: '#fff2dc', accent: '#ffd166', awning: ['#45b8bd', '#fff7ea'], icon: 'icecream', windowGlow: true }
+  { id: 'strandtent', kind: 'kiosk', name: 'Strandtent De Zoute Zoen', x: 1590, y: 2320, w: 122, h: 90, roof: '#2f9aa0', roof2: '#237c82', wall: '#fff2dc', accent: '#ffd166', awning: ['#45b8bd', '#fff7ea'], icon: 'icecream', windowGlow: true },
+  // Extra truck depots and the Zonnekust pavilion
+  { id: 'depotHaven', kind: 'depot', name: 'Wegwijs Depot Haven', x: 3520, y: 1632, w: 148, h: 108, roof: '#3b7f9c', roof2: '#2d6380', wall: '#f7ead2', accent: '#ffd45c', awning: ['#3b7f9c', '#fff3df'], icon: 'truck', windowGlow: true },
+  { id: 'depotMeerzicht', kind: 'depot', name: 'Wegwijs Depot Meerzicht', x: 2040, y: 3160, w: 148, h: 108, roof: '#2f8a80', roof2: '#246c64', wall: '#fff0d8', accent: '#ffd166', awning: ['#2f8a80', '#fff3df'], icon: 'truck', windowGlow: true },
+  { id: 'depotZonnekust', kind: 'depot', name: 'Wegwijs Depot Zonnekust', x: 3500, y: 3160, w: 148, h: 108, roof: '#d98b3d', roof2: '#b56f2b', wall: '#fff1dc', accent: '#ffd45c', awning: ['#d98b3d', '#fff3df'], icon: 'truck', windowGlow: true },
+  { id: 'strandpaviljoen', kind: 'kiosk', name: 'Strandpaviljoen Zonnekust', x: 4050, y: 3040, w: 132, h: 94, roof: '#e07a52', roof2: '#bd5f3d', wall: '#fff2dc', accent: '#ffd166', awning: ['#e07a52', '#fff7ea'], icon: 'icecream', windowGlow: true }
+];
+
+export const depots = [
+  {
+    id: 'centrum', name: 'Wegwijs Depot Centrum', short: 'Centrum', place: 'Marktplein',
+    buildingId: 'depot', counter: [1400, 1124],
+    blurb: 'Het hoofddepot aan het Marktplein. Dichtbij de bakkerij, maar ook een prima vertrekpunt voor een langere rit.',
+    routes: [
+      { job: 'bakkerij', seconds: 35, pay: 30 },
+      { job: 'boerderij', seconds: 55, pay: 45 },
+      { job: 'theehuis', seconds: 75, pay: 55 },
+      { job: 'zonneweide', seconds: 50, pay: 50 }
+    ]
+  },
+  {
+    id: 'haven', name: 'Wegwijs Depot Haven', short: 'Haven', place: 'Haven van Zon',
+    buildingId: 'depotHaven', counter: [3610, 1782],
+    blurb: 'Vlak bij de kade en de kustweg. Kies hier een korte rit of pak de lange route naar het park of de weide.',
+    routes: [
+      { job: 'haven', seconds: 45, pay: 55 },
+      { job: 'boerderij', seconds: 70, pay: 65 },
+      { job: 'theehuis', seconds: 45, pay: 45 },
+      { job: 'zonneweide', seconds: 105, pay: 85 }
+    ]
+  },
+  {
+    id: 'meerzicht', name: 'Wegwijs Depot Meerzicht', short: 'Meerzicht', place: 'Meerkust',
+    buildingId: 'depotMeerzicht', counter: [2124, 3312],
+    blurb: 'Aan de zuidelijke meerkust. Vanaf hier rijd je zo naar het Kersenpark, de haven of het Marktplein.',
+    routes: [
+      { job: 'zonneweide', seconds: 90, pay: 80 },
+      { job: 'theehuis', seconds: 80, pay: 70 },
+      { job: 'bakkerij', seconds: 115, pay: 95 },
+      { job: 'haven', seconds: 120, pay: 110 }
+    ]
+  },
+  {
+    id: 'zonnekust', name: 'Wegwijs Depot Zonnekust', short: 'Zonnekust', place: 'Zonnekust',
+    buildingId: 'depotZonnekust', counter: [3584, 3312],
+    blurb: 'Het zonnigste depot aan de kust. Voor wie graag een langere route met een goede vergoeding rijdt.',
+    routes: [
+      { job: 'zonneweide', seconds: 125, pay: 105 },
+      { job: 'haven', seconds: 105, pay: 95 },
+      { job: 'boerderij', seconds: 115, pay: 95 },
+      { job: 'bakkerij', seconds: 145, pay: 120 }
+    ]
+  }
 ];
 
 export const buildingFront = 18;
@@ -176,18 +248,18 @@ export const npcDefs = [
     id: 'ria', name: 'Ria', role: 'Depotbaas', x: 1250, y: 1136, facing: Math.PI / 2, scale: 1,
     look: { jacket: '#e7654f', pants: '#3c536e', skin: '#f3c19d', hair: '#f2cf7d', hatKind: 'bun', hairLong: true, shirt: '#fff3df' },
     talk: (g) => {
-      const n = g.jobIndex;
-      if (n >= jobs.length) return ['Kijk eens aan, alle vijf de ritten zitten erop!', 'De vallei heeft nog zoveel moois. En hier en daar ligt vast nog een verloren pakketje te wachten.'];
-      const intros = [
-        ['Môgge Bram! De bakker wacht op de verse aardbeien voor zijn aardbeientaartjes.', 'Spring in de truck, rij naar de gouden ring bij de bakkerij en druk op A om te bezorgen.'],
-        ['Boerin Bloem belde net: haar koeien krijgen bezoek van een echte chauffeur.', 'De boerderij vind je boven de oostelijke weg. Blijf rechts rijden, hè!'],
-        ['De haven wacht op de postzakken. Kees de visser houdt de kade vast in de gaten.', 'Volg de weg naar het oosten: je ziet de vuurtoren vanzelf.']
-      ];
-      if (n < 3) return intros[n];
-      return [
-        n === 3 ? 'Mevrouw Mol heeft verse theeblaadjes nodig voor haar kersenbloesemthee.' : 'De picknickmand voor het Zonneweide-team staat achterin. Niet te hard over de bulten!',
-        n === 3 ? 'Rij naar het zuidoosten, parkeer bij het theehuis en druk op A om te bezorgen.' : 'Rijd naar het zuidwesten, naar de oude reuzenboom in de bloemenweide.'
-      ];
+      if (g.completedJobs.length >= jobs.length) {
+        return ['Kijk eens aan, alle vijf de ritten zitten erop!', 'De vallei heeft nog zoveel moois. En hier en daar ligt vast nog een verloren pakketje te wachten.'];
+      }
+      const active = g.jobIndex >= 0 && g.jobIndex < jobs.length ? jobs[g.jobIndex] : null;
+      if (!active) {
+        return ['Kies bij de balie van een depot welke rit je wilt rijden.', 'Bij de depots in Haven, Meerzicht en Zonnekust liggen ook mooie opdrachten klaar. Kijk goed naar de tijd en de vergoeding!'];
+      }
+      if (active.id === 'bakkerij') return ['Môgge Bram! De bakker wacht op de verse aardbeien voor zijn aardbeientaartjes.', 'Spring in de truck, rij naar de gouden ring bij de bakkerij en druk op A om te bezorgen.'];
+      if (active.id === 'boerderij') return ['Boerin Bloem belde net: haar koeien krijgen bezoek van een echte chauffeur.', 'De boerderij vind je boven de oostelijke weg. Blijf rechts rijden, hè!'];
+      if (active.id === 'haven') return ['De haven wacht op de postzakken. Kees de visser houdt de kade vast in de gaten.', 'Volg de weg naar het oosten: je ziet de vuurtoren vanzelf.'];
+      if (active.id === 'theehuis') return ['Mevrouw Mol heeft verse theeblaadjes nodig voor haar kersenbloesemthee.', 'Rij naar het zuidoosten, parkeer bij het theehuis en druk op A om te bezorgen.'];
+      return ['De picknickmand voor het Zonneweide-team staat achterin. Niet te hard over de bulten!', 'Rijd naar het zuidwesten, naar de oude reuzenboom in de bloemenweide.'];
     }
   },
   {
@@ -266,7 +338,11 @@ export const signDefs = [
   { x: 3282, y: 438, label: 'Witte Kliffen', title: 'Witte Kliffen', text: 'Uitzicht over zee! Blijf achter de rotsen en geniet van de wind.' },
   { x: 1580, y: 2728, label: 'Spiegelmeer', title: 'Spiegelmeer & Boomgaard', text: 'Het meer ligt op een steenworp afstand: volg het pad naar de westelijke pier. De boomgaard ligt aan de overkant van de parkeerplaats.' },
   { x: 3002, y: 2300, label: 'Lavendel', title: 'Lavendelvelden', text: 'Paars tot aan de horizon. Loop tussen de rijen door en proef de honing bij Jo.' },
-  { x: 1408, y: 132, label: 'Heuvelzicht', title: 'Heuvelzicht', text: 'Het hoogste bankje van de vallei. Vanaf hier zie je de wegen krioelen als mieren.' }
+  { x: 1408, y: 132, label: 'Heuvelzicht', title: 'Heuvelzicht', text: 'Het hoogste bankje van de vallei. Vanaf hier zie je de wegen krioelen als mieren.' },
+  { x: 3456, y: 1768, label: 'Depot Haven', title: 'Wegwijs Depot Haven', text: 'Sla hier linksaf de kustweg op en kies bij de balie een korte rit naar de haven of een langere tocht door de vallei.' },
+  { x: 1974, y: 3296, label: 'Depot Meerzicht', title: 'Wegwijs Depot Meerzicht', text: 'Aan de zuidelijke meerkust. Via de boulevard rijd je zo naar het Kersenpark, de haven of het Marktplein.' },
+  { x: 3440, y: 3296, label: 'Depot Zonnekust', title: 'Wegwijs Depot Zonnekust', text: 'Het zonnigste depot van de vallei. Volg de kustweg noordwaarts of neem de lange route voor een goede vergoeding.' },
+  { x: 4392, y: 3284, label: 'Zonnekust', title: 'Zonnekust', text: 'Zee, zand en zonnebloemen. Volg de kustweg langs de lavendelvelden naar het strandpaviljoen en de baai.' }
 ];
 
 export const zones = [
@@ -277,11 +353,14 @@ export const zones = [
   { id: 'park', name: 'Kersenpark', x0: 1540, y0: 1340, x1: 2960, y1: 2160 },
   { id: 'meadow', name: 'Zonneweide', x0: 740, y0: 1340, x1: 1460, y1: 2160 },
   { id: 'camp', name: 'Zonneheuvels', x0: 1540, y0: 0, x1: 3000, y1: 560 },
-  { id: 'harbor', name: 'Haven van Zon', x0: 3020, y0: 560, x1: 3700, y1: 1250 },
+  { id: 'harbor', name: 'Haven van Zon', x0: 3000, y0: 480, x1: 4800, y1: 1750 },
   { id: 'cliffs', name: 'Witte Kliffen', x0: 3000, y0: 0, x1: 4000, y1: 480 },
-  { id: 'orchard', name: 'Boomgaard Zoet & Zuur', x0: 0, y0: 2250, x1: 1560, y1: 3000 },
+  { id: 'orchard', name: 'Boomgaard Zoet & Zuur', x0: 0, y0: 2250, x1: 1560, y1: 3600 },
   { id: 'lake', name: 'Spiegelmeer', x0: 1560, y0: 2250, x1: 3000, y1: 3000 },
-  { id: 'lavender', name: 'Lavendelvelden', x0: 3000, y0: 2250, x1: 4000, y1: 3000 }
+  { id: 'meerkust', name: 'Meerkust', x0: 1560, y0: 3000, x1: 3000, y1: 3600 },
+  { id: 'lavender', name: 'Lavendelvelden', x0: 3000, y0: 2250, x1: 4000, y1: 3000 },
+  { id: 'zeedijk', name: 'Zonnekust · Zeedijk', x0: 3000, y0: 1750, x1: 4800, y1: 3000 },
+  { id: 'zonnekust', name: 'Zonnekust', x0: 3000, y0: 3000, x1: 4800, y1: 3600 }
 ];
 
 export const zoneForPoint = (x, y) => {

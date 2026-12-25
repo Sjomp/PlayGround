@@ -1454,6 +1454,34 @@ function drawFarmstand(g, p) {
   }
 }
 
+function drawDepotDesk(g, p) {
+  const { x, y } = p;
+  const w = p.w || 72, h = p.h || 26;
+  fillEllipse(g, x + 4, y + 9, w * 0.6, h * 0.72, 'rgba(18,36,30,.22)');
+  // front body
+  roundRectPath(g, x - w / 2, y - h / 2 + 4, w, h, 6);
+  g.fillStyle = '#2f6a70'; g.fill();
+  g.strokeStyle = 'rgba(22,42,44,.55)'; g.lineWidth = 2; g.stroke();
+  // gold route board on the front
+  roundRectPath(g, x - w / 2 + 7, y - h / 2 + 8, w - 14, h - 7, 4);
+  g.fillStyle = '#ffd45c'; g.fill();
+  g.strokeStyle = 'rgba(110,72,18,.45)'; g.lineWidth = 1.4; g.stroke();
+  g.fillStyle = '#3b4d3e';
+  g.font = '700 8px Fredoka, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('DEPOT', x, y + 3.5);
+  // wooden counter top
+  roundRectPath(g, x - w / 2 - 2, y - h / 2 - 2, w + 4, 9, 4);
+  g.fillStyle = '#f4e6cb'; g.fill();
+  g.strokeStyle = 'rgba(100,74,42,.5)'; g.lineWidth = 1.6; g.stroke();
+  // tiny parcel ready for pickup
+  roundRectPath(g, x + w / 2 - 17, y - h / 2 - 12, 15, 12, 2);
+  g.fillStyle = '#d99a55'; g.fill();
+  g.strokeStyle = 'rgba(92,58,28,.5)'; g.lineWidth = 1.2; g.stroke();
+  g.strokeStyle = 'rgba(255,240,208,.7)'; g.lineWidth = 1.2;
+  g.beginPath(); g.moveTo(x + w / 2 - 9.5, y - h / 2 - 12); g.lineTo(x + w / 2 - 9.5, y - h / 2); g.stroke();
+}
+
 function drawTelescope(g, p) {
   const { x, y } = p;
   fillEllipse(g, x + 3, y + 5, 12, 8, 'rgba(18,36,30,.22)');
@@ -1526,6 +1554,7 @@ export function drawProp(g, p, time = 0, night = 0) {
     case 'beachset': return drawBeachset(g, p);
     case 'cart': return drawCart(g, p);
     case 'farmstand': return drawFarmstand(g, p);
+    case 'depotdesk': return drawDepotDesk(g, p);
     case 'telescope': return drawTelescope(g, p);
     case 'rock': return drawRock(g, p);
     case 'bin': return drawBin(g, p);
