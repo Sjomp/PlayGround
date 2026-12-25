@@ -1,5 +1,5 @@
 import { clamp, roundRectPath, ellipse } from './utils.js';
-import { WORLD_W, WORLD_H, buildingFront } from './data.js';
+import { BASE_W, BASE_H, WORLD_W, WORLD_H, PIERS, buildingFront } from './data.js';
 
 /**
  * A quarter-resolution colour mask of the world.
@@ -9,8 +9,13 @@ import { WORLD_W, WORLD_H, buildingFront } from './data.js';
  */
 export function buildFloor(world) {
   const scale = 0.25;
-  const mw = Math.ceil(WORLD_W * scale);
-  const mh = Math.ceil(WORLD_H * scale);
+  // The mask is painted in the authored design space (4800x3600) at quarter
+  // resolution. The renderer magnifies it with the rest of the world.
+  const worldW = world.baseW || world.W || BASE_W;
+  const worldH = world.baseH || world.H || BASE_H;
+  const k = 1;
+  const mw = Math.ceil(worldW * scale);
+  const mh = Math.ceil(worldH * scale);
   const canvas = document.createElement('canvas');
   canvas.width = mw;
   canvas.height = mh;
@@ -18,7 +23,7 @@ export function buildFloor(world) {
   ctx.scale(scale, scale);
 
   ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  ctx.fillRect(0, 0, worldW, worldH);
 
   // Water first (red)
   ctx.fillStyle = '#ff0000';
@@ -35,9 +40,9 @@ export function buildFloor(world) {
       ctx.fill();
     }
   }
-  // Docks & piers (same anchors and footprints as the drawn piers)
-  for (const p of world.piers) {
-    roundRectPath(ctx, p.x, p.y, p.w, p.h, 3);
+  // Docks & piers (scale with the world)
+  for (const pier of PIERS) {
+    roundRectPath(ctx, pier.x * k, pier.y * k, pier.w * k, pier.h * k, 4);
     ctx.fill();
   }
 
@@ -97,7 +102,7 @@ export function circleTouchesWater(floor, x, y, r) {
 
 /** True when a point is fully inside the world bounds. */
 export function insideWorld(x, y, margin = 12) {
-  return x > margin && x < WORLD_W - margin && y > margin && y < WORLD_H - margin;
+  return x > margin && x < BASE_W - margin && y > margin && y < BASE_H - margin;
 }
 
 /** Rounded rectangle of a building footprint used by the debug/tests. */
