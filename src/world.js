@@ -1,0 +1,622 @@
+import {
+  TAU, PI, clamp, dist, dist2, distToSegment, distToPolyline, pointInPolygon,
+  mulberry32, rand, randInt, pick, lerp
+} from './utils.js';
+import {
+  WORLD_W, WORLD_H, ROAD_W, EXT_W, roadsRaw, loopSpecs, waterShapes, pavedAreas, paths,
+  buildings, buildingFront, jobs, collectibleDefs, npcDefs, signDefs, zones, zoneForPoint
+} from './data.js';
+
+export { WORLD_W, WORLD_H, zoneForPoint };
+
+/* ------------------------------------------------------------------ */
+/*  Geometry helpers                                                   */
+/* ------------------------------------------------------------------ */
+
+export function prepareRoads() {
+  const roads = roadsRaw.map((r) => {
+    const dx = r.b[0] - r.a[0], dy = r.b[1] - r.a[1];
+    const len = Math.hypot(dx, dy);
+    return { ...r, len, ux: dx / len, uy: dy / len };
+  });
+  return roads;
+}
+
+export function distToRoads(world, x, y) {
+  let best = Infinity;
+  for (const r of world.roads) {
+    const d = distToSegment(x, y, r.a[0], r.a[1], r.b[0], r.b[1]);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+export function nearRoad(world, x, y, padding = 0) {
+  for (const r of world.roads) {
+    if (distToSegment(x, y, r.a[0], r.a[1], r.b[0], r.b[1]) < r.w / 2 + 16 + padding) return true;
+  }
+  return false;
+}
+
+export function distToPaths(world, x, y) {
+  let best = Infinity;
+  let which = null;
+  for (const p of world.paths) {
+    const d = distToPolyline(x, y, p.pts) - p.w / 2;
+    if (d < best) { best = d; which = p; }
+  }
+  return { d: best, path: which };
+}
+
+export function inRoundedRect(x, y, rx, ry, w, h, r = 0) {
+  if (x < rx || x > rx + w || y < ry || y > ry + h) return false;
+  const cx = clamp(x, rx + r, rx + w - r);
+  const cy = clamp(y, ry + r, ry + h - r);
+  return (x - cx) ** 2 + (y - cy) ** 2 <= r * r + 0.001 || (x >= rx + r && x <= rx + w - r) || (y >= ry + r && y <= ry + h - r);
+}
+
+export function inPavedArea(x, y, margin = 0) {
+  for (const a of pavedAreas) {
+    if (x >= a.x - margin && x <= a.x + a.w + margin && y >= a.y - margin && y <= a.y + a.h + margin) return true;
+  }
+  return false;
+}
+
+export function inWater(world, x, y, margin = 0) {
+  for (const w of waterShapes) {
+    if (w.kind === 'ellipse') {
+      // cut-outs: island and bridge
+      if (w.island) {
+        const dx = (x - w.island.x) / (w.island.rx - 2);
+        const dy = (y - w.island.y) / (w.island.ry - 2);
+        if (dx * dx + dy * dy <= 1) continue;
+      }
+      if (w.bridge && x >= w.bridge.x && x <= w.bridge.x + w.bridge.w && y >= w.bridge.y && y <= w.bridge.y + w.bridge.h) continue;
+      if (w.id === 'forestlake' && x >= 228 && x <= 272 && y >= 496 && y <= 602) continue;
+      if (w.id === 'lake' && x >= 1782 && x <= 1992 && y >= 2610 && y <= 2650) continue;
+      const dx = (x - w.x) / (w.rx + margin);
+      const dy = (y - w.y) / (w.ry + margin);
+      if (dx * dx + dy * dy <= 1) return true;
+    } else if (w.kind === 'basin') {
+      if (w.id === 'harborbasin' && x >= 3326 && x <= 3484 && y >= 982 && y <= 1018) continue;
+      if (x >= w.x - margin && x <= w.x + w.w + margin && y >= w.y - margin && y <= w.y + w.h + margin) return true;
+    } else if (w.kind === 'poly') {
+      const pts = w.pts;
+      if (pointInPolygon(x, y, pts)) return true;
+      if (margin > 0) {
+        for (let i = 0; i < pts.length - 1; i++) {
+          if (distToSegment(x, y, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]) < margin) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Spatial grid for solid collisions                                  */
+/* ------------------------------------------------------------------ */
+
+const CELL = 180;
+function solidBounds(s) {
+  if (s.type === 'rect') return [s.x, s.y, s.x + s.w, s.y + s.h];
+  if (s.type === 'circle') return [s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r];
+  const r = s.r || 6;
+  return [Math.min(s.x1, s.x2) - r, Math.min(s.y1, s.y2) - r, Math.max(s.x1, s.x2) + r, Math.max(s.y1, s.y2) + r];
+}
+
+export function buildSolidGrid(world) {
+  const cols = Math.ceil(WORLD_W / CELL) + 1;
+  const rows = Math.ceil(WORLD_H / CELL) + 1;
+  const grid = new Array(cols * rows);
+  world.solids.forEach((s, idx) => {
+    const [x0, y0, x1, y1] = solidBounds(s);
+    const cx0 = Math.max(0, Math.floor(x0 / CELL)), cx1 = Math.min(cols - 1, Math.floor(x1 / CELL));
+    const cy0 = Math.max(0, Math.floor(y0 / CELL)), cy1 = Math.min(rows - 1, Math.floor(y1 / CELL));
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const k = cy * cols + cx;
+        (grid[k] || (grid[k] = [])).push(idx);
+      }
+    }
+  });
+  return { grid, cols, rows, cell: CELL };
+}
+
+export function circleHitsSolid(world, x, y, r) {
+  const grid = world.solidGrid;
+  if (!grid) {
+    for (const s of world.solids) if (circleHitsOne(s, x, y, r)) return s;
+    return null;
+  }
+  const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+  const seen = new Set();
+  for (let gy = Math.max(0, cy - 1); gy <= Math.min(grid.rows - 1, cy + 1); gy++) {
+    for (let gx = Math.max(0, cx - 1); gx <= Math.min(grid.cols - 1, cx + 1); gx++) {
+      const cell = grid.grid[gy * grid.cols + gx];
+      if (!cell) continue;
+      for (const idx of cell) {
+        if (seen.has(idx)) continue;
+        seen.add(idx);
+        const s = world.solids[idx];
+        if (circleHitsOne(s, x, y, r)) return s;
+      }
+    }
+  }
+  return null;
+}
+
+export function circleHitsOne(s, x, y, r) {
+  if (s.type === 'rect') {
+    const nx = clamp(x, s.x, s.x + s.w), ny = clamp(y, s.y, s.y + s.h);
+    return (x - nx) ** 2 + (y - ny) ** 2 < r * r;
+  }
+  if (s.type === 'circle') {
+    const rr = r + s.r;
+    return (x - s.x) ** 2 + (y - s.y) ** 2 < rr * rr;
+  }
+  if (s.type === 'segment') {
+    return distToSegment(x, y, s.x1, s.y1, s.x2, s.y2) < r + (s.r || 5);
+  }
+  return false;
+}
+
+export function pointInSolid(world, x, y, pad = 0) {
+  return !!circleHitsSolid(world, x, y, pad);
+}
+
+/* ------------------------------------------------------------------ */
+/*  World construction                                                 */
+/* ------------------------------------------------------------------ */
+
+export function buildWorld() {
+  const world = {
+    W: WORLD_W, H: WORLD_H,
+    roads: prepareRoads(),
+    loops: [],
+    water: waterShapes,
+    pavedAreas, paths,
+    buildings: buildings.map((b) => ({ ...b, baseY: b.y + b.h + buildingFront })),
+    props: [], trees: [], bushes: [], lamps: [], signs: [], npcs: [], collectibles: [], jobs,
+    solids: [], fences: [], fields: [], reserved: [], rocks: [], boats: [], animals: []
+  };
+  world.zoneAt = (x, y) => zoneForPoint(x, y);
+
+  const addRect = (x, y, w, h, tag = '') => { const s = { type: 'rect', x, y, w, h, tag }; world.solids.push(s); return s; };
+  const addCircle = (x, y, r, tag = '') => { const s = { type: 'circle', x, y, r, tag }; world.solids.push(s); return s; };
+  const addSegment = (x1, y1, x2, y2, r = 5, tag = '') => { const s = { type: 'segment', x1, y1, x2, y2, r, tag }; world.solids.push(s); return s; };
+
+  // Buildings block movement across their footprint and front facade.
+  for (const b of world.buildings) {
+    addRect(b.x + 3, b.y + 3, b.w - 6, b.h + buildingFront - 5, 'building:' + b.id);
+  }
+
+  /* ---------------- Fields (decorative zones and fence lines) ---------------- */
+  world.fields = [
+    { type: 'wheat', x: 2560, y: 980, w: 320, h: 210, r: 10 },
+    { type: 'pasture', x: 2040, y: 980, w: 240, h: 190, r: 12 },
+    { type: 'veggie', x: 1620, y: 1000, w: 360, h: 170, r: 12 },
+    { type: 'sunflower', x: 2440, y: 100, w: 480, h: 330 },
+    { type: 'lavender', x: 3220, y: 2310, w: 700, h: 600 },
+    { type: 'tulips', x: 2660, y: 790, w: 165, h: 160, round: true }
+  ];
+
+  // Pasture fence with an opening at the top
+  const fenceRuns = [
+    // pasture
+    { x1: 2040, y1: 980, x2: 2120, y2: 980, color: '#f7f1e2' }, { x1: 2166, y1: 980, x2: 2280, y2: 980, color: '#f7f1e2' },
+    { x1: 2280, y1: 980, x2: 2280, y2: 1170, color: '#f7f1e2' }, { x1: 2280, y1: 1170, x2: 2040, y2: 1170, color: '#f7f1e2' },
+    { x1: 2040, y1: 1170, x2: 2040, y2: 980, color: '#f7f1e2' },
+    // wheat field with gate opening on west side
+    { x1: 2560, y1: 980, x2: 2880, y2: 980, color: '#c89a5e' }, { x1: 2880, y1: 980, x2: 2880, y2: 1190, color: '#c89a5e' },
+    { x1: 2880, y1: 1190, x2: 2560, y2: 1190, color: '#c89a5e' },
+    { x1: 2560, y1: 1190, x2: 2560, y2: 1108, color: '#c89a5e' }, { x1: 2560, y1: 1062, x2: 2560, y2: 980, color: '#c89a5e' }
+  ];
+  for (const f of fenceRuns) {
+    world.fences.push(f);
+    addSegment(f.x1, f.y1, f.x2, f.y2, 5, 'fence');
+  }
+
+  /* ---------------- Buildings: extra markers ---------------- */
+  for (const b of world.buildings) world.reserved.push({ x: b.x - 24, y: b.y - 24, w: b.w + 48, h: b.h + buildingFront + 48 });
+
+  /* ---------------- Prop helpers ---------------- */
+  const P = (type, x, y, extra = {}) => { const p = { type, x, y, ...extra }; world.props.push(p); return p; };
+  const solidOnProp = (p, r) => { addCircle(p.x, p.y, r, 'prop:' + p.type); };
+  const reserved = (x, y, w, h) => world.reserved.push({ x: x - w / 2, y: y - h / 2, w, h });
+
+  // --- Town plaza props ---
+  P('fountain', 1080, 1035, { r: 36 });
+  addCircle(1080, 1035, 38, 'fountain');
+  P('stall', 954, 1082, { w: 64, h: 40, colors: ['#ff8a5b', '#fff2de'], goods: 'fruit', icon: 'apple' });
+  addRect(954 - 32, 1082 - 20, 64, 40, 'stall');
+  P('stall', 986, 1160, { w: 64, h: 40, colors: ['#48a5a0', '#fff2de'], goods: 'flowers', icon: 'flower' });
+  addRect(986 - 32, 1160 - 20, 64, 40, 'stall');
+  P('table', 1190, 910, { r: 15, parasol: '#ff7b5a', parasol2: '#fff4e2' });
+  addCircle(1190, 910, 11, 'table');
+  P('table', 1262, 914, { r: 15, parasol: '#3ba7a3', parasol2: '#fff4e2' });
+  addCircle(1262, 914, 11, 'table');
+  P('bench', 1398, 1198, { angle: -Math.PI / 2, color: '#c98d55' });
+  addCircle(1398, 1198, 10, 'bench');
+  P('bench', 928, 1212, { angle: 0, color: '#c98d55' });
+  addCircle(928, 1212, 10, 'bench');
+  P('planter', 1338, 1152, { w: 50, h: 22, colors: ['#ff7a7a', '#ffd166', '#f7b4c8'] });
+  addRect(1338 - 25, 1152 - 11, 50, 22, 'planter');
+  P('planter', 1420, 980, { w: 24, h: 48, colors: ['#ffd166', '#ff8a5b', '#fff3e0'] });
+  addRect(1420 - 12, 980 - 24, 24, 48, 'planter');
+
+  // --- Town signs of life ---
+  P('flowerbed', 905, 964, { r: 22, colors: ['#ff9aa8', '#ffd166', '#fff2f0'] });
+  P('flowerbed', 884, 1182, { r: 18, colors: ['#f7b4c8', '#ffd166', '#8ecbff'] });
+  P('bin', 1340, 1180);
+  P('hydrant', 1300, 1246);
+
+  // --- Farm props ---
+  P('windmill', 2740, 870, { r: 40 });
+  addCircle(2740, 870, 42, 'windmill');
+  P('haybale', 2552, 934, { r: 16 });
+  solidOnProp(world.props[world.props.length - 1], 15);
+  P('haybale', 2588, 950, { r: 15 });
+  solidOnProp(world.props[world.props.length - 1], 14);
+  P('haybale', 2540, 974, { r: 14 });
+  solidOnProp(world.props[world.props.length - 1], 13);
+  P('scarecrow', 1655, 1060, { hat: '#e9c56b' });
+  addCircle(1655, 1060, 7, 'scarecrow');
+  P('crate', 2502, 1008, { s: 22, color: '#c99a5e', kind: 'produce' });
+  addCircle(2502, 1008, 14, 'crate');
+  P('crate', 2536, 1018, { s: 18, color: '#b98a4f', kind: 'pumpkin' });
+  addCircle(2536, 1018, 12, 'crate');
+  P('bench', 1948, 918, { angle: 0, color: '#bd7f4c' });
+  addCircle(1948, 918, 9, 'bench');
+
+  // --- Park props ---
+  P('gazebo', 1690, 1435, { r: 43 });
+  for (const a of [0, 1.047, 2.094, 3.142, 4.189, 5.236]) {
+    // thin posts; keep the centre walkable
+    addCircle(1690 + Math.cos(a + 0.52) * 38, 1435 + Math.sin(a + 0.52) * 38, 4.5, 'gazebo-post');
+  }
+  P('bench', 1708, 1606, { angle: 0.95, color: '#c98d55' });
+  addCircle(1708, 1606, 9, 'bench');
+  P('bench', 2530, 1892, { angle: -0.65, color: '#c98d55' });
+  addCircle(2530, 1892, 9, 'bench');
+  P('bench', 2056, 1996, { angle: 0.1, color: '#c98d55' });
+  addCircle(2056, 1996, 9, 'bench');
+  P('flowerbed', 1798, 1852, { r: 28, colors: ['#ffb3c7', '#fff0f5', '#ffd166'] });
+  P('flowerbed', 2620, 1770, { r: 24, colors: ['#ff9fb5', '#ffe3ef', '#ffd166'] });
+  P('flowerbed', 2130, 1582, { r: 20, colors: ['#ffd166', '#ff9fb5', '#fff2f0'] });
+  P('picnicbasket', 1000, 1886, { r: 8 });
+  addCircle(1000, 1886, 7, 'picnicbasket');
+
+  // --- Campsite props ---
+  P('tent', 1966, 252, { angle: 0.24, color: '#ef7a5c', color2: '#ffd166', r: 24 });
+  addCircle(1966, 252, 23, 'tent');
+  P('tent', 2292, 252, { angle: -0.2, color: '#3d9a9a', color2: '#fff1c9', r: 24 });
+  addCircle(2292, 252, 23, 'tent');
+  P('campfire', 2152, 292, { r: 15 });
+  addCircle(2152, 292, 14, 'campfire');
+  P('camper', 2262, 366, { angle: 0.08, r: 28 });
+  addRect(2262 - 27, 366 - 17, 54, 34, 'camper');
+  P('bench', 2102, 242, { angle: 0.35, color: '#b9804d' });
+
+  // --- Forest cottage details ---
+  P('woodpile', 476, 862, { angle: 0.1 });
+  P('flowerbed', 618, 900, { r: 17, colors: ['#ffd166', '#fff1d6', '#f7b4c8'] });
+  P('mushrooms', 366, 842, { kind: 'fairy' });
+
+  // --- Harbor props ---
+  P('lighthouse', 3550, 645, { r: 40 });
+  addCircle(3550, 645, 38, 'lighthouse');
+  P('crate', 3078, 936, { s: 24, color: '#c99a5e', kind: 'fish' });
+  addCircle(3078, 936, 15, 'crate');
+  P('crate', 3092, 962, { s: 20, color: '#b78a50', kind: 'produce' });
+  addCircle(3092, 962, 13, 'crate');
+  P('barrel', 3070, 1182, { r: 13 });
+  addCircle(3070, 1182, 12, 'barrel');
+  P('barrel', 3086, 1198, { r: 12 });
+  addCircle(3086, 1198, 11, 'barrel');
+  P('crate', 3320, 922, { s: 24, color: '#c99a5e', kind: 'fish' });
+  addCircle(3320, 922, 15, 'crate');
+  P('crate', 3338, 914, { s: 18, color: '#b78a50', kind: 'produce' });
+  addCircle(3338, 914, 12, 'crate');
+  P('barrel', 3328, 1196, { r: 13 });
+  addCircle(3328, 1196, 12, 'barrel');
+  P('rope', 3368, 760);
+  P('buoy', 3380, 832, { color: '#f26b5b' });
+  P('planter', 3304, 878, { w: 44, h: 20, colors: ['#ffd166', '#ff8a5b', '#fff3e0'] });
+  addCircle(3304, 878, 10, 'planter');
+  P('bench', 3420, 720, { angle: 2.3, color: '#c98d55' });
+
+  // --- South lake / kiosk ---
+  P('table', 1548, 2468, { r: 15, parasol: '#2f9aa0', parasol2: '#fff4e2' });
+  addCircle(1548, 2468, 11, 'table');
+  P('table', 1738, 2470, { r: 15, parasol: '#ffd166', parasol2: '#fff4e2' });
+  addCircle(1738, 2470, 11, 'table');
+  P('beachset', 2080, 2368, { color: '#ff7b5a' });
+  P('beachset', 2450, 2358, { color: '#3ba7a3' });
+  P('beachset', 2624, 2436, { color: '#f2b33d' });
+  P('beachset', 1900, 2450, { color: '#9a7bd0' });
+
+  // --- Orchard stand & lavender cart ---
+  P('farmstand', 1085, 2662, { w: 60, h: 34 });
+  addRect(1085 - 30, 2662 - 17, 60, 34, 'farmstand');
+  P('cart', 3392, 2466, { r: 24 });
+  addCircle(3392, 2466, 19, 'cart');
+
+  // --- Hill viewpoint bench & telescope ---
+  P('bench', 1160, 208, { angle: 0, color: '#c98d55' });
+  addCircle(1160, 208, 9, 'bench');
+  P('telescope', 1208, 170, { angle: -0.25 });
+  addCircle(1208, 170, 6, 'telescope');
+  P('flowerbed', 1380, 1010, { r: 22, colors: ['#ff9fb5', '#fff0f5', '#ffd166'] });
+
+  // --- Cliff viewpoint bench ---
+  P('bench', 3332, 322, { angle: -0.6, color: '#c98d55' });
+  addCircle(3332, 322, 9, 'bench');
+
+  // --- Signs ---
+  for (const s of signDefs) {
+    const sign = { ...s, type: 'sign' };
+    world.signs.push(sign);
+    world.props.push(sign);
+    addCircle(s.x, s.y, 5, 'sign');
+  }
+
+  /* ---------------- NPCs, collectibles, animals & boats ---------------- */
+  for (const n of npcDefs) {
+    const npc = { ...n, phase: (n.x * 0.013) % TAU };
+    world.npcs.push(npc);
+    addCircle(n.x, n.y, 10 * (n.scale || 1), 'npc:' + n.id);
+    reserved(n.x, n.y, 54, 54);
+  }
+
+  for (const c of collectibleDefs) {
+    world.collectibles.push({ ...c, phase: (c.x + c.y) * 0.01 });
+    // keep space around lost parcels clear for trees
+    world.reserved.push({ x: c.x - 30, y: c.y - 30, w: 60, h: 60 });
+  }
+  for (const j of jobs) {
+    world.reserved.push({ x: j.target[0] - 58, y: j.target[1] - 58, w: 116, h: 116 });
+  }
+
+  // Camp clearing and viewpoints
+  world.reserved.push({ x: 1880, y: 175, w: 450, h: 250 });   // camp
+  world.reserved.push({ x: 1168, y: 152, w: 120, h: 100 });   // hill viewpoint
+  world.reserved.push({ x: 3290, y: 270, w: 140, h: 110 });   // cliff viewpoint
+  world.reserved.push({ x: 1630, y: 1380, w: 120, h: 115 });  // gazebo clearing
+  world.reserved.push({ x: 1180, y: 1940, w: 160, h: 130 });  // meadow rest area
+
+  // Cows and sheep in the pasture
+  const animals = [
+    { type: 'cow', x: 2084, y: 1052, angle: -0.35, variant: 0, phase: 0.4, solid: 16 },
+    { type: 'cow', x: 2180, y: 1046, angle: 0.5, variant: 1, phase: 2.1, solid: 16 },
+    { type: 'cow', x: 2238, y: 1122, angle: -0.9, variant: 2, phase: 4.4, solid: 16 },
+    { type: 'sheep', x: 2088, y: 1122, angle: 0.2, variant: 0, phase: 1.2, solid: 12 },
+    { type: 'sheep', x: 2142, y: 1100, angle: -0.6, variant: 1, phase: 3.7, solid: 12 }
+  ];
+  for (const a of animals) {
+    world.animals.push({ ...a, kind: 'grazing' });
+    addCircle(a.x, a.y, a.solid, a.type);
+  }
+  const chickenHomes = [[2388, 1048], [2426, 1022], [2468, 1054], [2382, 1016], [2448, 1062]];
+  chickenHomes.forEach((h, i) => {
+    world.animals.push({ type: 'chicken', kind: 'chicken', x: h[0], y: h[1], homeX: h[0], homeY: h[1], angle: i * 1.3, timer: i * 0.7, variant: i % 3 });
+  });
+  // Ducks swim ellipses inside ponds and the lake
+  const ducks = [
+    { cx: 2040, cy: 1712, rx: 60, ry: 28, speed: 0.22, phase: 0.2, variant: 0 },
+    { cx: 2390, cy: 1842, rx: 52, ry: 24, speed: -0.19, phase: 2.0, variant: 1 },
+    { cx: 2438, cy: 1726, rx: 36, ry: 18, speed: 0.26, phase: 4.1, variant: 2 },
+    { cx: 2190, cy: 2570, rx: 95, ry: 34, speed: 0.12, phase: 1.0, variant: 0 },
+    { cx: 2500, cy: 2700, rx: 82, ry: 30, speed: -0.14, phase: 3.2, variant: 1 }
+  ];
+  for (const d of ducks) world.animals.push({ type: 'duck', kind: 'duck', ...d, x: d.cx + d.rx, y: d.cy });
+
+  world.boats = [
+    { type: 'fishing', x: 3508, y: 902, angle: 0.45, hull: '#f1e4c8', stripe: '#e85f4a' },
+    { type: 'sail', x: 3552, y: 1072, angle: -0.3, hull: '#fff3df', stripe: '#3a87a8' },
+    { type: 'row', x: 3512, y: 1168, angle: 0.5, hull: '#d99a58', stripe: '#8f5c34' },
+    { type: 'sail', x: 2148, y: 2552, angle: 0.35, hull: '#fff3df', stripe: '#e85f4a' },
+    { type: 'row', x: 2470, y: 2690, angle: -0.45, hull: '#e2a45f', stripe: '#8f5c34' },
+    { type: 'fishing', x: 2604, y: 2492, angle: 2.65, hull: '#f4ebd8', stripe: '#3a87a8' },
+    { type: 'row', x: 2428, y: 1812, angle: 2.5, hull: '#d99a58', stripe: '#8f5c34' }
+  ];
+
+  /* ---------------- Trees, bushes, rocks, lamps ---------------- */
+  const rng = mulberry32(20261225);
+  world.rng = rng;
+  for (const f of world.fields) reserved(f.x + f.w / 2, f.y + f.h / 2, f.w + 18, f.h + 18);
+
+  const TREE_DEFS = {
+    oak: { trunk: 15 }, birch: { trunk: 8.5 }, pine: { trunk: 10 }, blossom: { trunk: 10.5 },
+    willow: { trunk: 13.5 }, poplar: { trunk: 8 }, fruit: { trunk: 10 }
+  };
+
+  function freeSpot(x, y, r, extra = {}) {
+    if (x < 26 + r || x > WORLD_W - 26 - r || y < 26 + r || y > WORLD_H - 26 - r) return false;
+    if (inWater(world, x, y, r + 12)) return false;
+    if (inPavedArea(x, y, r + 8)) return false;
+    if (nearRoad(world, x, y, r + 8)) return false;
+    if (distToPaths(world, x, y).d < r + 9) return false;
+    if (circleHitsSolid(world, x, y, r + 5)) return false;
+    if (!extra.ignoreReserved) {
+      for (const z of world.reserved) {
+        if (x > z.x - r && x < z.x + z.w + r && y > z.y - r && y < z.y + z.h + r) return false;
+      }
+    }
+    if (extra.avoid && extra.avoid(x, y)) return false;
+    return true;
+  }
+
+  function tryTree(x, y, type, scale = 1, opts = {}) {
+    const def = TREE_DEFS[type];
+    const trunk = opts.trunk ?? def.trunk * scale;
+    const clearance = trunk + 9;
+    if (!freeSpot(x, y, clearance, opts)) return false;
+    const t = {
+      type, x, y, scale, trunk,
+      variant: opts.variant ?? Math.floor(rng() * 4),
+      seed: rng() * TAU
+    };
+    world.trees.push(t);
+    addCircle(x, y, trunk, 'tree');
+    return true;
+  }
+
+  function scatter(region, count, types, scaleMin, scaleMax, extra = {}) {
+    let placed = 0, tries = 0;
+    const r = new RngStream(extra.seed ?? Math.floor(rng() * 1e9));
+    const maxTries = count * 70;
+    while (placed < count && tries < maxTries) {
+      tries++;
+      const x = lerp(region[0], region[2], r.next());
+      const y = lerp(region[1], region[3], r.next());
+      const type = types[Math.floor(r.next() * types.length)];
+      const scale = lerp(scaleMin, scaleMax, r.next());
+      if (tryTree(x, y, type, scale, extra)) placed++;
+    }
+    return placed;
+  }
+
+  // Landmark trees
+  tryTree(1145, 1735, 'oak', 1.62, { trunk: 31, variant: 0 });
+  tryTree(2198, 1762, 'blossom', 1.3, { trunk: 15, variant: 0 });
+  tryTree(455, 622, 'oak', 1.36, { trunk: 24, variant: 1 });
+  tryTree(92, 772, 'oak', 1.22, { trunk: 21, variant: 2 });
+  tryTree(574, 432, 'birch', 1.14, { variant: 1 });
+  tryTree(1668, 1404, 'blossom', 1.08, { variant: 0 });
+
+  // Wild forest
+  scatter([46, 70, 672, 1200], 112, ['oak', 'birch', 'pine', 'pine', 'oak', 'birch'], 0.84, 1.14, { seed: 11 });
+  // Town greenery
+  scatter([724, 596, 1438, 1232], 13, ['blossom', 'oak', 'birch', 'blossom'], 0.8, 1.02, { seed: 23 });
+  // Farm edges and corners
+  scatter([1584, 666, 2948, 1218], 12, ['poplar', 'oak', 'birch', 'poplar'], 0.82, 1.02, { seed: 37 });
+  // Kersenpark
+  scatter([1584, 1392, 2940, 2132], 27, ['blossom', 'blossom', 'blossom', 'oak', 'birch', 'willow'], 0.8, 1.1, { seed: 41 });
+  // Sunflower meadow
+  scatter([764, 1372, 1442, 2126], 13, ['blossom', 'oak', 'birch', 'blossom'], 0.82, 1.08, { seed: 53 });
+  // Hills and campsite (camp clearing is reserved)
+  scatter([756, 52, 2936, 552], 40, ['pine', 'oak', 'birch', 'poplar', 'pine'], 0.82, 1.1, { seed: 67 });
+  // Witte Kliffen
+  scatter([3060, 58, 3872, 430], 14, ['pine', 'birch', 'oak'], 0.78, 1.02, { seed: 71 });
+  // Spiegelmeer
+  scatter([1572, 2232, 2938, 2966], 33, ['willow', 'oak', 'blossom', 'birch', 'willow'], 0.82, 1.1, { seed: 83 });
+  // Orchard edges (keep the grid itself tidy)
+  scatter([46, 2254, 1410, 2966], 15, ['oak', 'birch', 'willow', 'blossom'], 0.84, 1.08, {
+    seed: 97, avoid: (x, y) => x > 768 && x < 1408 && y > 2420 && y < 2966
+  });
+  // Lavender borders
+  scatter([3014, 2238, 3960, 2968], 15, ['poplar', 'oak', 'birch', 'poplar'], 0.82, 1.06, {
+    seed: 101, avoid: (x, y) => x > 3190 && x < 3950 && y > 2280 && y < 2940
+  });
+
+  // Orchard rows
+  const orchardCols = [804, 894, 984, 1074, 1164, 1254, 1344];
+  const orchardRows = [2470, 2560, 2820, 2902];
+  for (let ri = 0; ri < orchardRows.length; ri++) {
+    for (let ci = 0; ci < orchardCols.length; ci++) {
+      const x = orchardCols[ci] + ((ri % 2) ? 10 : 0);
+      const y = orchardRows[ri] + ((ci % 2) ? -4 : 4);
+      tryTree(x, y, 'fruit', 0.86 + ((ci * 7 + ri * 3) % 5) * 0.025, { variant: (ci + ri) % 3, ignoreReserved: true });
+    }
+  }
+
+  // Bushes (no collision, just soft greenery)
+  function tryBush(x, y, scale, bloom) {
+    if (!freeSpot(x, y, 12 * scale, {})) return false;
+    if (world.bushes.some((b) => dist(b.x, b.y, x, y) < 44)) return false;
+    world.bushes.push({ type: bloom ? 'bushFlower' : 'bush', x, y, scale, variant: Math.floor(rng() * 3), bloomVariant: Math.floor(rng() * 3), seed: rng() * TAU });
+    return true;
+  }
+  const bushRegions = [
+    [[60, 80, 680, 1180], 22, 0.25], [[720, 600, 1440, 1220], 10, 0.5], [[1580, 660, 2940, 1210], 9, 0.2],
+    [[1580, 1380, 2940, 2120], 18, 0.55], [[760, 1370, 1440, 2120], 15, 0.6], [[760, 60, 2940, 550], 14, 0.4],
+    [[3060, 60, 3860, 430], 7, 0.3], [[1572, 2230, 2940, 2960], 14, 0.55], [[50, 2250, 1400, 2960], 10, 0.35],
+    [[3015, 2240, 3950, 2960], 9, 0.25]
+  ];
+  for (const [region, count, bloomChance] of bushRegions) {
+    let placed = 0, tries = 0;
+    while (placed < count && tries++ < count * 55) {
+      const x = lerp(region[0], region[2], rng()), y = lerp(region[1], region[3], rng());
+      if (tryBush(x, y, 0.8 + rng() * 0.45, rng() < bloomChance)) placed++;
+    }
+  }
+
+  // Rocks
+  function tryRock(x, y, scale, opts = {}) {
+    if (!freeSpot(x, y, 13 * scale, opts)) return false;
+    const p = { type: 'rock', x, y, scale, variant: Math.floor(rng() * 3) };
+    world.props.push(p);
+    addCircle(x, y, 10 * scale, 'rock');
+    return true;
+  }
+  const rockSpots = [
+    [3140, 240, 1.2], [3202, 342, 0.9], [3640, 308, 1.35], [3720, 386, 0.85], [3484, 368, 0.75],
+    [430, 520, 1.0], [146, 1030, 0.85], [602, 1110, 0.8], [486, 1010, 0.7],
+    [1770, 1720, 0.8], [2730, 2050, 0.9], [1700, 2306, 0.85],
+    [860, 2160, 0.8], [1380, 1460, 0.65], [3048, 2428, 0.9], [3660, 2262, 1.0],
+    [1938, 2748, 0.75], [2780, 2900, 0.9]
+  ];
+  for (const [x, y, s] of rockSpots) tryRock(x, y, s, { ignoreReserved: false });
+
+  // Street lamps
+  function pushLamp(x, y, opts = {}) {
+    if (x < 28 || x > WORLD_W - 28 || y < 28 || y > WORLD_H - 28) return false;
+    if (inWater(world, x, y, 14)) return false;
+    if (!opts.allowPaved && inPavedArea(x, y, opts.manual ? 0 : 4)) return false;
+    if (!opts.allowRoad && nearRoad(world, x, y, 3)) return false;
+    if (!opts.allowPath && distToPaths(world, x, y).d < 12) return false;
+    if (!opts.allowField) {
+      for (const f of world.fields) {
+        if (x > f.x - 8 && x < f.x + f.w + 8 && y > f.y - 8 && y < f.y + f.h + 8) return false;
+      }
+    }
+    if (circleHitsSolid(world, x, y, 8)) return false;
+    if (!opts.ignoreJobs) {
+      for (const j of jobs) if (dist(j.target[0], j.target[1], x, y) < 66) return false;
+      for (const c of world.collectibles) if (dist(c.x, c.y, x, y) < 28) return false;
+    }
+    if (!opts.ignoreSpacing && world.lamps.some((l) => dist(l.x, l.y, x, y) < 78)) return false;
+    const lamp = { x, y, variant: opts.variant ?? 'classic' };
+    world.lamps.push(lamp);
+    world.props.push({ type: 'lamp', x, y, variant: lamp.variant });
+    return true;
+  }
+  // A few hand-placed plaza and park lamps
+  pushLamp(922, 962, { manual: true, allowPaved: true, allowPath: true, ignoreJobs: true });
+  pushLamp(922, 1164, { manual: true, allowPaved: true, allowPath: true, ignoreJobs: true });
+  pushLamp(1428, 1220, { manual: true, allowPaved: true, allowPath: true, ignoreJobs: true });
+  pushLamp(1852, 1722, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
+  pushLamp(2226, 2044, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
+  pushLamp(2614, 1966, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
+  pushLamp(1782, 1516, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
+  pushLamp(2238, 1480, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
+  pushLamp(944, 1818, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
+  pushLamp(1644, 2728, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
+  pushLamp(2072, 452, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
+  pushLamp(214, 1084, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
+  pushLamp(3292, 760, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
+
+  // Lamps along the roads, both sides
+  for (const r of world.roads) {
+    const side = r.w / 2 + 25;
+    const step = r.ext ? 230 : 205;
+    const start = (r.trimA || 0) + 56;
+    const end = r.len - (r.trimB || 0) - 42;
+    const nx = -r.uy, ny = r.ux;
+    for (const sgn of [-1, 1]) {
+      for (let s = start; s <= end; s += step) {
+        const x = r.a[0] + r.ux * s + nx * side * sgn;
+        const y = r.a[1] + r.uy * s + ny * side * sgn;
+        pushLamp(x, y, {});
+      }
+    }
+  }
+
+  return world;
+}
+
+class RngStream {
+  constructor(seed) { this.seed = seed; this.rng = mulberry32(seed); }
+  next() { return this.rng(); }
+}

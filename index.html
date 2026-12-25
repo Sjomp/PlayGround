@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#1f7f7c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>WEGWIJS · Zonnevallei</title>
+  <meta name="description" content="Wegwijs is een vrolijk top-down openwereldspel: verken de Zonnevallei, rij met je truck over de wegen en bezorg pakketjes.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23f2b33d'/%3E%3Ccircle cx='32' cy='32' r='17' fill='%23fff3d6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game" aria-label="Speelveld van Wegwijs"></canvas>
+    <div id="vignette" aria-hidden="true"></div>
+
+    <!-- ======================= HUD ======================= -->
+    <div id="hud">
+      <div id="hud-left">
+        <div class="hud-topline">
+          <div class="brand-mini"><span class="brand-sun" aria-hidden="true"></span>WEGWIJS</div>
+          <div id="zone-pill"><span class="zone-dot"></span><span id="zone-name">Zonnevallei</span></div>
+        </div>
+        <section id="objective-card" class="glass" aria-live="polite">
+          <div class="obj-top">
+            <span id="obj-step">Rit 1 van 5</span>
+            <span id="obj-bonus" class="bonus">Bonus +€10</span>
+          </div>
+          <h2 id="obj-title">Bakkerij De Gouden Korst</h2>
+          <p id="obj-place"><span aria-hidden="true">📍</span> Marktplein</p>
+          <p id="obj-cargo"><span aria-hidden="true">📦</span> <span id="obj-cargo-text">Kist verse aardbeien</span></p>
+          <div class="obj-guide">
+            <span id="obj-arrow" aria-hidden="true">➤</span>
+            <span id="obj-dist">0 m</span>
+            <span id="obj-mode">Uitstappen om te bezorgen</span>
+          </div>
+        </section>
+      </div>
+
+      <div id="hud-right">
+        <div class="stats glass">
+          <div class="stat">
+            <span class="stat-ico money" aria-hidden="true">€</span>
+            <div><b id="stat-money">€ 0</b><small>verdiend</small></div>
+          </div>
+          <div class="stat">
+            <span class="stat-ico parcel" aria-hidden="true"></span>
+            <div><b id="stat-parcels">0/16</b><small>pakketjes</small></div>
+          </div>
+        </div>
+        <div class="util-row">
+          <button id="btn-clock" class="util glass" aria-label="Tijd doorspoelen" title="Tijd doorspoelen (T)">
+            <span id="clock-icon" aria-hidden="true">☀</span><span id="clock-time">09:30</span>
+          </button>
+          <button id="btn-sound" class="util glass" aria-label="Geluid aan of uit" title="Geluid (M)">
+            <span id="sound-icon" aria-hidden="true">♪</span>
+          </button>
+          <button id="btn-help" class="util glass" aria-label="Hulp en besturing" title="Hulp (H)">?</button>
+        </div>
+        <div id="minimap-wrap" class="glass">
+          <canvas id="minimap" width="220" height="165" aria-label="Minikaart"></canvas>
+          <div id="minimap-label">Zonnevallei</div>
+        </div>
+      </div>
+
+      <div id="zone-banner"><span class="zone-banner-sun" aria-hidden="true"></span><span id="zone-banner-text">Zonnevallei</span></div>
+      <div id="context-hint" class="glass"><span class="key" id="context-key">E</span><span id="context-text">Instappen</span></div>
+      <div id="toasts" aria-live="polite"></div>
+
+      <div id="drive-meter" class="glass">
+        <div class="drive-top"><span id="drive-gear">P</span><span id="drive-speed">0 km/u</span></div>
+        <div class="meter"><div id="drive-meter-fill"></div></div>
+      </div>
+    </div>
+
+    <!-- ======================= Dialogue ======================= -->
+    <div id="dialogue" class="hidden" role="dialog" aria-modal="false" aria-live="polite">
+      <div class="dlg-avatar" id="dlg-avatar" aria-hidden="true"><span id="dlg-initial">R</span></div>
+      <div class="dlg-body">
+        <div class="dlg-head">
+          <span id="dlg-name">Ria</span>
+          <span id="dlg-role">Depotbaas</span>
+        </div>
+        <p id="dlg-text"></p>
+        <div class="dlg-foot">
+          <span id="dlg-more">Klik of tik om verder te gaan</span>
+          <span id="dlg-count">1 / 2</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================= Touch controls ======================= -->
+    <div id="touch-ui" aria-hidden="true">
+      <div id="joystick" aria-label="Bewegingsjoystick">
+        <div id="joystick-ring"></div>
+        <div id="joy-hints">
+          <span class="joy-hint gas">GAS</span>
+          <span class="joy-hint rem">REM</span>
+          <span class="joy-hint left">◀</span>
+          <span class="joy-hint right">▶</span>
+        </div>
+        <div id="joystick-knob"></div>
+      </div>
+      <div id="touch-buttons">
+        <button id="btn-horn" class="round-btn horn" aria-label="Claxon" type="button"><span>TOET</span></button>
+        <button id="btn-action" class="round-btn action" aria-label="Actie" type="button">
+          <small id="btn-action-sub">E</small>
+          <b id="btn-action-label">Actie</b>
+          <span class="btn-badge" aria-hidden="true">A</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ======================= Title overlay ======================= -->
+    <div id="title-overlay">
+      <div class="title-scrim" aria-hidden="true"></div>
+      <div class="title-inner">
+        <div class="title-top">
+          <div class="eyebrow"><span class="eyebrow-line"></span>ZONNEVALLEI · OPEN WERELD<span class="eyebrow-line"></span></div>
+          <h1 class="logo" aria-label="Wegwijs">
+            <span class="logo-w">W</span><span class="logo-e">E</span><span class="logo-g">G</span><span class="logo-w2">W</span><span class="logo-i">I</span><span class="logo-j">J</span><span class="logo-s">S</span>
+          </h1>
+          <div class="logo-sun" aria-hidden="true"></div>
+          <p class="tagline">Bezorg de zon door de vallei</p>
+        </div>
+
+        <p class="title-desc">Wandel over kronkelpaadjes, ontdek verborgen plekjes en spring in je truck. Rij over de wegen vol levend verkeer en bezorg pakketjes bij de bakkerij, de boerderij, de haven en het theehuis.</p>
+
+        <div class="title-chips" aria-label="Spelkenmerken">
+          <span class="chip"><i class="chip-dot gold"></i>5 bezorgritten</span>
+          <span class="chip"><i class="chip-dot coral"></i>16 pakketjes</span>
+          <span class="chip"><i class="chip-dot teal"></i>Levend verkeer</span>
+          <span class="chip"><i class="chip-dot lavender"></i>Dag &amp; nacht</span>
+        </div>
+
+        <div class="title-cta">
+          <button id="btn-start" type="button"><span class="play-ico" aria-hidden="true"></span><span>Start</span></button>
+          <div class="title-hint">
+            <span class="desktop-hint"><b>WASD</b> lopen · <b>E</b> actie · <b>F</b> toeter · <b>H</b> hulp</span>
+            <span class="mobile-hint"><b>Joystick</b> bewegen · <b>A</b> actie · <b>TOET</b> claxon</span>
+          </div>
+        </div>
+      </div>
+      <div class="title-footer">
+        <span class="title-foot-left">Een vrolijk browseravontuur</span>
+        <span class="title-foot-right" id="title-loading">De vallei wordt geladen…</span>
+      </div>
+    </div>
+
+    <!-- ======================= Help modal ======================= -->
+    <div id="modal-help" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="modal-card glass-strong">
+        <button class="modal-close" data-close="modal-help" aria-label="Sluiten" type="button">×</button>
+        <div class="modal-kicker">Spelgids</div>
+        <h2 id="help-title">Op avontuur in de Zonnevallei</h2>
+        <div class="help-grid">
+          <div class="help-col">
+            <h3><span class="help-ico">🚶</span> Op de been</h3>
+            <ul>
+              <li><b>WASD</b> of pijltjes: lopen</li>
+              <li><b>E</b>, <b>Spatie</b> of <b>Enter</b>: praten, lezen, instappen</li>
+              <li><b>Mobiel:</b> sleep de joystick linksonder en tik op <b>A</b></li>
+            </ul>
+            <h3><span class="help-ico">🚚</span> In de truck</h3>
+            <ul>
+              <li><b>W / S</b> of joystick omhoog/omlaag: gas en rem</li>
+              <li><b>A / D</b> of joystick links/rechts: sturen</li>
+              <li><b>E</b> of <b>A</b>: uitstappen, of bezorgen in een gouden ring</li>
+              <li><b>F</b> of <b>TOET</b>: claxonneren</li>
+            </ul>
+          </div>
+          <div class="help-col">
+            <h3><span class="help-ico">🧭</span> Zo speel je</h3>
+            <ul>
+              <li>Volg de gouden pijl en bezorg elke rit in de gouden ring. Binnen de bonustijd verdien je <b>+€10</b> extra.</li>
+              <li>Op de wegen is de truck sneller dan op het gras. Blijf rechts rijden en pas op voor het verkeer.</li>
+              <li>De 16 verloren pakketjes liggen verstopt op bijzondere plekjes. Elk pakketje levert <b>€5</b> op.</li>
+            </ul>
+            <h3><span class="help-ico">⌨️</span> Handig</h3>
+            <ul>
+              <li><b>M</b>: geluid aan/uit · <b>T</b>: tijd doorspoelen</li>
+              <li>Klik op de klok om een paar uur vooruit te spoelen en de lampen aan te zien gaan.</li>
+            </ul>
+          </div>
+        </div>
+        <button class="btn-primary modal-ok" data-close="modal-help" type="button">Begrepen</button>
+      </div>
+    </div>
+
+    <!-- ======================= Job completion modal ======================= -->
+    <div id="modal-job" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="job-modal-title">
+      <div class="modal-card job-card glass-strong">
+        <div class="job-badge" aria-hidden="true">✓</div>
+        <div class="modal-kicker" id="job-modal-kicker">Rit voltooid</div>
+        <h2 id="job-modal-title">Bezorgd!</h2>
+        <p id="job-modal-sub">De verse aardbeien zijn safe bij de bakkerij.</p>
+        <div class="job-reward">
+          <div class="reward-row"><span>Ritvergoeding</span><b id="job-pay">€ 30</b></div>
+          <div class="reward-row bonus-row" id="job-bonus-row"><span>Snelle bezorging</span><b id="job-bonus">+ € 10</b></div>
+          <div class="reward-total"><span>Totaal verdiend</span><b id="job-total">€ 40</b></div>
+        </div>
+        <button id="btn-job-continue" class="btn-primary" type="button">Volgende rit</button>
+      </div>
+    </div>
+
+    <!-- ======================= Ending modal ======================= -->
+    <div id="modal-ending" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ending-title">
+      <div class="modal-card ending-card glass-strong">
+        <div class="ending-sun" aria-hidden="true"></div>
+        <div class="modal-kicker">Vallei bediend</div>
+        <h2 id="ending-title">Alle pakketjes bezorgd!</h2>
+        <p class="ending-sub" id="ending-sub">Van de bakkerij tot de Zonneweide: de hele vallei heeft jouw truck zien langsrijden. Ria is trots op je!</p>
+        <div class="ending-stats">
+          <div><span class="ending-ico">€</span><b id="ending-money">€ 0</b><small>verdiend</small></div>
+          <div><span class="ending-ico parcel"></span><b id="ending-parcels">0/16</b><small>pakketjes gevonden</small></div>
+          <div><span class="ending-ico">⏱</span><b id="ending-time">0 min</b><small>onderweg</small></div>
+        </div>
+        <p class="ending-note" id="ending-note">Er liggen nog pakketjes verstopt in de vallei. Blijf rondrijden om ze allemaal te vinden!</p>
+        <div class="ending-actions">
+          <button id="btn-ending-continue" class="btn-primary" type="button">Blijf rondrijden</button>
+          <button id="btn-ending-restart" class="btn-secondary" type="button">Nieuw spel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/game.js"></script>
+</body>
+</html>
