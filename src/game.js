@@ -2353,17 +2353,21 @@ function bindUI() {
   }
 
   const actionBtn = $('btn-action');
-  actionBtn.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
+  actionBtn.addEventListener('pointerdown', () => {
     actionBtn.classList.add('pressed');
-    if (G.state === 'title') { startGame(); return; }
-    doAction();
   });
   const releaseAction = () => actionBtn.classList.remove('pressed');
   actionBtn.addEventListener('pointerup', releaseAction);
   actionBtn.addEventListener('pointercancel', releaseAction);
   actionBtn.addEventListener('pointerleave', releaseAction);
-  actionBtn.addEventListener('click', (e) => e.preventDefault());
+  // Trigger on click so a modal opened from the action button cannot receive
+  // the same tap's trailing click on its backdrop and close immediately.
+  actionBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    releaseAction();
+    if (G.state === 'title') { startGame(); return; }
+    doAction();
+  });
 
   $('btn-horn').addEventListener('pointerdown', (e) => {
     e.preventDefault();
