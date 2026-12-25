@@ -353,13 +353,13 @@ export const zones = [
   { id: 'park', name: 'Kersenpark', x0: 1540, y0: 1340, x1: 2960, y1: 2160 },
   { id: 'meadow', name: 'Zonneweide', x0: 740, y0: 1340, x1: 1460, y1: 2160 },
   { id: 'camp', name: 'Zonneheuvels', x0: 1540, y0: 0, x1: 3000, y1: 560 },
-  { id: 'harbor', name: 'Haven van Zon', x0: 3000, y0: 480, x1: 4800, y1: 1750 },
+  { id: 'harbor', name: 'Haven van Zon', x0: 3000, y0: 480, x1: 4800, y1: 1850 },
   { id: 'cliffs', name: 'Witte Kliffen', x0: 3000, y0: 0, x1: 4000, y1: 480 },
   { id: 'orchard', name: 'Boomgaard Zoet & Zuur', x0: 0, y0: 2250, x1: 1560, y1: 3600 },
   { id: 'lake', name: 'Spiegelmeer', x0: 1560, y0: 2250, x1: 3000, y1: 3000 },
   { id: 'meerkust', name: 'Meerkust', x0: 1560, y0: 3000, x1: 3000, y1: 3600 },
   { id: 'lavender', name: 'Lavendelvelden', x0: 3000, y0: 2250, x1: 4000, y1: 3000 },
-  { id: 'zeedijk', name: 'Zonnekust · Zeedijk', x0: 3000, y0: 1750, x1: 4800, y1: 3000 },
+  { id: 'zeedijk', name: 'Zonnekust · Zeedijk', x0: 3000, y0: 1850, x1: 4800, y1: 3000 },
   { id: 'zonnekust', name: 'Zonnekust', x0: 3000, y0: 3000, x1: 4800, y1: 3600 }
 ];
 

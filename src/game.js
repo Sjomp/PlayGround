@@ -699,6 +699,7 @@ function chooseDepotRoute(depotId, jobId) {
   G.jobIndex = jobIdx;
   G.jobStart = G.time;
   closeDepotModal();
+  updateHud();
   audio.sfx('pickup');
   pulseObjective();
   toast(`Rit gekozen: ${jobs[jobIdx].title} · ${route.seconds}s · €${route.pay}`, 'gold');
@@ -740,6 +741,7 @@ function startGame() {
   G.cam.zoom = Math.min(G.cam.zoom, basePlayZoom());
   updateZone(true);
   pulseObjective();
+  updateHud();
   setTimeout(() => {
     if (G.state !== 'playing' || G.inTruck) return;
     toast('Welkom, Bram! Stap in je truck en begin aan rit 1.', 'teal');
@@ -779,6 +781,7 @@ function enterTruck() {
   audio.setEngine(0.15, true);
   G.engineTimer = 0;
   updateContextUI(true);
+  updateHud();
 }
 
 function exitTruck() {
@@ -814,6 +817,7 @@ function exitTruck() {
   audio.setEngine(0, false);
   spawnDust(spot[0], spot[1], 0, 0);
   updateContextUI(true);
+  updateHud();
 }
 
 function completeDelivery() {
@@ -884,9 +888,11 @@ function onJobContinue() {
     G.camTarget.zoom = basePlayZoom() * (G.inTruck ? 0.95 : 1);
   }
   updateContextUI(true);
+  updateHud();
 }
 
 function showEnding() {
+  updateHud();
   $('ending-money').textContent = `€ ${G.money}`;
   $('ending-parcels').textContent = `${G.parcels} / ${collectibleDefs.length}`;
   $('ending-time').textContent = `${Math.max(1, Math.round(G.playedSeconds / 60))} min`;
@@ -2256,6 +2262,7 @@ function bindUI() {
     audio.sfx('click');
     pulseObjective();
     updateContextUI(true);
+    updateHud();
     toast('Blijf de vallei verkennen en vind de laatste pakketjes!', 'teal');
   });
   $('btn-ending-restart').addEventListener('click', () => location.reload());
