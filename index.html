@@ -10,26 +10,25 @@
 <div id="game"><canvas id="world"></canvas></div>
 <header>
   <div class="brand"><div class="logo">S</div><div><b>STADSIMPERIUM</b><small>ECONOMIE & STADSBOUW</small></div></div>
-  <div class="stats"><div class="stat"><span>LIQUIDE MIDDELEN</span><strong id="cash">€ 24.800</strong></div><div class="stat"><span>INKOMEN / 30 SEC</span><strong id="income">+€ 0</strong></div><div class="stat"><span>POPULATIE</span><strong id="pop">148</strong></div></div>
+  <div class="stats"><div class="stat"><span>LIQUIDE MIDDELEN</span><strong id="cash">€ 12.500</strong></div><div class="stat"><span>INKOMEN / 30 SEC</span><strong id="income">+€ 320</strong></div><div class="stat"><span>POPULATIE</span><strong id="pop">148</strong></div></div>
   <button id="sound" class="icon-btn" title="Geluid">♪</button>
 </header>
 <aside class="quest"><small>HUIDIGE MISSION</small><div><span class="coin">€</span><b id="questTitle">Eerste wijk</b></div><p id="questText">Plaats 3 huizen</p><div class="progress"><i id="questBar"></i></div><em id="questCount">0 / 3</em></aside>
 <div class="location"><span>●</span><b id="zoneName">Centrum</b></div>
 <nav class="build-menu">
   <button class="tool active" data-tool="inspect" title="Bekijken"><span>◎</span><small>BEKIJKEN</small></button>
-  <button class="tool" data-tool="buy" title="Grond kopen"><span>◫</span><small>GROND</small></button>
-  <button class="tool" data-tool="house" title="Huis bouwen"><span>⌂</span><small>HUIS</small></button>
-  <button class="tool" data-tool="shop" title="Winkel bouwen"><span>▥</span><small>WINKEL</small></button>
-  <button class="tool" data-tool="office" title="Kantoor bouwen"><span>▦</span><small>KANTOOR</small></button>
-  <button class="tool" data-tool="park" title="Park bouwen"><span>♧</span><small>PARK</small></button>
-  <button class="tool" data-tool="port" title="Haven bouwen"><span>⚓</span><small>HAVEN</small></button>
-  <button class="tool" data-tool="road" title="Weg bouwen"><span>══</span><small>WEG</small></button>
-  <button class="tool" data-tool="bulldoze" title="Sloop"><span>⌫</span><small>SLOOP</small></button>
+  <button class="tool" data-tool="buy" title="Grond kopen — €800"><span>◫</span><small>GROND €800</small></button>
+  <button class="tool" data-tool="house" title="Huis — €2200"><span>⌂</span><small>HUIS €2200</small></button>
+  <button class="tool" data-tool="shop" title="Winkel — €3800"><span>▥</span><small>WINKEL €3800</small></button>
+  <button class="tool" data-tool="office" title="Kantoor — €6500"><span>▦</span><small>KANTOOR €6500</small></button>
+  <button class="tool" data-tool="park" title="Park — €1200"><span>♧</span><small>PARK €1200</small></button>
+  <button class="tool" data-tool="port" title="Haven — €9000"><span>⚓</span><small>HAVEN €9000</small></button>
+  <button class="tool" data-tool="road" title="Weg — €500"><span>══</span><small>WEG €500</small></button>
+  <button class="tool" data-tool="bulldoze" title="Sloop — €250"><span>⌫</span><small>SLOOP €250</small></button>
 </nav>
 <div id="info" class="info-card hidden"><button id="closeInfo">×</button><small id="infoType">GROND</small><h3 id="infoName">Vakje 14, 8</h3><p id="infoText">Beschikbare bouwgrond.</p><div id="infoValue"></div></div>
-<div class="controls"><button id="zoomOut">−</button><button id="zoomIn">＋</button></div>
+<div class="controls"><button id="zoomOut" title="Uitzoomen">−</button><b id="zoomLevel">82%</b><button id="zoomIn" title="Inzoomen">＋</button></div>
 <div class="toast" id="toast"></div>
-<div id="mobileControls"><button id="left">◀</button><button id="up">▲</button><button id="down">▼</button><button id="right">▶</button></div>
 <script src="game.js"></script>
 </body>
 </html>
