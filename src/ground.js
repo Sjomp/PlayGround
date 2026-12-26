@@ -1295,14 +1295,13 @@ function drawGroundScatter(g, world, floor, rng) {
 /*  Entry point                                                        */
 /* ------------------------------------------------------------------ */
 
-export function buildGround(world, floor, sprites) {
-  const canvas = document.createElement('canvas');
-  // De wereld is tien keer zo groot; de grondlaag renderen we op halve resolutie
-  // zodat het geheugengebruik en de laadtijd in de browser behapstbaar blijven.
-  canvas.width = Math.ceil(WORLD_W * GROUND_SCALE);
-  canvas.height = Math.ceil(WORLD_H * GROUND_SCALE);
-  const g = canvas.getContext('2d');
-  g.scale(GROUND_SCALE, GROUND_SCALE);
+// Eén enorme canvas (7590 × 7115) is te groot voor veel mobiele browsers:
+// Safari en Android laten hem stil leeg of gooien hem weg. Daarom knippen we
+// de grondlaag in laagjes van maximaal 3800 px. Die passen ruim onder de
+// 4096-px / 16-megapixel limieten van mobiele canvasimplementaties.
+const MAX_GROUND_TILE = 3800;
+
+function paintGround(g, world, floor) {
   const rng = mulberry32(987123);
   drawBase(g, world);
   drawFields(g, world);
@@ -1312,5 +1311,116 @@ export function buildGround(world, floor, sprites) {
   drawPaved(g, world, rng);
   drawFences(g, world);
   drawGroundScatter(g, world, floor, rng);
-  return canvas;
+}
+
+class MultiGradient {
+  constructor(ctxs, kind, args) {
+    this.gradients = ctxs.map((c) => c[kind](...args));
+  }
+  addColorStop(offset, color) {
+    for (const gradient of this.gradients) gradient.addColorStop(offset, color);
+  }
+}
+
+// Schrijft één tekenopdracht tegelijk naar alle tegel-canvassen. Zo tekenen we
+// de grond in één pass (zelfde seed, zelfde details), maar zonder één te grote
+// canvas te hoeven aanmaken.
+function createMultiContext(ctxs) {
+  const multi = {};
+  for (const prop of ['fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin']) {
+    Object.defineProperty(multi, prop, {
+      get() { return undefined; },
+      set(value) {
+        if (value instanceof MultiGradient) {
+          ctxs.forEach((c, i) => { c[prop] = value.gradients[i]; });
+        } else {
+          for (const c of ctxs) c[prop] = value;
+        }
+      }
+    });
+  }
+  for (const name of [
+    'beginPath', 'closePath', 'moveTo', 'lineTo', 'quadraticCurveTo', 'arc', 'ellipse', 'rect',
+    'clip', 'fill', 'stroke', 'fillRect', 'save', 'restore',
+    'translate', 'rotate', 'scale', 'setLineDash'
+  ]) {
+    multi[name] = (...args) => { for (const c of ctxs) c[name](...args); };
+  }
+  multi.createLinearGradient = (...args) => new MultiGradient(ctxs, 'createLinearGradient', args);
+  multi.createRadialGradient = (...args) => new MultiGradient(ctxs, 'createRadialGradient', args);
+  return multi;
+}
+
+function buildTiledGround(world, floor, scale) {
+  const fullW = Math.ceil(WORLD_W * scale);
+  const fullH = Math.ceil(WORLD_H * scale);
+  const cols = Math.max(1, Math.ceil(fullW / MAX_GROUND_TILE));
+  const rows = Math.max(1, Math.ceil(fullH / MAX_GROUND_TILE));
+  const tileW = Math.ceil(fullW / cols);
+  const tileH = Math.ceil(fullH / rows);
+  const tiles = new Map();
+  const contexts = [];
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const tx = col * tileW;
+      const ty = row * tileH;
+      const tw = Math.min(tileW, fullW - tx);
+      const th = Math.min(tileH, fullH - ty);
+      const canvas = document.createElement('canvas');
+      canvas.width = tw;
+      canvas.height = th;
+      // De tegels worden één keer getekend en daarna alleen nog gelezen.
+      // CPU-canvassen voorkomen trage GPU-uploads en falende grote allocaties.
+      const g = canvas.getContext('2d', { willReadFrequently: true });
+      g.scale(scale, scale);
+      g.translate(-tx / scale, -ty / scale);
+      tiles.set(col + ',' + row, canvas);
+      contexts.push(g);
+    }
+  }
+  paintGround(createMultiContext(contexts), world, floor);
+  return { kind: 'tiles', scale, fullW, fullH, cols, rows, tileW, tileH, tiles };
+}
+
+export function buildGround(world, floor, sprites, options = {}) {
+  // Altijd in tegels opbouwen: één enorme canvas faalt op veel mobiele
+  // browsers en is bovendien traag om terug te lezen. Op mobiel gebruiken we
+  // een iets lagere tegelresolutie zodat vier tegels samen ruim binnen het
+  // canvasgeheugen van telefoons blijven.
+  const tileScale = options.tiled ? 0.4 : GROUND_SCALE;
+  return buildTiledGround(world, floor, tileScale);
+}
+
+export function drawGround(g, store, wx0, wy0, wx1, wy1) {
+  const scale = store.scale;
+  const px0 = clamp(Math.floor(wx0 * scale), 0, store.fullW);
+  const py0 = clamp(Math.floor(wy0 * scale), 0, store.fullH);
+  const px1 = clamp(Math.ceil(wx1 * scale), 0, store.fullW);
+  const py1 = clamp(Math.ceil(wy1 * scale), 0, store.fullH);
+  const pw = px1 - px0, ph = py1 - py0;
+  if (pw <= 0 || ph <= 0) return;
+
+  const c0 = Math.max(0, Math.floor(px0 / store.tileW));
+  const c1 = Math.min(store.cols - 1, Math.floor((px1 - 1) / store.tileW));
+  const r0 = Math.max(0, Math.floor(py0 / store.tileH));
+  const r1 = Math.min(store.rows - 1, Math.floor((py1 - 1) / store.tileH));
+  for (let row = r0; row <= r1; row++) {
+    const ty0 = row * store.tileH;
+    const ty1 = Math.min(store.fullH, ty0 + store.tileH);
+    for (let col = c0; col <= c1; col++) {
+      const tx0 = col * store.tileW;
+      const tx1 = Math.min(store.fullW, tx0 + store.tileW);
+      const sx0 = Math.max(px0, tx0), sy0 = Math.max(py0, ty0);
+      const sx1 = Math.min(px1, tx1), sy1 = Math.min(py1, ty1);
+      const sw = sx1 - sx0, sh = sy1 - sy0;
+      if (sw <= 0 || sh <= 0) continue;
+      const tile = store.tiles.get(col + ',' + row);
+      if (!tile) continue;
+      g.drawImage(
+        tile,
+        sx0 - tx0, sy0 - ty0, sw, sh,
+        sx0 / scale, sy0 / scale, sw / scale, sh / scale
+      );
+    }
+  }
 }
