@@ -194,7 +194,7 @@ export const npcDefs = [
     ]
   },
   {
-    id: 'bert', name: 'Bakker Bert', role: 'Bakker', x: 856, y: 1136, facing: Math.PI * 0.75, scale: 1.02,
+    id: 'bert', name: 'Bakker Bert', role: 'Bakker', x: 856, y: 1200, facing: Math.PI * 0.75, scale: 1.02,
     look: { jacket: '#fff8ec', pants: '#6b5966', skin: '#f2bf99', hair: '#8a5a3a', hatKind: 'chef', hatColor: '#fffaf0', shirt: '#f5d7a3', mustache: true },
     talk: () => [
       'Welkom bij De Gouden Korst! Ruik je die verse boter al?',
