@@ -4,7 +4,7 @@ import {
 } from './utils.js';
 import {
   BASE_W, BASE_H, WORLD_W, WORLD_H, WORLD_SCALE, ROAD_W, EXT_W, roadsRaw, loopSpecs, waterShapes, pavedAreas, paths,
-  buildings, buildingFront, depots, jobs, collectibleDefs, npcDefs, signDefs, zones, zoneForPoint, pierDefs
+  buildings, buildingFront, npcDefs, signDefs, zones, zoneForPoint, pierDefs
 } from './data.js';
 import { expansionFields, expansionProps } from './expansion.js';
 import { expansion2Fields, expansion2Props } from './expansion2.js';
@@ -185,8 +185,7 @@ export function buildWorldBase() {
     water: waterShapes,
     pavedAreas, paths,
     buildings: buildings.map((b) => ({ ...b, baseY: b.y + b.h + buildingFront })),
-    depots: depots.map((d) => ({ ...d, counter: [...d.counter], routes: d.routes.map((r) => ({ ...r })) })),
-    props: [], trees: [], bushes: [], lamps: [], signs: [], npcs: [], collectibles: [], jobs,
+    props: [], trees: [], bushes: [], lamps: [], signs: [], npcs: [],
     solids: [], fences: [], fields: [], reserved: [], rocks: [], boats: [], animals: []
   };
   world.zoneAt = (x, y) => zoneForPoint(x, y);
@@ -369,14 +368,6 @@ export function buildWorldBase() {
   P('beachset', 4684, 2960, { color: '#3ba7a3' });
   P('beachset', 4672, 3315, { color: '#f2b33d' });
 
-  // --- Depot counters: little service desks next to each depot ---
-  for (const d of world.depots) {
-    const [cx, cy] = d.counter;
-    P('depotdesk', cx, cy, { w: 72, h: 26 });
-    addRect(cx - 34, cy - 10, 68, 22, 'depotdesk:' + d.id);
-    reserved(cx, cy, 116, 96);
-  }
-
   /* ---------------- Uitbreiding: meubilair in de nieuwe kernen ---------------- */
   for (const ep of expansionProps) {
     P(ep.type, ep.x, ep.y, { ...ep.extra });
@@ -414,21 +405,12 @@ export function buildWorldBase() {
     addCircle(s.x, s.y, 5, 'sign');
   }
 
-  /* ---------------- NPCs, collectibles, animals & boats ---------------- */
+  /* ---------------- NPCs, animals & boats ---------------- */
   for (const n of npcDefs) {
     const npc = { ...n, phase: (n.x * 0.013) % TAU };
     world.npcs.push(npc);
     addCircle(n.x, n.y, 10 * (n.scale || 1), 'npc:' + n.id);
     reserved(n.x, n.y, 54, 54);
-  }
-
-  for (const c of collectibleDefs) {
-    world.collectibles.push({ ...c, phase: (c.x + c.y) * 0.01 });
-    // keep space around lost parcels clear for trees
-    world.reserved.push({ x: c.x - 30, y: c.y - 30, w: 60, h: 60 });
-  }
-  for (const j of jobs) {
-    world.reserved.push({ x: j.target[0] - 58, y: j.target[1] - 58, w: 116, h: 116 });
   }
 
   // Camp clearing and viewpoints
@@ -654,10 +636,6 @@ export function buildWorldBase() {
       }
     }
     if (circleHitsSolid(world, x, y, 8)) return false;
-    if (!opts.ignoreJobs) {
-      for (const j of jobs) if (dist(j.target[0], j.target[1], x, y) < 66) return false;
-      for (const c of world.collectibles) if (dist(c.x, c.y, x, y) < 28) return false;
-    }
     if (!opts.ignoreSpacing && world.lamps.some((l) => dist(l.x, l.y, x, y) < 78)) return false;
     const lamp = { x, y, variant: opts.variant ?? 'classic' };
     world.lamps.push(lamp);
@@ -665,19 +643,19 @@ export function buildWorldBase() {
     return true;
   }
   // A few hand-placed plaza and park lamps
-  pushLamp(922, 962, { manual: true, allowPaved: true, allowPath: true, ignoreJobs: true });
-  pushLamp(922, 1164, { manual: true, allowPaved: true, allowPath: true, ignoreJobs: true });
-  pushLamp(1428, 1220, { manual: true, allowPaved: true, allowPath: true, ignoreJobs: true });
-  pushLamp(1852, 1722, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
-  pushLamp(2226, 2044, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
-  pushLamp(2614, 1966, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
-  pushLamp(1782, 1516, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
-  pushLamp(2238, 1480, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
-  pushLamp(944, 1818, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
-  pushLamp(1644, 2728, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
-  pushLamp(2072, 452, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
-  pushLamp(214, 1084, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
-  pushLamp(3292, 760, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true, ignoreJobs: true });
+  pushLamp(922, 962, { manual: true, allowPaved: true, allowPath: true });
+  pushLamp(922, 1164, { manual: true, allowPaved: true, allowPath: true });
+  pushLamp(1428, 1220, { manual: true, allowPaved: true, allowPath: true });
+  pushLamp(1852, 1722, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true });
+  pushLamp(2226, 2044, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true });
+  pushLamp(2614, 1966, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true });
+  pushLamp(1782, 1516, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true });
+  pushLamp(2238, 1480, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true });
+  pushLamp(944, 1818, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true });
+  pushLamp(1644, 2728, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true });
+  pushLamp(2072, 452, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true });
+  pushLamp(214, 1084, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true });
+  pushLamp(3292, 760, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true });
 
   // Lamps along the roads, both sides
   for (const r of world.roads) {
@@ -715,6 +693,11 @@ export function buildWorldBase() {
 export function scaleWorld(base) {
   const S = WORLD_SCALE;
   const w = JSON.parse(JSON.stringify(base));
+  // Function-valued NPC dialogue is not preserved by JSON cloning.
+  const npcTalk = new Map(npcDefs.map((n) => [n.id, n.talk]));
+  for (const n of w.npcs) {
+    if (npcTalk.has(n.id)) n.talk = npcTalk.get(n.id);
+  }
   w.W = WORLD_W; w.H = WORLD_H;
   const pt = (p) => { p[0] *= S; p[1] *= S; return p; };
 
@@ -756,9 +739,6 @@ export function scaleWorld(base) {
   for (const l of w.lamps) { l.x *= S; l.y *= S; }
   for (const s of w.signs) { s.x *= S; s.y *= S; }
   for (const n of w.npcs) { n.x *= S; n.y *= S; }
-  for (const c of w.collectibles) { c.x *= S; c.y *= S; }
-  for (const j of w.jobs) { j.target[0] *= S; j.target[1] *= S; }
-  for (const d of w.depots) { d.counter[0] *= S; d.counter[1] *= S; }
   for (const a of w.animals) {
     a.x *= S; a.y *= S;
     if (a.homeX !== undefined) { a.homeX *= S; a.homeY *= S; }

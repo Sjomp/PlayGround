@@ -465,7 +465,7 @@ function drawIsland(g, isl, rng) {
   fillEllipse(g, isl.x, isl.y, isl.rx + 3, isl.ry + 3, '#9c8e69');
   fillEllipse(g, isl.x, isl.y, isl.rx, isl.ry, '#8bc75f');
   softBlob(g, isl.x - 15, isl.y - 12, 44, 35, 'rgba(190,224,126,0.55)');
-  // stepping path to collectible
+  // stepping stones across the islet
   g.strokeStyle = 'rgba(232,213,164,.8)';
   g.lineWidth = 3.5; g.lineCap = 'round';
   g.beginPath(); g.moveTo(isl.x - 44, isl.y + 20); g.quadraticCurveTo(isl.x - 8, isl.y + 36, isl.x + 30, isl.y + 22); g.stroke();
@@ -1150,15 +1150,6 @@ function drawPaved(g, world, rng) {
       g.strokeStyle = 'rgba(34,40,47,.45)'; g.lineWidth = 3; g.stroke();
       roundRectPath(g, a.x + 5, a.y + 5, a.w - 10, a.h - 10, Math.max(2, a.r - 4));
       g.strokeStyle = 'rgba(246,240,224,.45)'; g.lineWidth = 2; g.setLineDash([12, 8]); g.stroke(); g.setLineDash([]);
-      if (a.id === 'truckbay' || a.id.startsWith('yard')) {
-        const lx = a.id.startsWith('yard') ? a.x + 42 : a.x + 28;
-        g.font = '700 11px Fredoka, sans-serif';
-        g.fillStyle = 'rgba(255,232,171,.88)';
-        g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText('DEPOT', lx, a.y + 15);
-        g.strokeStyle = 'rgba(255,232,171,.8)'; g.lineWidth = 2.2; g.lineCap = 'round'; g.lineJoin = 'round';
-        g.beginPath(); g.moveTo(lx + 2, a.y + 31); g.lineTo(lx + 24, a.y + 31); g.moveTo(lx + 17, a.y + 25); g.lineTo(lx + 24, a.y + 31); g.lineTo(lx + 17, a.y + 37); g.stroke();
-      }
     } else if (a.type === 'deck') {
       roundRectPath(g, a.x + 1.5, a.y + 1.5, a.w - 3, a.h - 3, a.r);
       g.strokeStyle = 'rgba(95,60,32,.45)'; g.lineWidth = 3; g.stroke();

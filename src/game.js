@@ -4,7 +4,7 @@
 import {
   TAU, PI, clamp, lerp, smoothstep, formatTime, roundRectPath, angleLerp
 } from './utils.js';
-import { jobs as baseJobs, collectibleDefs, depots, zones, buildingFront } from './data.js';
+import { zones, buildingFront } from './data.js';
 import {
   buildWorld, buildSolidGrid, circleHitsSolid, WORLD_W, WORLD_H, WORLD_SCALE
 } from './world.js';
@@ -12,7 +12,7 @@ import { buildFloor, circleTouchesWater, insideWorld } from './floor.js';
 import { createTreeSprites, treeSpriteKey } from './sprites.js';
 import { buildGround, GROUND_SCALE } from './ground.js';
 import {
-  drawBuilding, drawPerson, HERO_LOOK, drawCollectible, drawJobMarker, drawVehicle,
+  drawBuilding, drawPerson, HERO_LOOK, drawVehicle,
   drawProp, drawTree, drawLamp, drawBoat, drawAnimal
 } from './art.js';
 import { createTraffic } from './traffic.js';
@@ -24,10 +24,6 @@ const ctx = canvas.getContext('2d');
 const body = document.body;
 const audio = new GameAudio();
 const S = WORLD_SCALE;
-// Job definitions in data.js are authored in base-valley coordinates; the
-// playable world (and all targets/markers) use the scaled valley.
-const jobs = baseJobs.map((j) => ({ ...j, target: [j.target[0] * S, j.target[1] * S] }));
-
 /* ------------------------------------------------------------------ */
 /*  Persistent state                                                   */
 /* ------------------------------------------------------------------ */
@@ -39,28 +35,10 @@ let lastFrame = 0;
 
 const glowCache = {};
 
-const firstDepot = depots.find((d) => d.id === 'centrum') || depots[0] || null;
-const firstRoute = firstDepot && firstDepot.routes ? firstDepot.routes[0] : null;
-const initialJobIndex = Math.max(0, jobs.findIndex((j) => j.id === (firstRoute && firstRoute.job)));
-const initialRoute = firstRoute
-  ? { depotId: firstDepot.id, job: firstRoute.job, seconds: firstRoute.seconds, pay: firstRoute.pay }
-  : null;
-
 const G = {
   state: 'title',
   animTime: 0,
-  time: 0,              // simulated play time in seconds (pauses during modals)
-  playedSeconds: 0,
   clock: 9 * 60 + 30,   // in-game minutes
-  money: 0,
-  parcels: 0,
-  collected: new Set(),
-  completedJobs: [],
-  jobIndex: initialJobIndex,
-  activeRoute: initialRoute,
-  depotTab: firstDepot ? firstDepot.id : null,
-  jobStart: 0,
-  jobTimes: [],
   inTruck: false,
   modalOpen: null,
   dialogue: null,
@@ -76,7 +54,7 @@ const G = {
   actorX: 1300 * S, actorY: 1214 * S,
   particles: [],
   floatTexts: [],
-  flags: { enteredTruck: false, helpedTruck: false, foundFirst: false, deliveredFirst: false },
+  flags: { enteredTruck: false, helpedTruck: false },
   env: { day: 1, night: 0, dusk: 0 },
   hornCooldown: 0,
   trafficHonkCd: 0,
@@ -531,185 +509,6 @@ function toggleHelp() {
   audio.setEngine(0, false);
 }
 
-/* ------------------------------------------------------------------ */
-/*  Depot & route selection                                            */
-/* ------------------------------------------------------------------ */
-
-function depotById(id) {
-  return depots.find((d) => d.id === id) || null;
-}
-
-function depotShortName(id) {
-  const depot = depotById(id);
-  return depot ? depot.short : '';
-}
-
-function routeInfoFor(depotId, jobId) {
-  const depot = depotById(depotId);
-  if (!depot) return null;
-  const route = depot.routes.find((r) => r.job === jobId);
-  if (!route) return null;
-  return { depotId: depot.id, job: route.job, seconds: route.seconds, pay: route.pay };
-}
-
-function activeRouteInfo() {
-  const job = jobs[G.jobIndex];
-  if (!job) return null;
-  if (G.activeRoute && G.activeRoute.job === job.id) {
-    const fresh = routeInfoFor(G.activeRoute.depotId, G.activeRoute.job);
-    if (fresh) return fresh;
-  }
-  for (const depot of depots) {
-    const route = depot.routes.find((r) => r.job === job.id);
-    if (route) return { depotId: depot.id, job: route.job, seconds: route.seconds, pay: route.pay };
-  }
-  return { depotId: null, job: job.id, seconds: job.bonusTime, pay: job.pay };
-}
-
-function nextAvailableRoute(preferredDepotId) {
-  const isDone = (jobId) => G.completedJobs.includes(jobId);
-  const preferred = depotById(preferredDepotId);
-  if (preferred) {
-    const route = preferred.routes.find((r) => !isDone(r.job));
-    if (route) return { depotId: preferred.id, job: route.job, seconds: route.seconds, pay: route.pay };
-  }
-  for (const depot of depots) {
-    const route = depot.routes.find((r) => !isDone(r.job));
-    if (route) return { depotId: depot.id, job: route.job, seconds: route.seconds, pay: route.pay };
-  }
-  return null;
-}
-
-function renderDepotModal() {
-  const depot = depotById(G.depotTab) || depots[0];
-  if (!depot) return;
-  G.depotTab = depot.id;
-  $('depot-title').textContent = `Kies je rit bij ${depot.short}`;
-  $('depot-blurb').textContent = depot.blurb;
-
-  const tabsEl = $('depot-tabs');
-  tabsEl.textContent = '';
-  for (const d of depots) {
-    const tab = document.createElement('button');
-    tab.type = 'button';
-    tab.id = `depot-tab-${d.id}`;
-    tab.className = 'depot-tab' + (d.id === depot.id ? ' active' : '');
-    tab.setAttribute('role', 'tab');
-    tab.setAttribute('aria-selected', d.id === depot.id ? 'true' : 'false');
-    tab.dataset.depot = d.id;
-    const name = document.createElement('span');
-    name.textContent = d.short;
-    const place = document.createElement('small');
-    place.textContent = d.place;
-    tab.append(name, place);
-    tab.addEventListener('click', () => {
-      if (G.modalOpen !== 'modal-depot' || G.depotTab === d.id) return;
-      G.depotTab = d.id;
-      audio.sfx('click');
-      renderDepotModal();
-    });
-    tabsEl.appendChild(tab);
-  }
-
-  const routesEl = $('depot-routes');
-  routesEl.textContent = '';
-  const activeRoute = activeRouteInfo();
-  let available = 0;
-  for (const r of depot.routes) {
-    const job = jobs.find((j) => j.id === r.job);
-    if (!job) continue;
-    const completed = G.completedJobs.includes(r.job);
-    const isActive = !!activeRoute && activeRoute.job === r.job && !completed;
-    if (!completed) available++;
-
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.id = `route-${depot.id}-${r.job}`;
-    card.className = 'route-card' + (completed ? ' completed' : '') + (isActive ? ' active' : '');
-    card.dataset.job = r.job;
-    card.dataset.route = r.job;
-    card.dataset.depot = depot.id;
-    card.disabled = completed;
-    card.setAttribute('aria-label', `${job.title}, verwachte tijd ${r.seconds} seconden, vergoeding € ${r.pay}`);
-
-    const main = document.createElement('span');
-    main.className = 'route-main';
-    const title = document.createElement('span');
-    title.className = 'route-job';
-    title.textContent = job.title;
-    const meta = document.createElement('span');
-    meta.className = 'route-meta';
-    meta.textContent = `${job.place} · ${job.cargo}`;
-    const status = document.createElement('span');
-    status.className = 'route-status';
-    if (completed) status.textContent = 'Bezorgd';
-    else if (isActive) status.textContent = activeRoute.depotId === depot.id ? 'Actieve rit' : `Actief vanaf ${depotShortName(activeRoute.depotId)}`;
-    else status.textContent = 'Kies deze rit';
-    main.append(title, meta, status);
-
-    const stats = document.createElement('span');
-    stats.className = 'route-stats';
-    const timeStat = document.createElement('span');
-    timeStat.className = 'route-stat';
-    timeStat.title = `${r.seconds} seconden verwacht`;
-    const timeLabel = document.createElement('small');
-    timeLabel.textContent = 'Verwacht';
-    const timeValue = document.createElement('b');
-    timeValue.textContent = `${r.seconds} s`;
-    timeStat.append(timeLabel, timeValue);
-    const payStat = document.createElement('span');
-    payStat.className = 'route-stat pay';
-    const payLabel = document.createElement('small');
-    payLabel.textContent = 'Vergoeding';
-    const payValue = document.createElement('b');
-    payValue.textContent = `€ ${r.pay}`;
-    payStat.append(payLabel, payValue);
-    stats.append(timeStat, payStat);
-
-    card.append(main, stats);
-    card.addEventListener('click', () => chooseDepotRoute(depot.id, r.job));
-    routesEl.appendChild(card);
-  }
-  $('depot-empty').classList.toggle('hidden', available > 0);
-}
-
-function openDepotModal(depotId) {
-  if (G.state !== 'playing' || G.modalOpen) return;
-  if (G.dialogue) closeDialogue();
-  G.depotTab = depotById(depotId) ? depotId : (firstDepot ? firstDepot.id : null);
-  openModal('modal-depot');
-  renderDepotModal();
-  audio.sfx('click');
-  updateContextUI(true);
-}
-
-function closeDepotModal() {
-  if (G.modalOpen !== 'modal-depot') return;
-  closeModal('modal-depot');
-  G.ctx = null;
-  audio.sfx('click');
-  updateContextUI(true);
-}
-
-function chooseDepotRoute(depotId, jobId) {
-  if (G.modalOpen !== 'modal-depot') return;
-  const route = routeInfoFor(depotId, jobId);
-  const jobIdx = jobs.findIndex((j) => j.id === jobId);
-  if (!route || jobIdx < 0) return;
-  if (G.completedJobs.includes(jobId)) { audio.sfx('deny'); return; }
-  const current = activeRouteInfo();
-  const sameActive = !!current && current.depotId === depotId && current.job === jobId && G.jobIndex === jobIdx;
-  if (sameActive) { closeDepotModal(); return; }
-  G.activeRoute = { ...route };
-  G.jobIndex = jobIdx;
-  G.jobStart = G.time;
-  closeDepotModal();
-  updateHud();
-  audio.sfx('pickup');
-  pulseObjective();
-  toast(`Rit gekozen: ${jobs[jobIdx].title} · ${route.seconds}s · €${route.pay}`, 'gold');
-}
-
 function focusMapOnActor(zoom = 1.55) {
   mapState.zoom = zoom;
   mapState.cx = G.actorX;
@@ -763,7 +562,7 @@ function advanceClock() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Start, transition & ending                                         */
+/*  Start                                                              */
 /* ------------------------------------------------------------------ */
 
 function startGame() {
@@ -777,24 +576,14 @@ function startGame() {
   G.state = 'playing';
   body.classList.add('playing');
   $('btn-start').blur();
-  G.jobStart = G.time;
   G.camTarget.zoom = basePlayZoom();
   G.cam.zoom = Math.min(G.cam.zoom, basePlayZoom());
   updateZone(true);
-  pulseObjective();
   updateHud();
   setTimeout(() => {
     if (G.state !== 'playing' || G.inTruck) return;
-    toast('Welkom, Bram! Stap in je truck en begin aan rit 1.', 'teal');
+    toast('Welkom, Bram! Verken de Zonnevallei te voet of spring in je truck.', 'teal');
   }, 650);
-}
-
-function pulseObjective() {
-  const c = $('objective-card');
-  if (!c) return;
-  c.classList.remove('pulse');
-  void c.offsetWidth;
-  c.classList.add('pulse');
 }
 
 const NAME_PREFIXES = /^(Mevrouw|Meneer|De|Het|Bakker|Boerin|Kampeerbaas|Wandelster|Strandgast|Imker|Opa)\s+/;
@@ -816,7 +605,7 @@ function enterTruck() {
   audio.sfx('enter');
   if (!G.flags.enteredTruck) {
     G.flags.enteredTruck = true;
-    toast(G.jobIndex < jobs.length ? 'Je zit achter het stuur! Volg de gouden pijl naar de ring.' : 'Je zit achter het stuur. Veel rijplezier!', 'teal');
+    toast('Je zit achter het stuur. Veel rijplezier!', 'teal');
   }
   addFloatText(G.truck.x, G.truck.y - 40, 'Vroem!', '#fff6dc');
   audio.setEngine(0.15, true);
@@ -861,95 +650,6 @@ function exitTruck() {
   updateHud();
 }
 
-function completeDelivery() {
-  if (G.inTruck === false) return;
-  const job = jobs[G.jobIndex];
-  if (!job) return;
-  const tr = G.truck;
-  const d = Math.hypot(tr.x - job.target[0], tr.y - job.target[1]);
-  if (d > job.radius + 10) {
-    audio.sfx('deny');
-    toast('Rij eerst in de gouden ring!', 'coral');
-    return;
-  }
-  const route = activeRouteInfo();
-  const expectedSeconds = route ? route.seconds : job.bonusTime;
-  const basePay = route ? route.pay : job.pay;
-  const jobTime = G.time - G.jobStart;
-  const timed = jobTime <= expectedSeconds;
-  const bonus = timed ? 10 : 0;
-  const pay = basePay + bonus;
-  G.money += pay;
-  if (!G.completedJobs.includes(job.id)) G.completedJobs.push(job.id);
-  G.jobTimes.push(jobTime);
-  resetTouchDrive();
-  tr.speed = 0;
-  tr.braking = false;
-  audio.setEngine(0, false);
-  audio.sfx('complete');
-  G.shake = Math.max(G.shake, 0.22);
-  spawnConfetti(tr.x, tr.y - 8, 80);
-  spawnSparkles(tr.x, tr.y - 10, 18, '#ffe27a');
-  addFloatText(tr.x, tr.y - 46, `+ €${pay}`, '#ffe27a');
-
-  const allDone = G.completedJobs.length >= jobs.length;
-  $('job-modal-kicker').textContent = `Rit ${G.completedJobs.length} van ${jobs.length} voltooid`;
-  $('job-modal-title').textContent = timed ? 'Supersnel bezorgd!' : 'Bezorgd!';
-  $('job-modal-sub').textContent = job.note + (timed ? ' En netjes binnen de verwachte tijd!' : ' De volgende keer vast binnen de verwachte tijd.');
-  $('job-pay').textContent = `€ ${basePay}`;
-  $('job-bonus').textContent = timed ? '+ € 10' : '–';
-  $('job-bonus-row').classList.toggle('off', !timed);
-  $('job-total').textContent = `€ ${pay}`;
-  $('btn-job-continue').textContent = allDone ? 'Voltooien' : 'Volgende rit';
-  openModal('modal-job');
-  G.ctx = null;
-  updateContextUI(true);
-}
-
-function onJobContinue() {
-  if (G.modalOpen !== 'modal-job') return;
-  const currentDepotId = G.activeRoute ? G.activeRoute.depotId : null;
-  closeModal('modal-job');
-  audio.sfx('click');
-  if (G.completedJobs.length >= jobs.length) {
-    G.jobIndex = jobs.length;
-    G.activeRoute = null;
-    updateZone(true);
-    showEnding();
-    return;
-  }
-  const next = nextAvailableRoute(currentDepotId);
-  if (next) {
-    G.activeRoute = { ...next };
-    G.jobIndex = jobs.findIndex((j) => j.id === next.job);
-    G.jobStart = G.time;
-    pulseObjective();
-    const nextJob = jobs[G.jobIndex];
-    toast(`Nieuwe rit: ${nextJob.title} · ${next.seconds}s · €${next.pay}`, 'gold');
-    G.camTarget.zoom = basePlayZoom() * (G.inTruck ? 0.95 : 1);
-  }
-  updateContextUI(true);
-  updateHud();
-}
-
-function showEnding() {
-  updateHud();
-  $('ending-money').textContent = `€ ${G.money}`;
-  $('ending-parcels').textContent = `${G.parcels} / ${collectibleDefs.length}`;
-  $('ending-time').textContent = `${Math.max(1, Math.round(G.playedSeconds / 60))} min`;
-  const left = collectibleDefs.length - G.parcels;
-  $('ending-note').textContent = left <= 0
-    ? 'Je hebt alle 16 verloren pakketjes gevonden! De hele vallei is je dankbaar.'
-    : (left === 1
-      ? 'Er ligt nog 1 pakketje verstopt in de vallei. Blijf rondrijden om het te vinden!'
-      : `Er liggen nog ${left} pakketjes verstopt in de vallei. Blijf rondrijden om ze allemaal te vinden!`);
-  resetTouchDrive();
-  openModal('modal-ending');
-  audio.setEngine(0, false);
-  audio.sfx('complete');
-  setTimeout(() => spawnConfetti(G.actorX, G.actorY - 10, 110), 120);
-}
-
 /* ------------------------------------------------------------------ */
 /*  Player actions                                                     */
 /* ------------------------------------------------------------------ */
@@ -970,10 +670,6 @@ function doAction() {
     enterTruck();
   } else if (c.type === 'exit') {
     exitTruck();
-  } else if (c.type === 'deliver') {
-    completeDelivery();
-  } else if (c.type === 'depot') {
-    openDepotModal(c.depot.id);
   }
 }
 
@@ -1138,48 +834,12 @@ function checkTrafficCollision(dt) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Collectibles, context, zone                                        */
+/*  Context & zone                                                     */
 /* ------------------------------------------------------------------ */
-
-function collectParcel(c) {
-  if (G.collected.has(c.id)) return;
-  G.collected.add(c.id);
-  G.parcels++;
-  G.money += 5;
-  audio.sfx('pickup');
-  spawnSparkles(c.x, c.y - 6, 16, '#ffe27a');
-  addFloatText(c.x, c.y - 28, '+ €5', '#ffe27a');
-  toast(`Pakketje gevonden: ${c.name} · +€5`, 'gold');
-  if (!G.flags.foundFirst) {
-    G.flags.foundFirst = true;
-    setTimeout(() => {
-      if (G.state !== 'playing') return;
-      const left = collectibleDefs.length - G.parcels;
-      if (left > 0) toast(`Er ${left === 1 ? 'ligt nog 1 pakketje' : `liggen nog ${left} pakketjes`} verstopt in de vallei.`, 'teal');
-    }, 2000);
-  }
-}
-
-function updateCollectibles() {
-  const ax = G.actorX, ay = G.actorY;
-  const rad = G.inTruck ? 58 : 42;
-  const r2 = rad * rad;
-  for (const c of world.collectibles) {
-    if (G.collected.has(c.id)) continue;
-    const dx = c.x - ax, dy = c.y - ay;
-    if (dx * dx + dy * dy < r2) collectParcel(c);
-  }
-}
 
 function computeContext() {
   if (G.modalOpen || G.dialogue || G.state !== 'playing') return null;
   if (G.inTruck) {
-    const tr = G.truck;
-    const job = jobs[G.jobIndex];
-    if (job) {
-      const d = Math.hypot(tr.x - job.target[0], tr.y - job.target[1]);
-      if (d <= job.radius + 10) return { type: 'deliver', job, text: 'Bezorg het pakket', label: 'Bezorg', sub: 'Bezorgen' };
-    }
     return { type: 'exit', text: 'Stap uit de truck', label: 'Stap uit', sub: 'Uitstappen' };
   }
   const h = G.hero;
@@ -1197,21 +857,6 @@ function computeContext() {
     if (d < 62) {
       const score = d / 62 + 0.03;
       if (!best || score < best.score) best = { type: 'sign', sign: s, score, text: 'Lees het bord', label: 'Lees', sub: 'Lezen' };
-    }
-  }
-  for (const d of world.depots) {
-    const [cx, cy] = d.counter;
-    const nx = clamp(h.x, cx - 36, cx + 36);
-    const ny = clamp(h.y, cy - 12, cy + 14);
-    const dCounter = Math.hypot(h.x - nx, h.y - ny);
-    if (dCounter < 72) {
-      const score = dCounter / 72 - 0.03;
-      if (!best || score < best.score) {
-        best = {
-          type: 'depot', depot: d, score,
-          text: `Kies een rit bij Depot ${d.short}`, label: 'Ritten', sub: 'Rit kiezen'
-        };
-      }
     }
   }
   const dTruck = obbDist(h.x, h.y, G.truck.x, G.truck.y, G.truck.angle, 46, 21);
@@ -1283,96 +928,11 @@ function updateZone(force = false) {
 
 function updateHud() {
   const hc = G.hudCache;
-  if (hc.money !== G.money) { hc.money = G.money; $('stat-money').textContent = `€ ${G.money}`; }
-  if (hc.parcels !== G.parcels) { hc.parcels = G.parcels; $('stat-parcels').textContent = `${G.parcels}/${collectibleDefs.length}`; }
 
   const timeStr = formatTime(G.clock);
   if (hc.timeStr !== timeStr) { hc.timeStr = timeStr; $('clock-time').textContent = timeStr; }
   const icon = G.env.night > 0.55 ? '🌙' : (G.env.dusk > 0.32 ? '🌅' : '☀');
   if (hc.clockIcon !== icon) { hc.clockIcon = icon; $('clock-icon').textContent = icon; }
-
-  const total = jobs.length;
-  const activeJob = G.jobIndex < total ? jobs[G.jobIndex] : null;
-  let step, title, place, cargo, mode, bonusText, urgent = false, bonusOff = false;
-  let gx = 0, gy = 0, showDist = true, distLabel = '0 m';
-  const ax = G.actorX, ay = G.actorY;
-
-  if (activeJob) {
-    const route = activeRouteInfo();
-    const expectedSeconds = route ? route.seconds : activeJob.bonusTime;
-    step = `Rit ${G.completedJobs.length + 1} van ${total}`;
-    title = activeJob.title;
-    place = activeJob.place;
-    cargo = activeJob.cargo;
-    const jx = activeJob.target[0], jy = activeJob.target[1];
-    if (G.inTruck) {
-      gx = jx; gy = jy;
-      const dRing = Math.hypot(G.truck.x - jx, G.truck.y - jy);
-      mode = dRing <= activeJob.radius + 10 ? 'Bezorg de lading' : 'Rij naar de gouden ring';
-    } else {
-      const dTruck = Math.hypot(G.hero.x - G.truck.x, G.hero.y - G.truck.y);
-      if (dTruck > 115) { gx = G.truck.x; gy = G.truck.y; }
-      else { gx = jx; gy = jy; }
-      mode = 'Stap in de truck';
-    }
-    const remaining = expectedSeconds - (G.time - G.jobStart);
-    if (remaining > 0) {
-      bonusText = `Bonus +€10 · ${Math.ceil(remaining)}s`;
-      urgent = remaining <= 10;
-    } else {
-      bonusText = 'Bonus verlopen';
-      bonusOff = true;
-    }
-  } else {
-    step = 'Vrije rondrit';
-    bonusText = 'Bonus verlopen';
-    bonusOff = true;
-    let near = null, bestD = Infinity;
-    for (const c of world.collectibles) {
-      if (G.collected.has(c.id)) continue;
-      const d = Math.hypot(c.x - ax, c.y - ay);
-      if (d < bestD) { bestD = d; near = c; }
-    }
-    if (near) {
-      title = 'Verloren pakketje';
-      place = near.name;
-      cargo = `Nog ${collectibleDefs.length - G.parcels} van ${collectibleDefs.length} te vinden`;
-      gx = near.x; gy = near.y;
-      mode = G.inTruck ? 'Rij ernaartoe' : 'Wandel ernaartoe';
-    } else {
-      title = 'Alles bezorgd!';
-      place = 'De hele vallei is trots op je';
-      cargo = `Alle ${total} ritten en ${collectibleDefs.length} pakketjes`;
-      mode = 'Geniet van de vallei';
-      showDist = false;
-      distLabel = 'Klaar';
-    }
-  }
-
-  if (showDist) {
-    const d = Math.hypot(gx - ax, gy - ay);
-    distLabel = `${Math.max(0, Math.round(d * 0.08))} m`;
-  }
-  const key = [step, title, place, cargo, mode, bonusText, urgent, bonusOff].join('|');
-  if (hc.objKey !== key) {
-    hc.objKey = key;
-    $('obj-step').textContent = step;
-    $('obj-title').textContent = title;
-    $('obj-place').lastChild.textContent = ' ' + place;
-    $('obj-cargo-text').textContent = cargo;
-    $('obj-mode').textContent = mode;
-    const b = $('obj-bonus');
-    b.textContent = bonusText;
-    b.classList.toggle('urgent', urgent);
-    b.classList.toggle('off', bonusOff);
-  }
-  if (hc.objDist !== distLabel) { hc.objDist = distLabel; $('obj-dist').textContent = distLabel; }
-  if (showDist) {
-    const ang = Math.atan2(gy - ay, gx - ax);
-    $('obj-arrow').style.transform = `rotate(${ang}rad)`;
-  } else {
-    $('obj-arrow').style.transform = 'rotate(0rad)';
-  }
 
   // vehicle meter
   if (G.inTruck) {
@@ -1634,38 +1194,6 @@ function drawMinimap() {
   g.lineWidth = 1.2;
   g.strokeRect(vx0, vy0, vw, vh);
 
-  // uncollected parcels
-  for (const c of world.collectibles) {
-    if (G.collected.has(c.id)) continue;
-    g.fillStyle = '#ffd45c';
-    g.strokeStyle = 'rgba(110,66,14,.85)';
-    g.lineWidth = 1;
-    g.beginPath(); g.arc(c.x * sx, c.y * sy, 2.2, 0, TAU); g.fill(); g.stroke();
-  }
-
-  // depots
-  for (const d of world.depots) {
-    const b = world.buildings.find((bb) => bb.id === d.buildingId);
-    if (!b) continue;
-    const dx = (b.x + b.w / 2) * sx, dy = (b.y + b.h / 2) * sy;
-    g.fillStyle = '#1f7f7c';
-    g.strokeStyle = '#ffffff';
-    g.lineWidth = 1.1;
-    g.beginPath(); g.arc(dx, dy, 2.9, 0, TAU); g.fill(); g.stroke();
-  }
-
-  // active job target
-  const job = jobs[G.jobIndex];
-  if (job) {
-    const px = job.target[0] * sx, py = job.target[1] * sy;
-    const pulse = (G.animTime * 1.15) % 1;
-    g.strokeStyle = `rgba(255,214,92,${1 - pulse})`;
-    g.lineWidth = 2;
-    g.beginPath(); g.arc(px, py, 3.5 + pulse * 8, 0, TAU); g.stroke();
-    g.fillStyle = '#ffd45c'; g.strokeStyle = '#7a4a10'; g.lineWidth = 1.3;
-    g.beginPath(); g.arc(px, py, 3.6, 0, TAU); g.fill(); g.stroke();
-  }
-
   // traffic
   if (traffic) {
     for (const v of traffic.vehicles) {
@@ -1705,7 +1233,7 @@ function drawMinimap() {
 /* ------------------------------------------------------------------ */
 
 const MAP_MAX_ZOOM = 6;
-const MAP_DEFAULT_READOUT = 'Klik op een depot, doel of pakketje voor info · sleep om te verschuiven';
+const MAP_DEFAULT_READOUT = 'Klik op een marker voor info · sleep om te verschuiven';
 const mapState = {
   zoom: 1.55, cx: 0, cy: 0,
   selected: null, hit: [],
@@ -1883,22 +1411,6 @@ function drawBigMap() {
     g.restore();
   }
 
-  // Uncollected parcels.
-  for (const c of world.collectibles) {
-    if (G.collected.has(c.id)) continue;
-    const x = sx(c.x), y = sy(c.y);
-    if (x < -20 || x > cw + 20 || y < -20 || y > ch + 20) continue;
-    const key = 'c:' + c.id;
-    g.fillStyle = '#ffd45c';
-    g.strokeStyle = '#6e420e';
-    g.lineWidth = 1.5;
-    g.beginPath(); g.arc(x, y, 4.6, 0, TAU); g.fill(); g.stroke();
-    g.fillStyle = 'rgba(255,255,255,.75)';
-    g.beginPath(); g.arc(x - 1.4, y - 1.5, 1.3, 0, TAU); g.fill();
-    ring(x, y, 10, key);
-    hit.push({ x, y, r: 14, key, info: `${c.name} · nog te vinden (${G.parcels}/${collectibleDefs.length})` });
-  }
-
   // Traffic dots.
   if (traffic) {
     for (const v of traffic.vehicles) {
@@ -1909,57 +1421,6 @@ function drawBigMap() {
       g.lineWidth = 1;
       g.beginPath(); g.arc(x, y, 2.4, 0, TAU); g.fill(); g.stroke();
     }
-  }
-
-  // Depots.
-  for (const d of world.depots) {
-    const b = world.buildings.find((bb) => bb.id === d.buildingId);
-    if (!b) continue;
-    const x = sx(b.x + b.w / 2), y = sy(b.y + b.h / 2);
-    if (x < -80 || x > cw + 80 || y < -60 || y > ch + 60) continue;
-    const key = 'd:' + d.id;
-    const isActiveDepot = G.activeRoute && G.activeRoute.depotId === d.id;
-    g.save();
-    roundRectPath(g, x - 10, y - 10, 20, 20, 6);
-    g.fillStyle = isActiveDepot ? '#f2b33d' : '#1f7f7c';
-    g.fill();
-    g.strokeStyle = '#fff8ea';
-    g.lineWidth = 2.2;
-    g.stroke();
-    g.fillStyle = isActiveDepot ? '#4b2f06' : '#fff8ea';
-    g.font = '700 12px Fredoka, sans-serif';
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('D', x, y + 0.5);
-    g.restore();
-    mapPill(g, x, y + 21, d.short, { size: 10, bg: 'rgba(255,248,234,.92)', fg: '#1f3c3a', border: 'rgba(31,127,124,.45)' });
-    ring(x, y, 15, key);
-    const left = d.routes.filter((r) => !G.completedJobs.includes(r.job)).length;
-    hit.push({
-      x, y, r: 20, key,
-      info: `${d.name} · ${d.place} · ${left} van ${d.routes.length} ritten beschikbaar`
-    });
-  }
-
-  // Active delivery target.
-  const job = jobs[G.jobIndex];
-  if (job) {
-    const x = sx(job.target[0]), y = sy(job.target[1]);
-    const pulse = (t * 0.95) % 1;
-    const key = 'j:' + job.id;
-    g.save();
-    g.strokeStyle = `rgba(255,212,92,${1 - pulse})`;
-    g.lineWidth = 2.4;
-    g.beginPath(); g.arc(x, y, 8 + pulse * 15, 0, TAU); g.stroke();
-    g.fillStyle = '#ffd45c';
-    g.strokeStyle = '#7a4a10';
-    g.lineWidth = 1.8;
-    g.beginPath(); g.arc(x, y, 6.2, 0, TAU); g.fill(); g.stroke();
-    g.fillStyle = '#7a4a10';
-    g.beginPath(); g.arc(x, y, 2.1, 0, TAU); g.fill();
-    g.restore();
-    mapPill(g, x, y - 22, `Doel: ${job.place}`, { size: 10, bg: 'rgba(60,40,8,.86)', border: 'rgba(255,220,130,.8)' });
-    ring(x, y, 14, key);
-    hit.push({ x, y, r: 22, key, info: `Doel van rit ${G.jobIndex + 1}: ${job.title} · ${job.place}` });
   }
 
   // Parked truck when on foot.
@@ -1976,7 +1437,7 @@ function drawBigMap() {
     g.stroke();
     g.restore();
     ring(x, y, 11, 'truck');
-    hit.push({ x, y, r: 14, key: 'truck', info: `Je truck staat hier · ${G.truck.x < 0 ? '' : ''}${jobs[G.jobIndex] ? 'stap in om te rijden' : 'klaar voor een rondrit'}` });
+    hit.push({ x, y, r: 14, key: 'truck', info: 'Je truck staat hier · stap in om te rijden' });
   }
 
   // Player / truck arrow.
@@ -2177,14 +1638,6 @@ function drawNightLights(wx0, wx1, wy0, wy1, zoom, cx, cy, env) {
       g.restore();
     }
   }
-
-  // collectibles & job ring
-  for (const c of world.collectibles) {
-    if (G.collected.has(c.id)) continue;
-    drawGlow(glowCache.gold, c.x, c.y, 64, 0.32 + 0.34 * night);
-  }
-  const job = jobs[G.jobIndex];
-  if (job) drawGlow(glowCache.gold, job.target[0], job.target[1], job.radius + 54, 0.24 + 0.34 * night);
 
   // vehicle lights
   const addHeadlights = (v, len, strength) => {
@@ -2401,10 +1854,6 @@ function render() {
     }
   }
 
-  // ---- active delivery ring ----
-  const activeJob = G.jobIndex < jobs.length ? jobs[G.jobIndex] : null;
-  if (activeJob) drawJobMarker(ctx, activeJob, t, true);
-
   // ---- gather frame items ----
   const items = frameItems;
   items.length = 0;
@@ -2416,11 +1865,6 @@ function render() {
   for (const n of world.npcs) {
     if (n.x < wx0 - 70 || n.x > wx1 + 70 || n.y < wy0 - 90 || n.y > wy1 + 70) continue;
     items.push({ kind: 'npc', ref: n, sortY: n.y + 5 });
-  }
-  for (const c of world.collectibles) {
-    if (G.collected.has(c.id)) continue;
-    if (c.x < wx0 - 60 || c.x > wx1 + 60 || c.y < wy0 - 60 || c.y > wy1 + 60) continue;
-    items.push({ kind: 'collectible', ref: c, sortY: c.y + 6 });
   }
   for (const a of world.animals) {
     if (a.x < wx0 - 90 || a.x > wx1 + 90 || a.y < wy0 - 90 || a.y > wy1 + 90) continue;
@@ -2451,7 +1895,6 @@ function render() {
       case 'lamp': drawLampFast(ctx, r, env.night); break;
       case 'boat': drawBoat(ctx, r, t); break;
       case 'npc': drawPerson(ctx, r.x, r.y, r.angle, { look: r.look, scale: r.scale || 1, time: t }); break;
-      case 'collectible': drawCollectible(ctx, r, t, false); break;
       case 'animal': drawAnimal(ctx, r, t); break;
       case 'truck':
       case 'traffic': drawVehicle(ctx, r, t); break;
@@ -2595,8 +2038,6 @@ function update(dt) {
 
   const paused = !!G.modalOpen;
   if (!paused) {
-    G.time += dt;
-    G.playedSeconds += dt;
     G.clock += dt * 3.6;
     G.env = computeEnv();
 
@@ -2614,7 +2055,6 @@ function update(dt) {
       truckThrottle = throttle;
       updateTruck(dt, throttle, steer);
       checkTrafficCollision(dt);
-      updateCollectibles();
       updateFoot(0, 0, 0); // keep hero parked inside the truck
       G.actorX = G.truck.x;
       G.actorY = G.truck.y;
@@ -2631,7 +2071,6 @@ function update(dt) {
         if (m2 > 1) { ix /= m2; iy /= m2; }
       }
       updateFoot(dt, ix, iy);
-      updateCollectibles();
     }
     updateAnimals(dt);
     updateZone();
@@ -2684,19 +2123,6 @@ function onKeyDown(e) {
   if (k === 'enter' || k === ' ') {
     if (G.state === 'title') { startGame(); return; }
     if (G.state === 'playing' && !G.modalOpen) { doAction(); return; }
-    if (G.modalOpen === 'modal-depot') {
-      const ae = document.activeElement;
-      if (ae && ae.tagName === 'BUTTON' && ae.closest && ae.closest('#modal-depot')) {
-        ae.click();
-      }
-      return;
-    }
-    if (G.modalOpen === 'modal-job') { onJobContinue(); return; }
-    if (G.modalOpen === 'modal-ending') {
-      const btn = $('btn-ending-continue');
-      if (btn) btn.click();
-      return;
-    }
     if (G.modalOpen === 'modal-help') { closeHelp(); return; }
     if (G.modalOpen === 'modal-map') {
       if (k === 'enter' || k === ' ') { $('map-center').click(); }
@@ -2712,7 +2138,6 @@ function onKeyDown(e) {
   if (k === 'escape') {
     if (G.modalOpen === 'modal-help') closeHelp();
     else if (G.modalOpen === 'modal-map') closeMap();
-    else if (G.modalOpen === 'modal-depot') closeDepotModal();
     else if (G.dialogue) closeDialogue();
     return;
   }
@@ -2754,15 +2179,11 @@ function bindUI() {
     el.addEventListener('click', () => {
       const id = el.getAttribute('data-close');
       if (id === 'modal-help') closeHelp();
-      else if (id === 'modal-depot') closeDepotModal();
       else if (id === 'modal-map') closeMap();
     });
   });
   $('modal-help').addEventListener('click', (e) => {
     if (e.target === $('modal-help')) closeHelp();
-  });
-  $('modal-depot').addEventListener('click', (e) => {
-    if (e.target === $('modal-depot')) closeDepotModal();
   });
   $('modal-map').addEventListener('click', (e) => {
     if (e.target === $('modal-map')) closeMap();
@@ -2777,18 +2198,6 @@ function bindUI() {
     audio.sfx('click');
   });
   setupMapControls();
-  $('btn-depot-close').addEventListener('click', closeDepotModal);
-  $('btn-job-continue').addEventListener('click', onJobContinue);
-  $('btn-ending-continue').addEventListener('click', () => {
-    if (G.modalOpen !== 'modal-ending') return;
-    closeModal('modal-ending');
-    audio.sfx('click');
-    pulseObjective();
-    updateContextUI(true);
-    updateHud();
-    toast('Blijf de vallei verkennen en vind de laatste pakketjes!', 'teal');
-  });
-  $('btn-ending-restart').addEventListener('click', () => location.reload());
   $('dialogue').addEventListener('click', (e) => {
     e.preventDefault();
     if (performance.now() < (G.dialogueGuard || 0)) return; // ignore the synthetic click that opened it
@@ -2973,7 +2382,7 @@ async function boot() {
   ready = true;
   if (loadingEl) loadingEl.textContent = 'Klaar voor vertrek!';
   window.__wegwijs = {
-    G, jobs, startGame,
+    G, startGame,
     get world() { return world; },
     get floor() { return floor; },
     get view() { return view; },

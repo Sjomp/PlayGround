@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>WEGWIJS · Zonnevallei</title>
-  <meta name="description" content="Wegwijs is een vrolijk top-down openwereldspel: verken de Zonnevallei, rij met je truck over de wegen en bezorg pakketjes.">
+  <meta name="description" content="Wegwijs is een vrolijk top-down openwereldspel: verken de Zonnevallei, wandel over de paden en rij met je truck over de wegen vol levend verkeer.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23f2b33d'/%3E%3Ccircle cx='32' cy='32' r='17' fill='%23fff3d6'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -23,33 +23,9 @@
           <div class="brand-mini"><span class="brand-sun" aria-hidden="true"></span>WEGWIJS</div>
           <div id="zone-pill"><span class="zone-dot"></span><span id="zone-name">Zonnevallei</span></div>
         </div>
-        <section id="objective-card" class="glass" aria-live="polite">
-          <div class="obj-top">
-            <span id="obj-step">Rit 1 van 5</span>
-            <span id="obj-bonus" class="bonus">Bonus +€10</span>
-          </div>
-          <h2 id="obj-title">Bakkerij De Gouden Korst</h2>
-          <p id="obj-place"><span aria-hidden="true">📍</span> Marktplein</p>
-          <p id="obj-cargo"><span aria-hidden="true">📦</span> <span id="obj-cargo-text">Kist verse aardbeien</span></p>
-          <div class="obj-guide">
-            <span id="obj-arrow" aria-hidden="true">➤</span>
-            <span id="obj-dist">0 m</span>
-            <span id="obj-mode">Uitstappen om te bezorgen</span>
-          </div>
-        </section>
       </div>
 
       <div id="hud-right">
-        <div class="stats glass">
-          <div class="stat">
-            <span class="stat-ico money" aria-hidden="true">€</span>
-            <div><b id="stat-money">€ 0</b><small>verdiend</small></div>
-          </div>
-          <div class="stat">
-            <span class="stat-ico parcel" aria-hidden="true"></span>
-            <div><b id="stat-parcels">0/16</b><small>pakketjes</small></div>
-          </div>
-        </div>
         <div class="util-row">
           <button id="btn-clock" class="util glass" aria-label="Tijd doorspoelen" title="Tijd doorspoelen (T)">
             <span id="clock-icon" aria-hidden="true">☀</span><span id="clock-time">09:30</span>
@@ -83,7 +59,7 @@
       <div class="dlg-body">
         <div class="dlg-head">
           <span id="dlg-name">Ria</span>
-          <span id="dlg-role">Depotbaas</span>
+          <span id="dlg-role">Bewoner</span>
         </div>
         <p id="dlg-text"></p>
         <div class="dlg-foot">
@@ -137,17 +113,17 @@
             <span class="logo-w">W</span><span class="logo-e">E</span><span class="logo-g">G</span><span class="logo-w2">W</span><span class="logo-i">I</span><span class="logo-j">J</span><span class="logo-s">S</span>
           </h1>
           <div class="logo-sun" aria-hidden="true"></div>
-          <p class="tagline">Bezorg de zon door de vallei</p>
+          <p class="tagline">Ontdek de Zonnevallei op eigen tempo</p>
         </div>
 
-        <p class="title-desc">Wandel over kronkelpaadjes, ontdek verborgen plekjes en spring in je truck. Rij over de wegen vol levend verkeer en kies bij vier depots je rit op basis van verwachte tijd en beloning.</p>
+        <p class="title-desc">Wandel over kronkelpaadjes, ontdek verborgen plekjes en spring in je truck. Rij over de wegen vol levend verkeer, van het Marktplein tot de zuidkust aan toe.</p>
 
         <div class="title-chips" aria-label="Spelkenmerken">
-          <span class="chip"><i class="chip-dot gold"></i>5 bezorgritten</span>
-          <span class="chip"><i class="chip-dot teal"></i>4 truckdepots</span>
-          <span class="chip"><i class="chip-dot coral"></i>16 pakketjes</span>
-          <span class="chip"><i class="chip-dot teal"></i>Levend verkeer</span>
-          <span class="chip"><i class="chip-dot lavender"></i>Dag &amp; nacht</span>
+          <span class="chip"><i class="chip-dot gold"></i>Open wereld</span>
+          <span class="chip"><i class="chip-dot teal"></i>Truck &amp; wandelen</span>
+          <span class="chip"><i class="chip-dot coral"></i>Levend verkeer</span>
+          <span class="chip"><i class="chip-dot teal"></i>Dag &amp; nacht</span>
+          <span class="chip"><i class="chip-dot lavender"></i>Verborgen plekjes</span>
         </div>
 
         <div class="title-cta">
@@ -182,17 +158,17 @@
             <ul>
               <li><b>W / S</b>: gas en rem · <b>A / D</b>: sturen</li>
               <li><b>Mobiel:</b> aparte knoppen voor sturen, gas en rem</li>
-              <li><b>E</b> of <b>A</b>: uitstappen, of bezorgen in een gouden ring</li>
+              <li><b>E</b> of <b>A</b>: uitstappen</li>
               <li><b>F</b> of <b>TOET</b>: claxonneren</li>
             </ul>
           </div>
           <div class="help-col">
             <h3><span class="help-ico">🧭</span> Zo speel je</h3>
             <ul>
-              <li>Volg de gouden pijl en bezorg elke rit in de gouden ring. Binnen de verwachte tijd verdien je <b>+€10</b> extra.</li>
-              <li>Bij de balie van elk depot kies je een rit. Vergelijk de verwachte tijd en vergoeding; elke rit kan vanaf meerdere depots.</li>
+              <li>Verken de vallei te voet of spring in de truck. Overal liggen plekjes om te ontdekken.</li>
+              <li>Stap bij de truck in met <b>E</b> of <b>A</b> en rij zo ver als je wilt.</li>
               <li>Op de wegen is de truck sneller dan op het gras. Blijf rechts rijden en pas op voor het verkeer.</li>
-              <li>De 16 verloren pakketjes liggen verstopt op bijzondere plekjes. Elk pakketje levert <b>€5</b> op.</li>
+              <li>Breng een bezoekje aan het Marktplein, de boerderij, het Kersenpark, de haven en de zuidelijke kuststreken.</li>
             </ul>
             <h3><span class="help-ico">⌨️</span> Handig</h3>
             <ul>
@@ -203,39 +179,6 @@
           </div>
         </div>
         <button class="btn-primary modal-ok" data-close="modal-help" type="button">Begrepen</button>
-      </div>
-    </div>
-
-    <!-- ======================= Job completion modal ======================= -->
-    <div id="modal-job" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="job-modal-title">
-      <div class="modal-card job-card glass-strong">
-        <div class="job-badge" aria-hidden="true">✓</div>
-        <div class="modal-kicker" id="job-modal-kicker">Rit voltooid</div>
-        <h2 id="job-modal-title">Bezorgd!</h2>
-        <p id="job-modal-sub">De verse aardbeien zijn safe bij de bakkerij.</p>
-        <div class="job-reward">
-          <div class="reward-row"><span>Ritvergoeding</span><b id="job-pay">€ 30</b></div>
-          <div class="reward-row bonus-row" id="job-bonus-row"><span>Binnen verwachte tijd</span><b id="job-bonus">+ € 10</b></div>
-          <div class="reward-total"><span>Totaal verdiend</span><b id="job-total">€ 40</b></div>
-        </div>
-        <button id="btn-job-continue" class="btn-primary" type="button">Volgende rit</button>
-      </div>
-    </div>
-
-    <!-- ======================= Depot & route selection modal ======================= -->
-    <div id="modal-depot" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="depot-title">
-      <div class="modal-card depot-card glass-strong">
-        <button class="modal-close" data-close="modal-depot" aria-label="Sluiten" type="button">×</button>
-        <div class="modal-kicker">Depotbalie · Rit kiezen</div>
-        <h2 id="depot-title">Kies je rit</h2>
-        <p id="depot-blurb" class="depot-blurb"></p>
-        <div id="depot-tabs" class="depot-tabs" role="tablist" aria-label="Kies een depot"></div>
-        <div id="depot-routes" class="depot-routes"></div>
-        <p id="depot-empty" class="depot-empty hidden">Alle ritten vanaf dit depot zijn al bezorgd. Kies een ander depot of blijf rondrijden.</p>
-        <div class="depot-foot">
-          <span class="depot-hint">Kies op verwachte tijd en vergoeding.</span>
-          <button id="btn-depot-close" class="btn-secondary" type="button">Sluiten</button>
-        </div>
       </div>
     </div>
 
@@ -257,9 +200,7 @@
             <button id="map-center" class="map-tool wide" type="button" title="Centreer op jou">Bij mij</button>
           </div>
           <div class="map-legend" aria-label="Legenda">
-            <span><i class="map-key goal"></i>Doel</span>
-            <span><i class="map-key depot">D</i>Depot</span>
-            <span><i class="map-key parcel"></i>Pakketje</span>
+            <span><i class="map-key truck"></i>Truck</span>
             <span><i class="map-key you"></i>Jij</span>
           </div>
         </div>
@@ -268,32 +209,12 @@
         </div>
         <div class="map-foot">
           <span class="map-zone-pill"><span class="zone-dot" aria-hidden="true"></span><span id="map-zone">Zonnevallei</span></span>
-          <p id="map-readout" aria-live="polite">Klik op een depot, doel of pakketje voor info · sleep om te verschuiven</p>
+          <p id="map-readout" aria-live="polite">Klik op een marker voor info · sleep om te verschuiven</p>
         </div>
         <div class="map-hints" aria-hidden="true">
           <span><b>Sleep</b> om te verschuiven</span>
           <span><b>Scroll / knijp</b> om te zoomen</span>
           <span><b>Klik</b> op een marker voor info</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- ======================= Ending modal ======================= -->
-    <div id="modal-ending" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ending-title">
-      <div class="modal-card ending-card glass-strong">
-        <div class="ending-sun" aria-hidden="true"></div>
-        <div class="modal-kicker">Vallei bediend</div>
-        <h2 id="ending-title">Alle pakketjes bezorgd!</h2>
-        <p class="ending-sub" id="ending-sub">Van de bakkerij tot de Zonneweide: de hele vallei heeft jouw truck zien langsrijden. Ria is trots op je!</p>
-        <div class="ending-stats">
-          <div><span class="ending-ico">€</span><b id="ending-money">€ 0</b><small>verdiend</small></div>
-          <div><span class="ending-ico parcel"></span><b id="ending-parcels">0/16</b><small>pakketjes gevonden</small></div>
-          <div><span class="ending-ico">⏱</span><b id="ending-time">0 min</b><small>onderweg</small></div>
-        </div>
-        <p class="ending-note" id="ending-note">Er liggen nog pakketjes verstopt in de vallei. Blijf rondrijden om ze allemaal te vinden!</p>
-        <div class="ending-actions">
-          <button id="btn-ending-continue" class="btn-primary" type="button">Blijf rondrijden</button>
-          <button id="btn-ending-restart" class="btn-secondary" type="button">Nieuw spel</button>
         </div>
       </div>
     </div>

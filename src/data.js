@@ -109,9 +109,6 @@ export const pavedAreas = [
   { id: 'parkingSouth', type: 'parking', x: 1424, y: 2792, w: 168, h: 66, r: 10 },
   { id: 'harborQuay', type: 'quay', x: 3055, y: 838, w: 296, h: 398, r: 14 },
   { id: 'theePad', type: 'plaza', x: 2696, y: 1686, w: 148, h: 78, r: 12 },
-  { id: 'yardHaven', type: 'asphalt', x: 3482, y: 1758, w: 232, h: 86, r: 10 },
-  { id: 'yardMeerzicht', type: 'asphalt', x: 2002, y: 3286, w: 232, h: 58, r: 10 },
-  { id: 'yardZonnekust', type: 'asphalt', x: 3462, y: 3286, w: 232, h: 58, r: 10 },
   ...expansionPaved,
   ...expansion2Paved
 ];
@@ -150,7 +147,7 @@ export const paths = [
   { pts: [[3340, 448], [3355, 400], [3380, 345], [3405, 305]], w: 28, stone: true },
   // Zonnekust beach trail from the pavilion down to the shoreline
   { pts: [[4196, 3148], [4320, 3180], [4450, 3120], [4560, 3140], [4620, 3220]], w: 32 },
-  // Meerzicht depot path to the lake boulevard
+  // Meerzicht path to the lake boulevard
   { pts: [[2234, 3312], [2340, 3310], [2440, 3344], [2520, 3378]], w: 30 },
   ...expansionPaths,
   ...expansion2Paths
@@ -162,7 +159,6 @@ export const buildings = [
   { id: 'bakery', kind: 'shop', name: 'Bakkerij De Gouden Korst', x: 755, y: 965, w: 120, h: 105, roof: '#e58a3d', roof2: '#c56e28', wall: '#fff0d8', accent: '#ffd166', awning: ['#ffd166', '#fff6e5'], icon: 'croissant', windowGlow: true },
   { id: 'cafe', kind: 'shop', name: 'Café Het Zonnehoedje', x: 1170, y: 750, w: 145, h: 105, roof: '#2f8a87', roof2: '#226c6a', wall: '#fff1dc', accent: '#ff7b5a', awning: ['#ff7b5a', '#fff4e2'], icon: 'cup', windowGlow: true },
   { id: 'flowershop', kind: 'shop', name: 'Tulp & Tijm', x: 1316, y: 760, w: 104, h: 105, roof: '#cf5d80', roof2: '#aa4665', wall: '#fff3e6', accent: '#f7b4c8', awning: ['#f7b4c8', '#fff5f8'], icon: 'flower', windowGlow: true },
-  { id: 'depot', kind: 'depot', name: 'Wegwijs Depot', x: 1315, y: 975, w: 130, h: 120, roof: '#e9b13d', roof2: '#c8902b', wall: '#2f6a70', accent: '#ffd45c', awning: ['#e9b13d', '#2f6a70'], icon: 'truck', windowGlow: true },
   { id: 'house1', kind: 'house', name: 'Huisje aan de Plas', x: 760, y: 680, w: 110, h: 90, roof: '#b8503f', roof2: '#963e32', wall: '#fbf0db', accent: '#f1b24a', windowGlow: true },
   { id: 'house2', kind: 'house', name: 'Blauw Dak', x: 900, y: 625, w: 105, h: 88, roof: '#4f7fa8', roof2: '#3d668a', wall: '#f6e8cf', accent: '#ffd166', windowGlow: true },
   { id: 'house3', kind: 'house', name: 'Het Groene Huis', x: 1052, y: 594, w: 115, h: 92, roof: '#5a9160', roof2: '#44754c', wall: '#fbf0db', accent: '#e98a4a', windowGlow: true },
@@ -180,162 +176,62 @@ export const buildings = [
   { id: 'fishmarket', kind: 'market', name: 'Vishal De Zoute Haring', x: 3100, y: 1010, w: 182, h: 110, roof: '#d8773f', roof2: '#b65d2c', wall: '#fbf0da', accent: '#f26b5b', awning: ['#f26b5b', '#fff7ea'], icon: 'fish', windowGlow: true },
   // South lake kiosk
   { id: 'strandtent', kind: 'kiosk', name: 'Strandtent De Zoute Zoen', x: 1590, y: 2320, w: 122, h: 90, roof: '#2f9aa0', roof2: '#237c82', wall: '#fff2dc', accent: '#ffd166', awning: ['#45b8bd', '#fff7ea'], icon: 'icecream', windowGlow: true },
-  // Extra truck depots and the Zonnekust pavilion
-  { id: 'depotHaven', kind: 'depot', name: 'Wegwijs Depot Haven', x: 3520, y: 1632, w: 148, h: 108, roof: '#3b7f9c', roof2: '#2d6380', wall: '#f7ead2', accent: '#ffd45c', awning: ['#3b7f9c', '#fff3df'], icon: 'truck', windowGlow: true },
-  { id: 'depotMeerzicht', kind: 'depot', name: 'Wegwijs Depot Meerzicht', x: 2040, y: 3160, w: 148, h: 108, roof: '#2f8a80', roof2: '#246c64', wall: '#fff0d8', accent: '#ffd166', awning: ['#2f8a80', '#fff3df'], icon: 'truck', windowGlow: true },
-  { id: 'depotZonnekust', kind: 'depot', name: 'Wegwijs Depot Zonnekust', x: 3500, y: 3160, w: 148, h: 108, roof: '#d98b3d', roof2: '#b56f2b', wall: '#fff1dc', accent: '#ffd45c', awning: ['#d98b3d', '#fff3df'], icon: 'truck', windowGlow: true },
+  // Zonnekust pavilion
   { id: 'strandpaviljoen', kind: 'kiosk', name: 'Strandpaviljoen Zonnekust', x: 4050, y: 3040, w: 132, h: 94, roof: '#e07a52', roof2: '#bd5f3d', wall: '#fff2dc', accent: '#ffd166', awning: ['#e07a52', '#fff7ea'], icon: 'icecream', windowGlow: true },
   ...expansionBuildings,
   ...expansion2Buildings
 ];
 
-export const depots = [
-  {
-    id: 'centrum', name: 'Wegwijs Depot Centrum', short: 'Centrum', place: 'Marktplein',
-    buildingId: 'depot', counter: [1400, 1124],
-    blurb: 'Het hoofddepot aan het Marktplein. Dichtbij de bakkerij, maar ook een prima vertrekpunt voor een langere rit.',
-    routes: [
-      { job: 'bakkerij', seconds: 85, pay: 30 },
-      { job: 'boerderij', seconds: 130, pay: 45 },
-      { job: 'theehuis', seconds: 180, pay: 55 },
-      { job: 'zonneweide', seconds: 120, pay: 50 }
-    ]
-  },
-  {
-    id: 'haven', name: 'Wegwijs Depot Haven', short: 'Haven', place: 'Haven van Zon',
-    buildingId: 'depotHaven', counter: [3610, 1782],
-    blurb: 'Vlak bij de kade en de kustweg. Kies hier een korte rit of pak de lange route naar het park of de weide.',
-    routes: [
-      { job: 'haven', seconds: 110, pay: 55 },
-      { job: 'boerderij', seconds: 170, pay: 65 },
-      { job: 'theehuis', seconds: 110, pay: 45 },
-      { job: 'zonneweide', seconds: 250, pay: 85 }
-    ]
-  },
-  {
-    id: 'meerzicht', name: 'Wegwijs Depot Meerzicht', short: 'Meerzicht', place: 'Meerkust',
-    buildingId: 'depotMeerzicht', counter: [2124, 3312],
-    blurb: 'Aan de zuidelijke meerkust. Vanaf hier rijd je zo naar het Kersenpark, de haven of het Marktplein.',
-    routes: [
-      { job: 'zonneweide', seconds: 215, pay: 80 },
-      { job: 'theehuis', seconds: 190, pay: 70 },
-      { job: 'bakkerij', seconds: 275, pay: 95 },
-      { job: 'haven', seconds: 290, pay: 110 }
-    ]
-  },
-  {
-    id: 'zonnekust', name: 'Wegwijs Depot Zonnekust', short: 'Zonnekust', place: 'Zonnekust',
-    buildingId: 'depotZonnekust', counter: [3584, 3312],
-    blurb: 'Het zonnigste depot aan de kust. Voor wie graag een langere route met een goede vergoeding rijdt.',
-    routes: [
-      { job: 'zonneweide', seconds: 300, pay: 105 },
-      { job: 'haven', seconds: 250, pay: 95 },
-      { job: 'boerderij', seconds: 275, pay: 95 },
-      { job: 'bakkerij', seconds: 350, pay: 120 }
-    ]
-  }
-];
-
 export const buildingFront = 18;
-
-export const jobs = [
-  {
-    id: 'bakkerij', title: 'Bakkerij De Gouden Korst', place: 'Marktplein', target: [815, 1114], radius: 82,
-    cargo: 'Kist verse aardbeien', pay: 30, bonusTime: 110,
-    note: 'Voor de aardbeientaartjes van Bakker Bert.'
-  },
-  {
-    id: 'boerderij', title: 'Boerderij Zonnebloem', place: 'Zonneweide-noord', target: [2418, 980], radius: 92,
-    cargo: 'Kippenvoer & bloemzakken', pay: 45, bonusTime: 205,
-    note: 'Boerin Bloem wacht bij de grote rode schuur.'
-  },
-  {
-    id: 'haven', title: 'Havenkantoor Zon', place: 'Haven van Zon', target: [3195, 892], radius: 88,
-    cargo: 'Postzakken voor de haven', pay: 55, bonusTime: 215,
-    note: 'Pal voor het blauwe dak aan de kade.'
-  },
-  {
-    id: 'theehuis', title: 'Theehuis De Kersenbloesem', place: 'Kersenpark', target: [2770, 1722], radius: 88,
-    cargo: 'Theeblaadjes & kersenjam', pay: 50, bonusTime: 230,
-    note: 'Aan het einde van het parklaantje, bij de roze bloei.'
-  },
-  {
-    id: 'zonneweide', title: 'Zonneweide', place: 'Zonneweide', target: [1045, 1838], radius: 94,
-    cargo: 'Picknickmand voor het team', pay: 60, bonusTime: 240,
-    note: 'Bij de picknickdeken onder de oude reuzenboom.'
-  }
-];
-
-export const collectibleDefs = [
-  { id: 'c1', x: 872, y: 1166, name: 'Pakketje bij de vijver' },
-  { id: 'c2', x: 1012, y: 750, name: 'Pakketje achter het gemeentehuis' },
-  { id: 'c3', x: 352, y: 852, name: 'Pakketje in het paddenstoelenkringetje' },
-  { id: 'c4', x: 240, y: 570, name: 'Pakketje op de bossteiger' },
-  { id: 'c5', x: 1225, y: 205, name: 'Pakketje op het uitzichtpunt' },
-  { id: 'c6', x: 2826, y: 916, name: 'Pakketje tussen de tulpen' },
-  { id: 'c7', x: 1686, y: 1142, name: 'Pakketje in de groententuin' },
-  { id: 'c8', x: 2249, y: 1805, name: 'Pakketje op het bloesemeiland' },
-  { id: 'c9', x: 1690, y: 1446, name: 'Pakketje in het prieel' },
-  { id: 'c10', x: 1240, y: 1800, name: 'Pakketje achter de reuzenboom' },
-  { id: 'c11', x: 2072, y: 300, name: 'Pakketje bij het kampvuur' },
-  { id: 'c12', x: 3400, y: 990, name: 'Pakketje aan het einde van de havenpier' },
-  { id: 'c13', x: 1860, y: 2622, name: 'Pakketje aan het einde van de meerpier' },
-  { id: 'c14', x: 902, y: 2666, name: 'Pakketje in de boomgaard' },
-  { id: 'c15', x: 3510, y: 2680, name: 'Pakketje tussen de lavendel' },
-  { id: 'c16', x: 3405, y: 302, name: 'Pakketje bij de witte kliffen' }
-];
 
 export const npcDefs = [
   {
-    id: 'ria', name: 'Ria', role: 'Depotbaas', x: 1250, y: 1136, facing: Math.PI / 2, scale: 1,
+    id: 'ria', name: 'Ria', role: 'Buurtbewoonster', x: 1250, y: 1136, facing: Math.PI / 2, scale: 1,
     look: { jacket: '#e7654f', pants: '#3c536e', skin: '#f3c19d', hair: '#f2cf7d', hatKind: 'bun', hairLong: true, shirt: '#fff3df' },
-    talk: (g) => {
-      if (g.completedJobs.length >= jobs.length) {
-        return ['Kijk eens aan, alle vijf de ritten zitten erop!', 'De vallei heeft nog zoveel moois. En hier en daar ligt vast nog een verloren pakketje te wachten.'];
-      }
-      const active = g.jobIndex >= 0 && g.jobIndex < jobs.length ? jobs[g.jobIndex] : null;
-      if (!active) {
-        return ['Kies bij de balie van een depot welke rit je wilt rijden.', 'Bij de depots in Haven, Meerzicht en Zonnekust liggen ook mooie opdrachten klaar. Kijk goed naar de tijd en de vergoeding!'];
-      }
-      if (active.id === 'bakkerij') return ['Môgge Bram! De bakker wacht op de verse aardbeien voor zijn aardbeientaartjes.', 'Spring in de truck, rij naar de gouden ring bij de bakkerij en druk op A om te bezorgen.'];
-      if (active.id === 'boerderij') return ['Boerin Bloem belde net: haar koeien krijgen bezoek van een echte chauffeur.', 'De boerderij vind je boven de oostelijke weg. Blijf rechts rijden, hè!'];
-      if (active.id === 'haven') return ['De haven wacht op de postzakken. Kees de visser houdt de kade vast in de gaten.', 'Volg de weg naar het oosten: je ziet de vuurtoren vanzelf.'];
-      if (active.id === 'theehuis') return ['Mevrouw Mol heeft verse theeblaadjes nodig voor haar kersenbloesemthee.', 'Rij naar het zuidoosten, parkeer bij het theehuis en druk op A om te bezorgen.'];
-      return ['De picknickmand voor het Zonneweide-team staat achterin. Niet te hard over de bulten!', 'Rijd naar het zuidwesten, naar de oude reuzenboom in de bloemenweide.'];
-    }
+    talk: () => [
+      'Môgge Bram! Trek eropuit: de hele Zonnevallei ligt voor je open.',
+      'Wandel over de bospaadjes of spring in de truck. In het zuiden liggen Bollenvallei, Wilgenmeer en Zuidkaai te wachten!'
+    ]
   },
   {
     id: 'bert', name: 'Bakker Bert', role: 'Bakker', x: 856, y: 1136, facing: Math.PI * 0.75, scale: 1.02,
     look: { jacket: '#fff8ec', pants: '#6b5966', skin: '#f2bf99', hair: '#8a5a3a', hatKind: 'chef', hatColor: '#fffaf0', shirt: '#f5d7a3', mustache: true },
-    talk: (g) => g.completedJobs.includes('bakkerij')
-      ? ['Die aardbeien zijn precies op tijd. Top gereden, Bram!', 'De eerste taart staat al in de oven. Ruik je dat?']
-      : ['Welkom bij De Gouden Korst! Ruik je die boter al?', 'We wachten op de aardbeien voor de taart van vandaag.']
+    talk: () => [
+      'Welkom bij De Gouden Korst! Ruik je die verse boter al?',
+      'De appeltaart staat net in de oven. Ga gerust even op het Marktplein rondkijken.'
+    ]
   },
   {
     id: 'bloem', name: 'Boerin Bloem', role: 'Boerin', x: 2352, y: 1008, facing: Math.PI * 0.45, scale: 1,
     look: { jacket: '#5e9a63', pants: '#4a5a78', skin: '#f2c29e', hair: '#b85d3c', hatKind: 'straw', hatColor: '#e8c16b', shirt: '#fff1d6', hairLong: true },
-    talk: (g) => g.completedJobs.includes('boerderij')
-      ? ['Kijk die koeien toch eens blij kijken.', 'Als je dorst hebt: er staat limonade in de stal. En pas op voor de kippen!']
-      : ['Welkom op de boerderij! De kippen zijn al ongeduldig.', 'Kijk uit voor de modder, hè. En voor de koeienvlaaien.']
+    talk: () => [
+      'Welkom op de boerderij! De koeien en kippen zijn altijd nieuwsgierig.',
+      'Kijk uit voor de modder, hè. En geniet even van het uitzicht over de Zonneweide.'
+    ]
   },
   {
     id: 'kees', name: 'Kees de Visser', role: 'Visser', x: 3288, y: 1162, facing: Math.PI, scale: 0.98,
     look: { jacket: '#f1c644', pants: '#314a63', skin: '#eeb68f', hair: '#d9d6cf', hatKind: 'captain', hatColor: '#264a6b', beard: '#e7e2d8', shirt: '#fff5dd' },
-    talk: (g) => g.completedJobs.includes('haven')
-      ? ['De zee liegt nooit, jongen. Nou ja, over de visgrootte dan.', 'Mooie vrachtwagen! Is dat de nieuwe Zonnebloem? Hij glimt nog!']
-      : ['Rustig aan op de kade, hè. De meeuwen hebben hier voorrang.', 'De post voor het havenkantoor? Dat is dat blauwe dak daar.']
+    talk: () => [
+      'Rustig aan op de kade, hè. De meeuwen hebben hier voorrang.',
+      'Loop maar eens door naar de vuurtoren. Vanaf de pier zie je de boten het mooist liggen.'
+    ]
   },
   {
     id: 'mol', name: 'Mevrouw Mol', role: 'Theehausbaas', x: 2658, y: 1718, facing: 0, scale: 0.97,
     look: { jacket: '#b58ac9', pants: '#514866', skin: '#f4c8a8', hair: '#d7d1d9', hatKind: 'bun', shirt: '#fff4e6', glasses: true },
-    talk: (g) => g.completedJobs.includes('theehuis')
-      ? ['Een kopje kersenbloesemthee onder de bloesembomen? Je bent altijd welkom.', 'De picknicktafels aan het water zijn vrij. Behalve als de eenden weer een feestje hebben.']
-      : ['Welkom in het Kersenpark! Voorzichtig met de vijver, hoor.', 'Het theehuis ligt verstopt achter de roze bloesembomen.']
+    talk: () => [
+      'Welkom in het Kersenpark! Voorzichtig met de vijver, hoor.',
+      'Het theehuis ligt achter de roze bloesembomen. Ga lekker even zitten bij het water.'
+    ]
   },
   {
     id: 'pip', name: 'Pip', role: 'Speurneus', x: 1936, y: 1652, facing: 0.2, scale: 0.78,
     look: { jacket: '#ff8a4c', pants: '#4b6b98', skin: '#f5c7a4', hair: '#6b4a34', hatKind: 'cap', hatColor: '#4b9d6d', shirt: '#fff2d8', backpack: '#f2b33d' },
-    talk: () => ['Ik heb mijn gele pakketje zien wegwaaien! Als je er eentje vindt, mag je hem houden hoor.', 'Op het eilandje in de vijver ligt er volgens mij ook nog eentje. Gewoon de houten brug over!']
+    talk: () => [
+      'Ik speur naar kikkers en libellen bij de vijver. Heb jij de kleine eilandjes al gezien?',
+      'Steek de houten brug maar eens over. Daar schijnt de zon het mooist op het water!'
+    ]
   },
   {
     id: 'opa', name: 'Opa Eik', role: 'Bosbewoner', x: 594, y: 908, facing: Math.PI, scale: 0.96,
@@ -383,9 +279,6 @@ export const signDefs = [
   { x: 1580, y: 2728, label: 'Spiegelmeer', title: 'Spiegelmeer & Boomgaard', text: 'Het meer ligt op een steenworp afstand: volg het pad naar de westelijke pier. De boomgaard ligt aan de overkant van de parkeerplaats.' },
   { x: 3002, y: 2300, label: 'Lavendel', title: 'Lavendelvelden', text: 'Paars tot aan de horizon. Loop tussen de rijen door en proef de honing bij Jo.' },
   { x: 1408, y: 132, label: 'Heuvelzicht', title: 'Heuvelzicht', text: 'Het hoogste bankje van de vallei. Vanaf hier zie je de wegen krioelen als mieren.' },
-  { x: 3456, y: 1768, label: 'Depot Haven', title: 'Wegwijs Depot Haven', text: 'Sla hier linksaf de kustweg op en kies bij de balie een korte rit naar de haven of een langere tocht door de vallei.' },
-  { x: 1974, y: 3296, label: 'Depot Meerzicht', title: 'Wegwijs Depot Meerzicht', text: 'Aan de zuidelijke meerkust. Via de boulevard rijd je zo naar het Kersenpark, de haven of het Marktplein.' },
-  { x: 3440, y: 3296, label: 'Depot Zonnekust', title: 'Wegwijs Depot Zonnekust', text: 'Het zonnigste depot van de vallei. Volg de kustweg noordwaarts of neem de lange route voor een goede vergoeding.' },
   { x: 4392, y: 3284, label: 'Zonnekust', title: 'Zonnekust', text: 'Zee, zand en zonnebloemen. Volg de kustweg langs de lavendelvelden naar het strandpaviljoen en de baai.' },
   ...expansionSigns,
   ...expansion2Signs

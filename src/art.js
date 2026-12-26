@@ -273,7 +273,7 @@ export function drawBuilding(g, b, time, night = 0) {
       g.beginPath(); g.moveTo(fx, y - 12); g.lineTo(fx + 15, y - 8); g.lineTo(fx, y - 3); g.closePath(); g.fill();
     }
   }
-  if (b.kind === 'shop' || b.kind === 'barn' || b.kind === 'cottage' || b.kind === 'farmhouse' || b.kind === 'house' || b.kind === 'depot') {
+  if (b.kind === 'shop' || b.kind === 'barn' || b.kind === 'cottage' || b.kind === 'farmhouse' || b.kind === 'house') {
     // chimney with smoke hint
     const cx = x + w - 26, cy = y + 18;
     roundRectPath(g, cx - 8, cy - 10, 16, 20, 4);
@@ -306,16 +306,6 @@ export function drawBuilding(g, b, time, night = 0) {
     g.moveTo(x + w / 2 + 24, fy + 4); g.lineTo(x + w / 2 - 24, fy + front - 2);
     g.stroke();
     g.restore();
-  }
-  if (b.kind === 'depot') {
-    // rolled-up loading door on the facade
-    roundRectPath(g, x + w / 2 - 24, fy + 2, 48, front - 1, 3);
-    g.fillStyle = '#244e53'; g.fill();
-    g.strokeStyle = 'rgba(255,220,120,.6)'; g.lineWidth = 1.6; g.stroke();
-    for (let i = 0; i < 4; i++) {
-      g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 1;
-      g.beginPath(); g.moveTo(x + w / 2 - 22, fy + 6 + i * 3.5); g.lineTo(x + w / 2 + 22, fy + 6 + i * 3.5); g.stroke();
-    }
   }
   if (b.kind === 'market') {
     // striped roof panels
@@ -805,106 +795,6 @@ export function drawVehicle(g, v, time = 0) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Collectibles & job targets                                         */
-/* ------------------------------------------------------------------ */
-
-export function drawCollectible(g, c, time, picked = false) {
-  if (picked) return;
-  const bob = Math.sin(time * 2.4 + c.phase) * 3;
-  const x = c.x, y = c.y;
-  g.save();
-  // ground shadow
-  fillEllipse(g, x + 2, y + 9, 13, 6, 'rgba(20,40,30,.22)');
-  // glow
-  const pulse = 0.6 + 0.25 * Math.sin(time * 3 + c.phase);
-  const rg = g.createRadialGradient(x, y + bob, 2, x, y + bob, 32);
-  rg.addColorStop(0, `rgba(255,226,120,${0.5 * pulse})`);
-  rg.addColorStop(0.6, `rgba(255,205,90,${0.18 * pulse})`);
-  rg.addColorStop(1, 'rgba(255,205,90,0)');
-  g.fillStyle = rg;
-  g.beginPath(); g.arc(x, y + bob, 32, 0, TAU); g.fill();
-  // parcel body
-  g.translate(x, y + bob);
-  g.rotate(Math.sin(time * 1.4 + c.phase) * 0.12);
-  const s = 12;
-  const bg = g.createLinearGradient(0, -s, 0, s);
-  bg.addColorStop(0, '#ffe27a'); bg.addColorStop(0.55, '#f4b740'); bg.addColorStop(1, '#d9912a');
-  roundRectPath(g, -s, -s * 0.86, s * 2, s * 1.72, 4);
-  g.fillStyle = bg; g.fill();
-  g.strokeStyle = 'rgba(112,68,18,.7)'; g.lineWidth = 2; g.stroke();
-  // ribbons
-  g.fillStyle = '#fff6dc';
-  g.fillRect(-2.6, -s * 0.86, 5.2, s * 1.72);
-  g.fillRect(-s, -2.2, s * 2, 4.4);
-  g.strokeStyle = 'rgba(140,90,30,.35)'; g.lineWidth = 1;
-  g.beginPath(); g.moveTo(-2.6, -s * 0.86); g.lineTo(-2.6, s * 0.86); g.moveTo(2.6, -s * 0.86); g.lineTo(2.6, s * 0.86); g.stroke();
-  // bow
-  fillEllipse(g, -4.5, -s * 0.86, 5, 3.2, '#fff6dc', -0.5);
-  fillEllipse(g, 4.5, -s * 0.86, 5, 3.2, '#fff6dc', 0.5);
-  fillCircleSimple(g, 0, -s * 0.86, 2.2, '#ffd45c');
-  // sparkles
-  const sp = (time * 1.8 + c.phase) % TAU;
-  for (let i = 0; i < 3; i++) {
-    const a = sp + i * (TAU / 3);
-    const sx = Math.cos(a) * 21, sy = Math.sin(a) * 13 - 4;
-    const al = 0.55 + 0.45 * Math.sin(time * 5 + i * 2 + c.phase);
-    g.globalAlpha = al;
-    drawStar(g, sx, sy, 4.2, '#fff4bf', a * 0.6);
-    g.globalAlpha = 1;
-  }
-  g.restore();
-}
-
-export function drawJobMarker(g, j, time, active) {
-  if (!active) return;
-  const [x, y] = j.target;
-  const R = j.radius;
-  g.save();
-  g.translate(x, y);
-  // soft golden floor disc
-  const pulse = 0.5 + 0.5 * Math.sin(time * 2.2);
-  const rg = g.createRadialGradient(0, 0, R * 0.1, 0, 0, R);
-  rg.addColorStop(0, `rgba(255,226,120,${0.16 + pulse * 0.07})`);
-  rg.addColorStop(0.75, 'rgba(255,205,80,0.1)');
-  rg.addColorStop(1, 'rgba(255,205,80,0)');
-  g.fillStyle = rg;
-  g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill();
-  // outer dashed ring
-  g.save();
-  g.rotate(time * 0.28);
-  g.strokeStyle = `rgba(255,214,94,${0.85})`;
-  g.lineWidth = 5;
-  g.setLineDash([18, 12]);
-  g.beginPath(); g.arc(0, 0, R, 0, TAU); g.stroke();
-  g.restore();
-  // inner solid ring
-  g.strokeStyle = `rgba(255,245,200,${0.5 + pulse * 0.3})`;
-  g.lineWidth = 2.5;
-  g.beginPath(); g.arc(0, 0, R - 11, 0, TAU); g.stroke();
-  // rotating chevrons
-  g.save();
-  g.rotate(-time * 0.45);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * TAU;
-    g.save();
-    g.rotate(a);
-    g.translate(0, -R - 10);
-    g.fillStyle = '#ffd45c';
-    g.strokeStyle = 'rgba(120,72,20,.65)'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(0, 6); g.lineTo(-7, -4); g.lineTo(7, -4); g.closePath();
-    g.fill(); g.stroke();
-    g.restore();
-  }
-  g.restore();
-  // centre beacon halo
-  const by = -70 - pulse * 8;
-  const bg = g.createRadialGradient(0, by, 2, 0, by, 34);
-  bg.addColorStop(0, 'rgba(255,235,150,.55)'); bg.addColorStop(1, 'rgba(255,220,100,0)');
-  g.fillStyle = bg; g.beginPath(); g.arc(0, by, 34, 0, TAU); g.fill();
-  g.restore();
-}
-
-/* ------------------------------------------------------------------ */
 /*  Props                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -1190,7 +1080,7 @@ function drawGazebo(g, p, t) {
     fillCircleSimple(g, px - 1, py - 1, 1.6, 'rgba(255,255,255,.6)');
     g.strokeStyle = 'rgba(96,70,44,.45)'; g.lineWidth = 1.3; g.beginPath(); g.arc(px, py, 4.6, 0, TAU); g.stroke();
   }
-  // scalloped roof ring (keeps the centre open for the parcel)
+  // scalloped roof ring (keeps the centre open)
   for (let i = 0; i < 12; i++) {
     const a0 = (i / 12) * TAU, a1 = ((i + 1) / 12) * TAU;
     g.beginPath();
@@ -1454,34 +1344,6 @@ function drawFarmstand(g, p) {
   }
 }
 
-function drawDepotDesk(g, p) {
-  const { x, y } = p;
-  const w = p.w || 72, h = p.h || 26;
-  fillEllipse(g, x + 4, y + 9, w * 0.6, h * 0.72, 'rgba(18,36,30,.22)');
-  // front body
-  roundRectPath(g, x - w / 2, y - h / 2 + 4, w, h, 6);
-  g.fillStyle = '#2f6a70'; g.fill();
-  g.strokeStyle = 'rgba(22,42,44,.55)'; g.lineWidth = 2; g.stroke();
-  // gold route board on the front
-  roundRectPath(g, x - w / 2 + 7, y - h / 2 + 8, w - 14, h - 7, 4);
-  g.fillStyle = '#ffd45c'; g.fill();
-  g.strokeStyle = 'rgba(110,72,18,.45)'; g.lineWidth = 1.4; g.stroke();
-  g.fillStyle = '#3b4d3e';
-  g.font = '700 8px Fredoka, sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('DEPOT', x, y + 3.5);
-  // wooden counter top
-  roundRectPath(g, x - w / 2 - 2, y - h / 2 - 2, w + 4, 9, 4);
-  g.fillStyle = '#f4e6cb'; g.fill();
-  g.strokeStyle = 'rgba(100,74,42,.5)'; g.lineWidth = 1.6; g.stroke();
-  // tiny parcel ready for pickup
-  roundRectPath(g, x + w / 2 - 17, y - h / 2 - 12, 15, 12, 2);
-  g.fillStyle = '#d99a55'; g.fill();
-  g.strokeStyle = 'rgba(92,58,28,.5)'; g.lineWidth = 1.2; g.stroke();
-  g.strokeStyle = 'rgba(255,240,208,.7)'; g.lineWidth = 1.2;
-  g.beginPath(); g.moveTo(x + w / 2 - 9.5, y - h / 2 - 12); g.lineTo(x + w / 2 - 9.5, y - h / 2); g.stroke();
-}
-
 function drawTelescope(g, p) {
   const { x, y } = p;
   fillEllipse(g, x + 3, y + 5, 12, 8, 'rgba(18,36,30,.22)');
@@ -1554,7 +1416,6 @@ export function drawProp(g, p, time = 0, night = 0) {
     case 'beachset': return drawBeachset(g, p);
     case 'cart': return drawCart(g, p);
     case 'farmstand': return drawFarmstand(g, p);
-    case 'depotdesk': return drawDepotDesk(g, p);
     case 'telescope': return drawTelescope(g, p);
     case 'rock': return drawRock(g, p);
     case 'bin': return drawBin(g, p);
