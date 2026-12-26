@@ -6,6 +6,7 @@ import {
   BASE_W, BASE_H, WORLD_W, WORLD_H, WORLD_SCALE, ROAD_W, EXT_W, roadsRaw, loopSpecs, waterShapes, pavedAreas, paths,
   buildings, buildingFront, depots, jobs, collectibleDefs, npcDefs, signDefs, zones, zoneForPoint, pierDefs
 } from './data.js';
+import { expansionFields, expansionProps } from './expansion.js';
 
 export { WORLD_W, WORLD_H, WORLD_SCALE, BASE_W, BASE_H, zoneForPoint };
 
@@ -205,7 +206,8 @@ export function buildWorldBase() {
     { type: 'veggie', x: 1620, y: 1000, w: 360, h: 170, r: 12 },
     { type: 'sunflower', x: 2440, y: 100, w: 480, h: 330 },
     { type: 'lavender', x: 3220, y: 2310, w: 700, h: 600 },
-    { type: 'tulips', x: 2660, y: 790, w: 165, h: 160, round: true }
+    { type: 'tulips', x: 2660, y: 790, w: 165, h: 160, round: true },
+    ...expansionFields.map((f) => ({ ...f }))
   ];
 
   // Pasture fence with an opening at the top
@@ -373,6 +375,21 @@ export function buildWorldBase() {
     reserved(cx, cy, 116, 96);
   }
 
+  /* ---------------- Uitbreiding: meubilair in de nieuwe kernen ---------------- */
+  for (const ep of expansionProps) {
+    P(ep.type, ep.x, ep.y, { ...ep.extra });
+    if (!ep.solid) continue;
+    if (ep.solid.r !== undefined) {
+      addCircle(ep.x, ep.y, ep.solid.r, 'prop:' + ep.type);
+    } else if (ep.solid.w !== undefined) {
+      addRect(ep.x - ep.solid.w / 2, ep.y - ep.solid.h / 2, ep.solid.w, ep.solid.h, 'prop:' + ep.type);
+    }
+    // Houd echte stopplekken vrij van bomen en struiken.
+    if (ep.type !== 'flowerbed' && ep.type !== 'hydrant') {
+      reserved(ep.x, ep.y, 44, 44);
+    }
+  }
+
   // --- Signs ---
   for (const s of signDefs) {
     const sign = { ...s, type: 'sign' };
@@ -516,14 +533,16 @@ export function buildWorldBase() {
   // Sunflower meadow
   scatter([764, 1372, 1442, 2126], 13, ['blossom', 'oak', 'birch', 'blossom'], 0.82, 1.08, { seed: 53 });
   // Hills and campsite (camp clearing is reserved)
-  scatter([756, 52, 2936, 552], 40, ['pine', 'oak', 'birch', 'poplar', 'pine'], 0.82, 1.1, { seed: 67 });
+  scatter([756, 52, 2936, 552], 40, ['pine', 'oak', 'birch', 'poplar', 'pine'], 0.82, 1.1, {
+    seed: 67, avoid: (x, y) => x > 770 && x < 1330 && y > 275 && y < 545
+  });
   // Witte Kliffen
   scatter([3060, 58, 3872, 430], 14, ['pine', 'birch', 'oak'], 0.78, 1.02, { seed: 71 });
   // Spiegelmeer
   scatter([1572, 2232, 2938, 2966], 33, ['willow', 'oak', 'blossom', 'birch', 'willow'], 0.82, 1.1, { seed: 83 });
   // Orchard edges (keep the grid itself tidy)
   scatter([46, 2254, 1410, 2966], 15, ['oak', 'birch', 'willow', 'blossom'], 0.84, 1.08, {
-    seed: 97, avoid: (x, y) => x > 768 && x < 1408 && y > 2420 && y < 2966
+    seed: 97, avoid: (x, y) => (x > 768 && x < 1408 && y > 2420 && y < 2966) || (x < 770 && y > 2760)
   });
   // Lavender borders
   scatter([3014, 2238, 3960, 2968], 15, ['poplar', 'oak', 'birch', 'poplar'], 0.82, 1.06, {
@@ -531,12 +550,14 @@ export function buildWorldBase() {
   });
   // Zonnekust coast, dunes and southern boulevards
   scatter([4020, 1780, 4610, 2980], 28, ['poplar', 'oak', 'birch', 'poplar', 'blossom'], 0.8, 1.08, { seed: 113 });
+  // Duinpark: een handvol sierbomen tussen de grindpaadjes
+  scatter([4340, 1940, 4480, 2350], 9, ['blossom', 'blossom', 'oak', 'birch', 'poplar'], 0.78, 1.0, { seed: 137 });
   scatter([3060, 3010, 4590, 3500], 34, ['poplar', 'oak', 'birch', 'willow', 'poplar', 'blossom'], 0.82, 1.1, { seed: 127 });
   scatter([50, 3010, 1460, 3510], 26, ['oak', 'birch', 'willow', 'oak'], 0.84, 1.12, { seed: 131 });
 
   // Orchard rows
-  const orchardCols = [804, 894, 984, 1074, 1164, 1254, 1344];
-  const orchardRows = [2470, 2560, 2820, 2902];
+  const orchardCols = [804, 894, 984, 1074, 1164, 1254, 1344, 1434];
+  const orchardRows = [2470, 2560, 2820, 2902, 2984, 3066, 3148];
   for (let ri = 0; ri < orchardRows.length; ri++) {
     for (let ci = 0; ci < orchardCols.length; ci++) {
       const x = orchardCols[ci] + ((ri % 2) ? 10 : 0);
@@ -644,16 +665,17 @@ export function buildWorldBase() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  World scaling (area x6: every axis x sqrt(6) ~ 2.45)              */
+/*  World scaling (area x10: every axis x sqrt(10) ~ 3.16)            */
 /* ------------------------------------------------------------------ */
 
 /*
- * De vallei heeft zes keer zoveel oppervlakte gekregen: elke as is met
- * WORLD_SCALE (2,45) vermenigvuldigd. Ankerpunten, wegtracés, velden, water
- * en zones schalen mee, terwijl lokale objecten (gebouwen, bomen, voertuigen,
- * wegbreedte, paden, botsingen en loopafstanden) hun handgemaakte maat houden.
- * Zo blijft de bediening en het beeld taal precies hetzelfde, maar is er
- * tweeënhalf keer zoveel afstand en zes keer zoveel land om te doorkruisen.
+ * De vallei heeft tien keer zoveel oppervlakte gekregen: elke as is met
+ * WORLD_SCALE (√10 ≈ 3,16) vermenigvuldigd. Ankerpunten, wegtracés, velden,
+ * water en zones schalen mee, terwijl lokale objecten (gebouwen, bomen,
+ * voertuigen, wegbreedte, paden, botsingen en loopafstanden) hun handgemaakte
+ * maat houden. Zo blijft de bediening en de beeldtaal precies hetzelfde,
+ * maar is er ruim drie keer zoveel afstand en tien keer zoveel land om te
+ * doorkruisen, met drie nieuwe kernen: Heuvelkling, Appeldorp en Duinstad.
  */
 export function scaleWorld(base) {
   const S = WORLD_SCALE;
