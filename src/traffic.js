@@ -54,7 +54,7 @@ const CRUISE = { car: 84, hatch: 88, van: 76, pickup: 78, truck: 67, bus: 63 };
 
 export function createTraffic(world) {
   const rng = mulberry32(424242);
-  // De wegen zijn langer geworden; iets meer verkeer houdt de rit levendig.
+  // De wegen zijn langer geworden; iets meer verkeer houdt ze levendig.
   const loops = world.loops.map((sp) => makeLoop({ ...sp, count: Math.max(5, Math.round(sp.count * 2.1)) }));
   const vehicles = [];
   for (const loop of loops) {
