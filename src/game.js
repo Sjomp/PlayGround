@@ -10,7 +10,7 @@ import {
 } from './world.js';
 import { buildFloor, circleTouchesWater, insideWorld } from './floor.js';
 import { createTreeSprites, treeSpriteKey } from './sprites.js';
-import { buildGround, GROUND_SCALE } from './ground.js';
+import { buildGround, drawGround } from './ground.js';
 import {
   drawBuilding, drawPerson, HERO_LOOK, drawVehicle,
   drawProp, drawTree, drawLamp, drawBoat, drawAnimal
@@ -1907,17 +1907,8 @@ function render() {
   ctx.scale(zoom, zoom);
   ctx.translate(-cx, -cy);
 
-  // ---- ground (sub-rect) ----
-  if (groundCanvas) {
-    const gx = clamp(Math.floor(wx0), 0, WORLD_W);
-    const gy = clamp(Math.floor(wy0), 0, WORLD_H);
-    const gw = clamp(Math.ceil(wx1) - gx + 1, 0, WORLD_W - gx);
-    const gh = clamp(Math.ceil(wy1) - gy + 1, 0, WORLD_H - gy);
-    if (gw > 0 && gh > 0) {
-      const gs = GROUND_SCALE;
-      ctx.drawImage(groundCanvas, gx * gs, gy * gs, gw * gs, gh * gs, gx, gy, gw, gh);
-    }
-  }
+  // ---- ground (sub-rect / mobile-safe tiles) ----
+  if (groundCanvas) drawGround(ctx, groundCanvas, wx0, wy0, wx1, wy1);
 
   // ---- gather frame items ----
   const items = frameItems;
@@ -2424,7 +2415,7 @@ async function boot() {
 
   if (loadingEl) loadingEl.textContent = 'De wegen worden geasfalteerd…';
   await new Promise((r) => setTimeout(r, 30));
-  groundCanvas = buildGround(world, floor, sprites);
+  groundCanvas = buildGround(world, floor, sprites, { tiled: isTouchLayout });
   traffic = createTraffic(world);
   trafficCtx.onTrafficHonk = (v) => {
     if (G.state !== 'playing' || G.modalOpen) return;
