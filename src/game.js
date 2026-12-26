@@ -586,7 +586,7 @@ function startGame() {
   }, 650);
 }
 
-const NAME_PREFIXES = /^(Mevrouw|Meneer|De|Het|Bakker|Boerin|Kampeerbaas|Wandelster|Strandgast|Imker|Opa)\s+/;
+const NAME_PREFIXES = /^(Mevrouw|Meneer|De|Het|Bakker|Boerin|Dorpsbakker|Kweker|Boomgaardkweker|Stadsgids|Kampeerbaas|Wandelster|Strandgast|Imker|Opa|Bollenkweker|Parkwachter|Visserskapitein|Strandwacht)\s+/;
 function initialFor(name) {
   const clean = name.replace(NAME_PREFIXES, '');
   return (clean[0] || name[0] || '?');

@@ -64,8 +64,8 @@ export const expansion2Paths = [
 
   // Wilgenmeer: rondjes om het meer, met verbindingen naar de weg, het paviljoen en de gazebo.
   { pts: [[2250, 3770], [2475, 3820], [2600, 3970], [2475, 4120], [2250, 4170], [2025, 4120], [1900, 3970], [2025, 3820], [2250, 3770]], w: 30 },
-  { pts: [[2250, 3412], [2250, 3510], [2280, 3590], [2250, 3660]], w: 32 },
-  { pts: [[2250, 3722], [2250, 3770]], w: 30 },
+  // De route van de weg naar het meer buigt oostelijk om het paviljoen heen.
+  { pts: [[2250, 3412], [2250, 3480], [2300, 3540], [2300, 3710], [2250, 3770]], w: 32 },
   { pts: [[2250, 4170], [2250, 4255]], w: 30 },
   { pts: [[1900, 3970], [1830, 3970]], w: 26 },
 
@@ -338,7 +338,7 @@ export const expansion2Npcs = [
     talk: () => ['Het Wilgenmeer is het rustigste plekje van de hele vallei. Volg het pad maar eens rond.', 'Bij het paviljoen schenken ze limonade met verse munt. En kijk uit naar de reigers bij de westoever!']
   },
   {
-    id: 'kees', name: 'Visserskapitein Kees', role: 'Visser', x: 3800, y: 4074, facing: Math.PI / 2, scale: 0.99,
+    id: 'keesZuid', name: 'Visserskapitein Kees', role: 'Visser', x: 3800, y: 4074, facing: Math.PI / 2, scale: 0.99,
     look: { jacket: '#3d6f8c', pants: '#4a4f5e', skin: '#eab68f', hair: '#d9d3c8', hatKind: 'beanie', hatColor: '#c95742', shirt: '#f8ecd3', beard: '#d9d3c8' },
     talk: () => ['Zuidkaai ruikt naar zout, netten en verse vis. Mooier kan een ochtend niet beginnen.', 'Volg de weg naar het zuiden maar eens tot de vuurtoren. Vanaf daar zie je de schepen langs de kust varen.']
   },
