@@ -1499,7 +1499,7 @@ function buildMinimapBg() {
 
   g.fillStyle = '#9bc78b';
   g.fillRect(0, 0, WORLD_W, WORLD_H);
-  // Regional colour washes (authored anchors follow the x2.45 valley).
+  // Regional colour washes (anchors use base-valley coordinates, scaled by S).
   const wash = (x, y, rx, ry, col) => {
     g.fillStyle = col;
     g.beginPath(); g.ellipse(x * S, y * S, rx * S, ry * S, 0, 0, TAU); g.fill();

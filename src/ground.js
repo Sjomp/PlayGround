@@ -62,6 +62,12 @@ function drawBase(g, world) {
   sblob(g, 2180, 3290, 980, 300, 'rgba(146,196,124,0.32)');
   sblob(g, 760, 3310, 720, 330, 'rgba(132,184,112,0.3)');
 
+  // Uitbreiding: eigen kleurwaaiers voor de drie nieuwe kernen
+  sblob(g, 1069, 400, 170, 115, 'rgba(236,220,170,0.42)');   // Heuvelkling
+  sblob(g, 468, 3020, 200, 150, 'rgba(238,196,136,0.4)');     // Appeldorp
+  sblob(g, 4300, 2380, 260, 360, 'rgba(224,206,170,0.42)');   // Duinstad Zonnekust
+  sblob(g, 4413, 2165, 66, 100, 'rgba(122,182,110,0.5)');     // Duinpark
+
   const rng = mulberry32(5511);
   for (let i = 0; i < 380; i++) {
     const x = rng() * WORLD_W, y = rng() * WORLD_H;
@@ -1280,7 +1286,7 @@ function drawGroundScatter(g, world, floor, rng) {
 
 export function buildGround(world, floor, sprites) {
   const canvas = document.createElement('canvas');
-  // De wereld is zes keer zo groot; de grondlaag renderen we op halve resolutie
+  // De wereld is tien keer zo groot; de grondlaag renderen we op halve resolutie
   // zodat het geheugengebruik en de laadtijd in de browser behapstbaar blijven.
   canvas.width = Math.ceil(WORLD_W * GROUND_SCALE);
   canvas.height = Math.ceil(WORLD_H * GROUND_SCALE);
