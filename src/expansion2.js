@@ -317,9 +317,9 @@ export const expansion2Props = [
 
   /* --- Zuidkaai: vuurtoren en strand --- */
   ep('lighthouse', 4610, 4365, { r: 38 }, circle(38)),
-  ep('beachset', 4645, 4310, { color: '#ff7b5a' }),
-  ep('beachset', 4670, 4430, { color: '#3ba7a3' }),
-  ep('bench', 4560, 4410, { angle: 0, color: '#c98d55' }, circle(9))
+  ep('beachset', 4560, 4420, { color: '#ff7b5a' }),
+  ep('beachset', 4470, 4414, { color: '#3ba7a3' }),
+  ep('bench', 4560, 4372, { angle: 0, color: '#c98d55' }, circle(9))
 ];
 
 /* ------------------------------------------------------------------ */

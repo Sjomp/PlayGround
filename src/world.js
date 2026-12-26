@@ -473,7 +473,11 @@ export function buildWorldBase() {
     { type: 'sail', x: 2148, y: 2552, angle: 0.35, hull: '#fff3df', stripe: '#e85f4a' },
     { type: 'row', x: 2470, y: 2690, angle: -0.45, hull: '#e2a45f', stripe: '#8f5c34' },
     { type: 'fishing', x: 2604, y: 2492, angle: 2.65, hull: '#f4ebd8', stripe: '#3a87a8' },
-    { type: 'row', x: 2428, y: 1812, angle: 2.5, hull: '#d99a58', stripe: '#8f5c34' }
+    { type: 'row', x: 2428, y: 1812, angle: 2.5, hull: '#d99a58', stripe: '#8f5c34' },
+    // Boten voor de kust van Zuidkaai
+    { type: 'fishing', x: 4520, y: 4468, angle: 2.95, hull: '#f1e4c8', stripe: '#e85f4a' },
+    { type: 'row', x: 4320, y: 4470, angle: -0.25, hull: '#d99a58', stripe: '#8f5c34' },
+    { type: 'sail', x: 4640, y: 4462, angle: 2.7, hull: '#fff3df', stripe: '#3a87a8' }
   ];
 
   /* ---------------- Trees, bushes, rocks, lamps ---------------- */
@@ -580,8 +584,8 @@ export function buildWorldBase() {
   scatter([1560, 3610, 2940, 4250], 30, ['willow', 'oak', 'willow', 'birch', 'blossom'], 0.84, 1.1, { seed: 163 });
   scatter([3040, 3610, 4440, 3900], 12, ['poplar', 'oak', 'birch', 'blossom'], 0.82, 1.05, { seed: 167 });
   scatter([3040, 4050, 4460, 4250], 7, ['poplar', 'blossom', 'birch', 'oak'], 0.84, 1.04, { seed: 191 });
-  scatter([3060, 4310, 4460, 4470], 8, ['poplar', 'willow', 'birch'], 0.8, 1.04, { seed: 173 });
-  scatter([4480, 4310, 4700, 4480], 4, ['poplar', 'pine', 'birch'], 0.8, 0.98, { seed: 179 });
+  scatter([3060, 4296, 4410, 4392], 5, ['poplar', 'willow', 'birch'], 0.8, 1.02, { seed: 173 });
+  scatter([4350, 4290, 4570, 4380], 3, ['poplar', 'pine', 'birch'], 0.8, 0.98, { seed: 179 });
 
   // Orchard rows
   const orchardCols = [804, 894, 984, 1074, 1164, 1254, 1344, 1434];
@@ -607,7 +611,7 @@ export function buildWorldBase() {
     [[3060, 60, 3860, 430], 7, 0.3], [[1572, 2230, 2940, 2960], 14, 0.55], [[50, 2250, 1400, 2960], 10, 0.35],
     [[3015, 2240, 3950, 2960], 9, 0.25], [[4030, 1780, 4600, 2980], 10, 0.45],
     [[3060, 3020, 4590, 3500], 15, 0.5], [[50, 3020, 1450, 3500], 11, 0.45],
-    [[50, 3640, 1440, 4480], 15, 0.6], [[1560, 3620, 2940, 4260], 20, 0.45], [[3040, 3620, 4450, 4470], 18, 0.5]
+    [[50, 3640, 1440, 4480], 15, 0.6], [[1560, 3620, 2940, 4260], 20, 0.45], [[3040, 3620, 4450, 4360], 15, 0.5]
   ];
   for (const [region, count, bloomChance] of bushRegions) {
     let placed = 0, tries = 0;
@@ -633,7 +637,7 @@ export function buildWorldBase() {
     [1938, 2748, 0.75], [2780, 2900, 0.9],
     [4300, 1840, 0.9], [4610, 2560, 0.8], [4650, 2240, 0.75], [4300, 3100, 0.9],
     [3320, 3300, 0.7], [870, 3120, 0.8],
-    [1680, 3850, 0.8], [2740, 4090, 0.9], [2640, 3690, 0.7], [4520, 4420, 0.9], [3300, 3640, 0.8], [4090, 4390, 0.75]
+    [1680, 3850, 0.8], [2740, 4090, 0.9], [2640, 3690, 0.7], [4510, 4360, 0.85], [3300, 3640, 0.8], [4040, 4380, 0.75]
   ];
   for (const [x, y, s] of rockSpots) tryRock(x, y, s, { ignoreReserved: false });
 

@@ -1819,6 +1819,21 @@ function drawBigMap() {
   g.strokeRect(wx0 + 3, wy0 + 3, wx1 - wx0 - 6, wy1 - wy0 - 6);
   g.restore();
 
+  // In overzichtszicht zijn de zonebeschrijvingen te klein; toon daar de
+  // namen van de grote streken als leesbare schildjes, zodat ook de nieuwe
+  // werelddelen meteen herkenbaar zijn.
+  if (mapState.zoom < 1.5) {
+    const regions = [
+      ['Heuvelkling', 1140, 430], ['Appeldorp', 420, 3200], ['Duinstad Zonnekust', 4395, 2430],
+      ['Bollenvallei', 640, 4120], ['Wilgenmeer', 2250, 3960], ['Zuidkaai', 4090, 4120]
+    ];
+    for (const [label, bx, by] of regions) {
+      const rx = sx(bx * S), ry = sy(by * S);
+      if (rx < -80 || rx > cw + 80 || ry < -30 || ry > ch + 30) continue;
+      mapPill(g, rx, ry, label, { size: 10, bg: 'rgba(18,44,42,.78)', border: 'rgba(255,244,220,.6)' });
+    }
+  }
+
   // Zone names fade in once zoomed in a little.
   if (mapState.zoom >= 1.5) {
     g.save();
