@@ -80,6 +80,23 @@ try {
     const page = await context.newPage().catch(transient)
     page.setDefaultTimeout(30000)
     const failures = []
+    const cacheTag = `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    let cacheSeq = 0
+    // Preview CDNs may keep old module/CSS variants for hours after a new
+    // deployment. Cache-bust subresources at capture time while preserving the
+    // exact document URL under test.
+    await page.route('**/*', async (route) => {
+      const request = route.request()
+      try {
+        const target = new URL(request.url())
+        if (request.method() === 'GET' && target.origin === new URL(url).origin && request.resourceType() !== 'document') {
+          target.searchParams.set('__capture', `${cacheTag}-${++cacheSeq}`)
+          await route.continue({ url: target.href })
+          return
+        }
+      } catch { /* fall through to the original request */ }
+      await route.continue()
+    })
     page.on('pageerror', (error) => {
       console.error(`[capture] ${view.name} pageerror: ${error.message}`)
       failures.push(`pageerror: ${error.message}`)
