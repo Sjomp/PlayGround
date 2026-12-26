@@ -4,7 +4,7 @@
 import {
   TAU, PI, clamp, lerp, smoothstep, formatTime, roundRectPath, angleLerp
 } from './utils.js';
-import { jobs, collectibleDefs, depots, zones, buildingFront } from './data.js';
+import { jobs as baseJobs, collectibleDefs, depots, zones, buildingFront } from './data.js';
 import {
   buildWorld, buildSolidGrid, circleHitsSolid, WORLD_W, WORLD_H, WORLD_SCALE
 } from './world.js';
@@ -24,6 +24,9 @@ const ctx = canvas.getContext('2d');
 const body = document.body;
 const audio = new GameAudio();
 const S = WORLD_SCALE;
+// Job definitions in data.js are authored in base-valley coordinates; the
+// playable world (and all targets/markers) use the scaled valley.
+const jobs = baseJobs.map((j) => ({ ...j, target: [j.target[0] * S, j.target[1] * S] }));
 
 /* ------------------------------------------------------------------ */
 /*  Persistent state                                                   */
@@ -1696,7 +1699,6 @@ function drawMinimap() {
 /*  Enlarged map (zoom, pan, inspect markers)                           */
 /* ------------------------------------------------------------------ */
 
-const MAP_MIN_ZOOM = 1;
 const MAP_MAX_ZOOM = 4.5;
 const MAP_DEFAULT_READOUT = 'Klik op een depot, doel of pakketje voor info · sleep om te verschuiven';
 const mapState = {
@@ -1707,24 +1709,29 @@ const mapState = {
 
 function mapMetrics() {
   const mc = $('map-canvas');
-  if (!mc) return { mc: null, cw: 1, ch: 1, dpr: 1, fit: 1, scale: 1 };
+  if (!mc) return { mc: null, cw: 1, ch: 1, dpr: 1, fit: 1, minZoom: 0.5, scale: 1 };
   const cw = Math.max(1, Math.round(mc.clientWidth || 640));
   const ch = Math.max(1, Math.round(mc.clientHeight || 480));
   const dpr = Math.min(2, view.dpr || 1);
   const bw = Math.round(cw * dpr), bh = Math.round(ch * dpr);
   if (mc.width !== bw) mc.width = bw;
   if (mc.height !== bh) mc.height = bh;
-  const fit = Math.min(cw / WORLD_W, ch / WORLD_H);
-  return { mc, cw, ch, dpr, fit, scale: fit * mapState.zoom };
+  // Cover the viewport with the map at 100%; zooming out below 100% (down to
+  // the contain scale) still lets players see the entire valley at once.
+  const cover = Math.max(cw / WORLD_W, ch / WORLD_H);
+  const contain = Math.min(cw / WORLD_W, ch / WORLD_H);
+  const fit = cover;
+  return { mc, cw, ch, dpr, fit, minZoom: Math.min(1, contain / cover), scale: fit * mapState.zoom };
 }
 
 function clampMapView() {
   const m = mapMetrics();
-  mapState.zoom = clamp(mapState.zoom, MAP_MIN_ZOOM, MAP_MAX_ZOOM);
+  mapState.zoom = clamp(mapState.zoom, m.minZoom, MAP_MAX_ZOOM);
   m.scale = m.fit * mapState.zoom;
   const vw = m.cw / m.scale, vh = m.ch / m.scale;
-  mapState.cx = vw * 2 >= WORLD_W ? WORLD_W / 2 : clamp(mapState.cx, vw / 2, WORLD_W - vw / 2);
-  mapState.cy = vh * 2 >= WORLD_H ? WORLD_H / 2 : clamp(mapState.cy, vh / 2, WORLD_H - vh / 2);
+  // vw/vh are the full visible world span (not half-extents).
+  mapState.cx = vw >= WORLD_W ? WORLD_W / 2 : clamp(mapState.cx, vw / 2, WORLD_W - vw / 2);
+  mapState.cy = vh >= WORLD_H ? WORLD_H / 2 : clamp(mapState.cy, vh / 2, WORLD_H - vh / 2);
   return m;
 }
 
@@ -1745,7 +1752,7 @@ function zoomMap(factor, px = null, py = null) {
   const ay = py == null ? m.ch / 2 : py;
   const wx = mapState.cx + (ax - m.cw / 2) / m.scale;
   const wy = mapState.cy + (ay - m.ch / 2) / m.scale;
-  mapState.zoom = clamp(mapState.zoom * factor, MAP_MIN_ZOOM, MAP_MAX_ZOOM);
+  mapState.zoom = clamp(mapState.zoom * factor, m.minZoom, MAP_MAX_ZOOM);
   const scale = m.fit * mapState.zoom;
   mapState.cx = wx - (ax - m.cw / 2) / scale;
   mapState.cy = wy - (ay - m.ch / 2) / scale;
@@ -2049,7 +2056,7 @@ function setupMapControls() {
       const pts = [...mapState.pointers.values()];
       const m = clampMapView();
       const d = Math.max(12, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
-      mapState.zoom = clamp(mapState.pinch.zoom0 * (d / mapState.pinch.d0), MAP_MIN_ZOOM, MAP_MAX_ZOOM);
+      mapState.zoom = clamp(mapState.pinch.zoom0 * (d / mapState.pinch.d0), m.minZoom, MAP_MAX_ZOOM);
       const scale = m.fit * mapState.zoom;
       const midX = (pts[0].x + pts[1].x) / 2, midY = (pts[0].y + pts[1].y) / 2;
       mapState.cx = mapState.pinch.wx - (midX - m.cw / 2) / scale;
@@ -2732,7 +2739,7 @@ function bindUI() {
   $('map-zoom-out').addEventListener('click', () => { zoomMap(1 / 1.35); audio.sfx('click'); });
   $('map-center').addEventListener('click', () => {
     if (G.modalOpen !== 'modal-map') return;
-    focusMapOnActor(Math.max(1.55, mapState.zoom));
+    focusMapOnActor(Math.max(2.2, mapState.zoom));
     updateMapReadout(null);
     drawBigMap();
     audio.sfx('click');
@@ -2939,7 +2946,8 @@ async function boot() {
     get floor() { return floor; },
     get view() { return view; },
     get staticItems() { return staticItems; },
-    get traffic() { return traffic; }
+    get traffic() { return traffic; },
+    get mapState() { return mapState; }
   };
 
   if (pendingStart) {
