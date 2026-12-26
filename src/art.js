@@ -618,7 +618,7 @@ export function drawVehicle(g, v, time = 0) {
   }
 
   if (isHero) {
-    // -------- Hero delivery truck: cargo box + cream cab --------
+    // -------- Hero truck: cargo box + cream cab --------
     // cargo box (rear, from -L to 8)
     const boxBack = -L, boxFront = 10;
     const boxGrad = g.createLinearGradient(0, -W, 0, W);
