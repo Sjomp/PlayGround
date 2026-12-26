@@ -178,7 +178,7 @@ body.playing #hud { opacity: 1; visibility: visible; }
 }
 #minimap-wrap:hover { transform: translateY(-1px); box-shadow: 0 12px 28px rgba(10, 40, 36, .24), inset 0 1px 0 rgba(255, 255, 255, .75); }
 #minimap-wrap:active { transform: scale(.975); }
-#minimap { display: block; width: 178px; height: 133px; border-radius: 12px; background: #bfd6b5; }
+#minimap { display: block; width: 204px; height: 153px; border-radius: 12px; background: #bfd6b5; }
 #minimap-label { display: block; text-align: center; font-family: var(--font-ui); font-weight: 600; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: rgba(31, 60, 58, .62); padding-top: 2px; }
 .minimap-expand {
   position: absolute; top: 9px; right: 9px; width: 23px; height: 23px; border-radius: 8px;
@@ -566,10 +566,13 @@ body.playing #title-overlay { opacity: 0; visibility: hidden; pointer-events: no
    Enlarged map
    ========================================================================== */
 
+/* De kaart vult vrijwel het hele venster: zo voelt de tienvoudige vallei
+   ook echt groot aan en blijft er ruimte over om in te zoomen en te pannen. */
+#modal-map { padding: calc(8px + var(--safe-t)) 8px calc(8px + var(--safe-b)); }
 .map-card {
-  width: min(980px, 100%); height: min(88dvh, 800px); max-height: calc(100dvh - 32px - var(--safe-t) - var(--safe-b));
-  padding: 20px 22px 16px; border-radius: 28px; overflow: hidden;
-  display: flex; flex-direction: column; gap: 10px;
+  width: min(1380px, 100%); height: min(95dvh, 980px); max-height: calc(100dvh - 16px - var(--safe-t) - var(--safe-b));
+  padding: 14px 16px 10px; border-radius: 22px; overflow: hidden;
+  display: flex; flex-direction: column; gap: 7px;
 }
 .map-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-right: 42px; }
 .map-head h2 { margin: 2px 0 0; font-size: clamp(21px, 2.7vw, 28px); }
@@ -826,7 +829,8 @@ body.touch-ui #dialogue { width: min(620px, calc(100vw - 20px)); }
   .route-card { flex-direction: column; align-items: stretch; gap: 7px; }
   .route-stats { justify-content: flex-start; }
   .route-stat { flex: 1; }
-  .map-card { padding: 16px 14px 12px; gap: 8px; height: min(92dvh, 800px); border-radius: 24px; }
+  .map-card { padding: 10px 10px 8px; gap: 6px; height: min(96dvh, 900px); border-radius: 18px; }
+  .map-head h2 { font-size: clamp(19px, 5vw, 24px); }
   .map-head { padding-right: 38px; }
   .map-head .modal-kicker { font-size: 10px; letter-spacing: .12em; }
   .map-close { top: 10px; right: 10px; width: 34px; height: 34px; }
@@ -901,7 +905,7 @@ body.touch-ui #dialogue { width: min(620px, calc(100vw - 20px)); }
   .dlg-foot { font-size: 9.5px; }
   .modal-card { padding: 20px 20px 18px; }
   .modal-card h2 { font-size: 22px; margin-bottom: 6px; }
-  .map-card { padding: 11px 14px 9px; gap: 6px; height: min(92dvh, 560px); max-height: calc(100dvh - 12px); border-radius: 20px; }
+  .map-card { padding: 7px 10px 7px; gap: 4px; height: min(96dvh, 560px); max-height: calc(100dvh - 8px); border-radius: 16px; }
   .map-head h2 { font-size: 18px; margin: 0; }
   .map-head .modal-kicker { font-size: 9px; }
   .map-close { top: 8px; right: 8px; width: 32px; height: 32px; font-size: 19px; }

@@ -5,13 +5,19 @@ import {
   expansionRoads, expansionLoops, expansionWater, expansionPaved, expansionPaths,
   expansionBuildings, expansionNpcs, expansionSigns, expansionZones
 } from './expansion.js';
+import {
+  expansion2Roads, expansion2Loops, expansion2Water, expansion2Paved, expansion2Paths, expansion2Fields,
+  expansion2Buildings, expansion2Npcs, expansion2Signs, expansion2Zones
+} from './expansion2.js';
 
 export const BASE_W = 4800;
-export const BASE_H = 3600;
-// De hele vallei is tien keer zo groot in oppervlakte: elke as wordt met √10 (~3,16) vermenigvuldigd.
+// De zuidelijke uitbreiding voegt 900 ontwerpeenheden land toe onder de oude vallei.
+export const BASE_H = 4500;
+// De vallei is minstens tien keer zo groot in oppervlakte: elke as wordt met √10 (~3,16) vermenigvuldigd.
+// Met de zuidelijke streken erbij is de speelbare wereld 12,5× de oorspronkelijke oppervlakte.
 export const WORLD_SCALE = Math.sqrt(10);
 export const WORLD_W = Math.round(BASE_W * WORLD_SCALE); // 15179
-export const WORLD_H = Math.round(BASE_H * WORLD_SCALE); // 11384
+export const WORLD_H = Math.round(BASE_H * WORLD_SCALE); // 14230
 export const ROAD_W = 116;
 export const EXT_W = 92;
 
@@ -43,7 +49,8 @@ export const roadsRaw = [
   // Scenic dead-end extensions
   { id: 'Hwest', a: [700, 1300], b: [160, 1300], w: 92, sidewalk: false, trimA: 66, trimB: 26, ext: true },
   { id: 'Bnorth', a: [1500, 600], b: [1500, 148], w: 92, sidewalk: false, trimA: 66, trimB: 22, ext: true },
-  ...expansionRoads
+  ...expansionRoads,
+  ...expansion2Roads
 ];
 
 // Traffic loops are clockwise rounded rectangles. Inset 24 from the centre line.
@@ -54,7 +61,8 @@ export const loopSpecs = [
   { id: 'harbor', x0: 3024, y0: 524, x1: 3676, y1: 1276, r: 38, seed: [3310, 1276], count: 5, kinds: ['truck', 'car', 'van', 'hatch', 'car'] },
   { id: 'lake', x0: 1524, y0: 2224, x1: 2976, y1: 3376, r: 38, seed: [1820, 3376], count: 6, kinds: ['van', 'car', 'hatch', 'pickup', 'truck', 'car'] },
   { id: 'coast', x0: 3024, y0: 1924, x1: 4476, y1: 3376, r: 38, seed: [3260, 3376], count: 7, kinds: ['car', 'truck', 'van', 'hatch', 'pickup', 'car', 'bus'] },
-  ...expansionLoops
+  ...expansionLoops,
+  ...expansion2Loops
 ];
 
 export const waterShapes = [
@@ -69,9 +77,16 @@ export const waterShapes = [
     [3934, 1000], [3876, 1148], [3866, 1320], [3924, 1500], [4008, 1636], [4190, 1722],
     [4460, 1768], [4650, 1870], [4700, 2030], [4712, 2210], [4702, 2440], [4714, 2700],
     [4726, 2950], [4712, 3200], [4722, 3400], [4728, 3600],
+    // Zuidkaai: de kust buigt naar het zuiden en westen, met een kaap bij de vuurtoren.
+    [4716, 3710], [4708, 3830], [4714, 3960], [4706, 4090], [4696, 4200], [4680, 4280],
+    [4660, 4360], [4648, 4408], [4620, 4430], [4580, 4436], [4520, 4424], [4440, 4418],
+    [4350, 4430], [4240, 4424], [4120, 4440], [3990, 4432], [3860, 4446], [3720, 4438],
+    [3580, 4450], [3440, 4442], [3300, 4454], [3180, 4448], [3060, 4460], [2950, 4472],
+    [2950, BASE_H],
     [BASE_W, BASE_H], [BASE_W, 70]
   ] },
-  ...expansionWater
+  ...expansionWater,
+  ...expansion2Water
 ];
 
 // Piers and docks are local structures: their anchor scales with the world,
@@ -97,7 +112,8 @@ export const pavedAreas = [
   { id: 'yardHaven', type: 'asphalt', x: 3482, y: 1758, w: 232, h: 86, r: 10 },
   { id: 'yardMeerzicht', type: 'asphalt', x: 2002, y: 3286, w: 232, h: 58, r: 10 },
   { id: 'yardZonnekust', type: 'asphalt', x: 3462, y: 3286, w: 232, h: 58, r: 10 },
-  ...expansionPaved
+  ...expansionPaved,
+  ...expansion2Paved
 ];
 
 // Dirt trails, gravel lanes and yard surfaces (not paved, just visual)
@@ -136,7 +152,8 @@ export const paths = [
   { pts: [[4196, 3148], [4320, 3180], [4450, 3120], [4560, 3140], [4620, 3220]], w: 32 },
   // Meerzicht depot path to the lake boulevard
   { pts: [[2234, 3312], [2340, 3310], [2440, 3344], [2520, 3378]], w: 30 },
-  ...expansionPaths
+  ...expansionPaths,
+  ...expansion2Paths
 ];
 
 export const buildings = [
@@ -168,7 +185,8 @@ export const buildings = [
   { id: 'depotMeerzicht', kind: 'depot', name: 'Wegwijs Depot Meerzicht', x: 2040, y: 3160, w: 148, h: 108, roof: '#2f8a80', roof2: '#246c64', wall: '#fff0d8', accent: '#ffd166', awning: ['#2f8a80', '#fff3df'], icon: 'truck', windowGlow: true },
   { id: 'depotZonnekust', kind: 'depot', name: 'Wegwijs Depot Zonnekust', x: 3500, y: 3160, w: 148, h: 108, roof: '#d98b3d', roof2: '#b56f2b', wall: '#fff1dc', accent: '#ffd45c', awning: ['#d98b3d', '#fff3df'], icon: 'truck', windowGlow: true },
   { id: 'strandpaviljoen', kind: 'kiosk', name: 'Strandpaviljoen Zonnekust', x: 4050, y: 3040, w: 132, h: 94, roof: '#e07a52', roof2: '#bd5f3d', wall: '#fff2dc', accent: '#ffd166', awning: ['#e07a52', '#fff7ea'], icon: 'icecream', windowGlow: true },
-  ...expansionBuildings
+  ...expansionBuildings,
+  ...expansion2Buildings
 ];
 
 export const depots = [
@@ -349,7 +367,8 @@ export const npcDefs = [
     look: { jacket: '#3f5d82', pants: '#2f3f57', skin: '#efbf9b', hair: '#e6e1d7', hatKind: 'beanie', hatColor: '#f3bf3f', shirt: '#f7ecd4', beard: '#ebe6dc' },
     talk: () => ['De lamp draait elke avond trouw haar rondjes.', 'Vanaf de pier heb je het mooiste uitzicht op de baai. Vooral bij zonsondergang.']
   },
-  ...expansionNpcs
+  ...expansionNpcs,
+  ...expansion2Npcs
 ];
 
 export const signDefs = [
@@ -368,7 +387,8 @@ export const signDefs = [
   { x: 1974, y: 3296, label: 'Depot Meerzicht', title: 'Wegwijs Depot Meerzicht', text: 'Aan de zuidelijke meerkust. Via de boulevard rijd je zo naar het Kersenpark, de haven of het Marktplein.' },
   { x: 3440, y: 3296, label: 'Depot Zonnekust', title: 'Wegwijs Depot Zonnekust', text: 'Het zonnigste depot van de vallei. Volg de kustweg noordwaarts of neem de lange route voor een goede vergoeding.' },
   { x: 4392, y: 3284, label: 'Zonnekust', title: 'Zonnekust', text: 'Zee, zand en zonnebloemen. Volg de kustweg langs de lavendelvelden naar het strandpaviljoen en de baai.' },
-  ...expansionSigns
+  ...expansionSigns,
+  ...expansion2Signs
 ];
 
 export const zones = [
@@ -387,7 +407,8 @@ export const zones = [
   { id: 'lavender', name: 'Lavendelvelden', x0: 3000, y0: 2250, x1: 4000, y1: 3000 },
   { id: 'zeedijk', name: 'Zonnekust · Zeedijk', x0: 3000, y0: 1850, x1: 3990, y1: 3000 },
   { id: 'zonnekust', name: 'Zonnekust', x0: 3000, y0: 3000, x1: 4800, y1: 3600 },
-  ...expansionZones
+  ...expansionZones,
+  ...expansion2Zones
 ];
 
 export const zoneForPoint = (x, y) => {

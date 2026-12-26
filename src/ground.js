@@ -68,6 +68,12 @@ function drawBase(g, world) {
   sblob(g, 4300, 2380, 260, 360, 'rgba(224,206,170,0.42)');   // Duinstad Zonnekust
   sblob(g, 4413, 2165, 66, 100, 'rgba(122,182,110,0.5)');     // Duinpark
 
+  // Zuidelijke uitbreiding: eigen kleurwaaiers voor de drie nieuwe streken
+  sblob(g, 750, 4070, 760, 480, 'rgba(246,212,132,0.34)');   // Bollenvallei
+  sblob(g, 2250, 3980, 780, 470, 'rgba(112,182,138,0.38)');  // Wilgenmeer
+  sblob(g, 3800, 3990, 820, 480, 'rgba(228,204,158,0.36)');  // Zuidkaai
+  sblob(g, 4580, 4370, 260, 170, 'rgba(236,212,160,0.32)');  // Vuurtorenpunt
+
   const rng = mulberry32(5511);
   for (let i = 0; i < 380; i++) {
     const x = rng() * WORLD_W, y = rng() * WORLD_H;
@@ -719,6 +725,14 @@ function drawWater(g, world, rng) {
       g.lineCap = 'round';
       g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + len / 2, y - 3, x + len, y); g.stroke();
     }
+    // Golven langs de zuidkust bij Zuidkaai.
+    for (let i = 0; i < 170; i++) {
+      const x = 2960 * S + rng() * (1850 * S), y = 3600 * S + rng() * (900 * S), len = 18 + rng() * 42;
+      g.strokeStyle = `rgba(232,252,255,${0.12 + rng() * 0.22})`;
+      g.lineWidth = 2;
+      g.lineCap = 'round';
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + len / 2, y - 3, x + len, y); g.stroke();
+    }
     g.restore();
     // foam at the shoreline
     g.save();
@@ -731,8 +745,14 @@ function drawWater(g, world, rng) {
       const t = 0.03 + rng() * 0.94;
       const seg = Math.min(shoreCount - 2, Math.floor(t * (shoreCount - 1)));
       const u = t * (shoreCount - 1) - seg;
-      const px = lerp(ocean.pts[seg][0], ocean.pts[seg + 1][0], u) - 24 - rng() * 22;
-      const py = lerp(ocean.pts[seg][1], ocean.pts[seg + 1][1], u) + (rng() - 0.5) * 20;
+      const ax = ocean.pts[seg][0], ay = ocean.pts[seg][1];
+      const bx = ocean.pts[seg + 1][0], by = ocean.pts[seg + 1][1];
+      const sl = Math.hypot(bx - ax, by - ay) || 1;
+      // Landzijde ligt links van de kustrichting (van noord naar zuid, dan westwaarts).
+      const nx = -(by - ay) / sl, ny = (bx - ax) / sl;
+      const off = 12 + rng() * 18;
+      const px = lerp(ax, bx, u) + nx * off + (rng() - 0.5) * 8;
+      const py = lerp(ay, by, u) + ny * off + (rng() - 0.5) * 8;
       fillEllipse(g, px, py, 2.6, 1.7, pick(rng, ['#fff3e2', '#f7d9c4', '#fff8ea']), rng() * 2);
       fillEllipse(g, px, py, 1, 0.7, 'rgba(190,148,110,.12)');
     }

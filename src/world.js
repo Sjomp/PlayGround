@@ -7,6 +7,7 @@ import {
   buildings, buildingFront, depots, jobs, collectibleDefs, npcDefs, signDefs, zones, zoneForPoint, pierDefs
 } from './data.js';
 import { expansionFields, expansionProps } from './expansion.js';
+import { expansion2Fields, expansion2Props } from './expansion2.js';
 
 export { WORLD_W, WORLD_H, WORLD_SCALE, BASE_W, BASE_H, zoneForPoint };
 
@@ -207,7 +208,8 @@ export function buildWorldBase() {
     { type: 'sunflower', x: 2440, y: 100, w: 480, h: 330 },
     { type: 'lavender', x: 3220, y: 2310, w: 700, h: 600 },
     { type: 'tulips', x: 2660, y: 790, w: 165, h: 160, round: true },
-    ...expansionFields.map((f) => ({ ...f }))
+    ...expansionFields.map((f) => ({ ...f })),
+    ...expansion2Fields.map((f) => ({ ...f }))
   ];
 
   // Pasture fence with an opening at the top
@@ -390,6 +392,20 @@ export function buildWorldBase() {
     }
   }
 
+  /* ---------------- Zuidelijke uitbreiding: meubilair in de nieuwe streken ---------------- */
+  for (const ep of expansion2Props) {
+    P(ep.type, ep.x, ep.y, { ...ep.extra });
+    if (!ep.solid) continue;
+    if (ep.solid.r !== undefined) {
+      addCircle(ep.x, ep.y, ep.solid.r, 'prop:' + ep.type);
+    } else if (ep.solid.w !== undefined) {
+      addRect(ep.x - ep.solid.w / 2, ep.y - ep.solid.h / 2, ep.solid.w, ep.solid.h, 'prop:' + ep.type);
+    }
+    if (ep.type !== 'flowerbed' && ep.type !== 'hydrant') {
+      reserved(ep.x, ep.y, 44, 44);
+    }
+  }
+
   // --- Signs ---
   for (const s of signDefs) {
     const sign = { ...s, type: 'sign' };
@@ -444,7 +460,9 @@ export function buildWorldBase() {
     { cx: 2390, cy: 1842, rx: 52, ry: 24, speed: -0.19, phase: 2.0, variant: 1 },
     { cx: 2438, cy: 1726, rx: 36, ry: 18, speed: 0.26, phase: 4.1, variant: 2 },
     { cx: 2190, cy: 2570, rx: 95, ry: 34, speed: 0.12, phase: 1.0, variant: 0 },
-    { cx: 2500, cy: 2700, rx: 82, ry: 30, speed: -0.14, phase: 3.2, variant: 1 }
+    { cx: 2500, cy: 2700, rx: 82, ry: 30, speed: -0.14, phase: 3.2, variant: 1 },
+    { cx: 2135, cy: 3975, rx: 68, ry: 24, speed: 0.16, phase: 0.7, variant: 0 },
+    { cx: 2380, cy: 3945, rx: 58, ry: 28, speed: -0.18, phase: 2.9, variant: 1 }
   ];
   for (const d of ducks) world.animals.push({ type: 'duck', kind: 'duck', ...d, x: d.cx + d.rx, y: d.cy });
 
@@ -455,7 +473,11 @@ export function buildWorldBase() {
     { type: 'sail', x: 2148, y: 2552, angle: 0.35, hull: '#fff3df', stripe: '#e85f4a' },
     { type: 'row', x: 2470, y: 2690, angle: -0.45, hull: '#e2a45f', stripe: '#8f5c34' },
     { type: 'fishing', x: 2604, y: 2492, angle: 2.65, hull: '#f4ebd8', stripe: '#3a87a8' },
-    { type: 'row', x: 2428, y: 1812, angle: 2.5, hull: '#d99a58', stripe: '#8f5c34' }
+    { type: 'row', x: 2428, y: 1812, angle: 2.5, hull: '#d99a58', stripe: '#8f5c34' },
+    // Boten voor de kust van Zuidkaai
+    { type: 'fishing', x: 4520, y: 4468, angle: 2.95, hull: '#f1e4c8', stripe: '#e85f4a' },
+    { type: 'row', x: 4320, y: 4470, angle: -0.25, hull: '#d99a58', stripe: '#8f5c34' },
+    { type: 'sail', x: 4640, y: 4462, angle: 2.7, hull: '#fff3df', stripe: '#3a87a8' }
   ];
 
   /* ---------------- Trees, bushes, rocks, lamps ---------------- */
@@ -555,6 +577,16 @@ export function buildWorldBase() {
   scatter([3060, 3010, 4590, 3500], 34, ['poplar', 'oak', 'birch', 'willow', 'poplar', 'blossom'], 0.82, 1.1, { seed: 127 });
   scatter([50, 3010, 1460, 3510], 26, ['oak', 'birch', 'willow', 'oak'], 0.84, 1.12, { seed: 131 });
 
+  // Zuidelijke uitbreiding: bomen rond Bollenvallei, Wilgenmeer en Zuidkaai
+  scatter([50, 3625, 1440, 3890], 15, ['oak', 'birch', 'willow', 'blossom'], 0.82, 1.06, { seed: 151 });
+  scatter([330, 4050, 1470, 4250], 7, ['blossom', 'willow', 'birch', 'oak'], 0.84, 1.05, { seed: 181 });
+  scatter([40, 4320, 1440, 4480], 9, ['willow', 'oak', 'blossom', 'birch'], 0.82, 1.06, { seed: 157 });
+  scatter([1560, 3610, 2940, 4250], 30, ['willow', 'oak', 'willow', 'birch', 'blossom'], 0.84, 1.1, { seed: 163 });
+  scatter([3040, 3610, 4440, 3900], 12, ['poplar', 'oak', 'birch', 'blossom'], 0.82, 1.05, { seed: 167 });
+  scatter([3040, 4050, 4460, 4250], 7, ['poplar', 'blossom', 'birch', 'oak'], 0.84, 1.04, { seed: 191 });
+  scatter([3060, 4296, 4410, 4392], 5, ['poplar', 'willow', 'birch'], 0.8, 1.02, { seed: 173 });
+  scatter([4350, 4290, 4570, 4380], 3, ['poplar', 'pine', 'birch'], 0.8, 0.98, { seed: 179 });
+
   // Orchard rows
   const orchardCols = [804, 894, 984, 1074, 1164, 1254, 1344, 1434];
   const orchardRows = [2470, 2560, 2820, 2902, 2984, 3066, 3148];
@@ -578,7 +610,8 @@ export function buildWorldBase() {
     [[1580, 1380, 2940, 2120], 18, 0.55], [[760, 1370, 1440, 2120], 15, 0.6], [[760, 60, 2940, 550], 14, 0.4],
     [[3060, 60, 3860, 430], 7, 0.3], [[1572, 2230, 2940, 2960], 14, 0.55], [[50, 2250, 1400, 2960], 10, 0.35],
     [[3015, 2240, 3950, 2960], 9, 0.25], [[4030, 1780, 4600, 2980], 10, 0.45],
-    [[3060, 3020, 4590, 3500], 15, 0.5], [[50, 3020, 1450, 3500], 11, 0.45]
+    [[3060, 3020, 4590, 3500], 15, 0.5], [[50, 3020, 1450, 3500], 11, 0.45],
+    [[50, 3640, 1440, 4480], 15, 0.6], [[1560, 3620, 2940, 4260], 20, 0.45], [[3040, 3620, 4450, 4360], 15, 0.5]
   ];
   for (const [region, count, bloomChance] of bushRegions) {
     let placed = 0, tries = 0;
@@ -603,7 +636,8 @@ export function buildWorldBase() {
     [860, 2160, 0.8], [1380, 1460, 0.65], [3048, 2428, 0.9], [3660, 2262, 1.0],
     [1938, 2748, 0.75], [2780, 2900, 0.9],
     [4300, 1840, 0.9], [4610, 2560, 0.8], [4650, 2240, 0.75], [4300, 3100, 0.9],
-    [3320, 3300, 0.7], [870, 3120, 0.8]
+    [3320, 3300, 0.7], [870, 3120, 0.8],
+    [1680, 3850, 0.8], [2740, 4090, 0.9], [2640, 3690, 0.7], [4510, 4360, 0.85], [3300, 3640, 0.8], [4040, 4380, 0.75]
   ];
   for (const [x, y, s] of rockSpots) tryRock(x, y, s, { ignoreReserved: false });
 
@@ -665,7 +699,7 @@ export function buildWorldBase() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  World scaling (area x10: every axis x sqrt(10) ~ 3.16)            */
+/*  World scaling (area x12.5: every axis x sqrt(10) ~ 3.16)          */
 /* ------------------------------------------------------------------ */
 
 /*
@@ -675,7 +709,8 @@ export function buildWorldBase() {
  * voertuigen, wegbreedte, paden, botsingen en loopafstanden) hun handgemaakte
  * maat houden. Zo blijft de bediening en de beeldtaal precies hetzelfde,
  * maar is er ruim drie keer zoveel afstand en tien keer zoveel land om te
- * doorkruisen, met drie nieuwe kernen: Heuvelkling, Appeldorp en Duinstad.
+ * doorkruisen, met drie nieuwe kernen (Heuvelkling, Appeldorp en Duinstad)
+ * en de zuidelijke streken Bollenvallei, Wilgenmeer en Zuidkaai.
  */
 export function scaleWorld(base) {
   const S = WORLD_SCALE;
