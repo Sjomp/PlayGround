@@ -1057,28 +1057,29 @@ function drawPaved(g, world, rng) {
       }
       softBlob(g, a.x + a.w * 0.45, a.y + a.h * 0.4, a.w * 0.55, a.h * 0.55, 'rgba(255,247,228,0.25)');
 
-      // Sun mosaic around the fountain on the main plaza
+      // Sun mosaic around the fountain on the main plaza. De kramen en het
+      // meubilair houden hun lokale eindbeeldmaat, dus het mozaïek ook.
       if (a.id === 'plaza') {
         const cx = sx(1080), cy = sx(1035);
         for (let i = 0; i < 20; i++) {
           const a0 = (i / 20) * TAU, a1 = ((i + 0.5) / 20) * TAU, a2 = ((i + 1) / 20) * TAU;
           g.beginPath();
-          g.moveTo(cx + Math.cos(a0) * 106 * S, cy + Math.sin(a0) * 106 * S);
-          g.lineTo(cx + Math.cos(a1) * 142 * S, cy + Math.sin(a1) * 142 * S);
-          g.lineTo(cx + Math.cos(a2) * 106 * S, cy + Math.sin(a2) * 106 * S);
+          g.moveTo(cx + Math.cos(a0) * 106, cy + Math.sin(a0) * 106);
+          g.lineTo(cx + Math.cos(a1) * 142, cy + Math.sin(a1) * 142);
+          g.lineTo(cx + Math.cos(a2) * 106, cy + Math.sin(a2) * 106);
           g.closePath();
           g.fillStyle = i % 2 ? 'rgba(222,153,62,.34)' : 'rgba(58,131,132,.25)';
           g.fill();
         }
         for (const [r, col, lw] of [[148, 'rgba(154,105,78,.32)', 4], [104, 'rgba(184,111,82,.6)', 5], [80, 'rgba(255,252,242,.55)', 3]]) {
-          ellipse(g, cx, cy, r * S, r * 0.92 * S);
+          ellipse(g, cx, cy, r, r * 0.92);
           g.strokeStyle = col; g.lineWidth = lw; g.stroke();
         }
-        fillEllipse(g, cx, cy, 100 * S, 92 * S, '#eddfc7');
-        fillEllipse(g, cx, cy, 74 * S, 68 * S, '#e8d8bd');
+        fillEllipse(g, cx, cy, 100, 92, '#eddfc7');
+        fillEllipse(g, cx, cy, 74, 68, '#e8d8bd');
         for (let i = 0; i < 12; i++) {
           const an = (i / 12) * TAU + 0.13;
-          fillEllipse(g, cx + Math.cos(an) * 88 * S, cy + Math.sin(an) * 81 * S, 4.2 * S, 4.2 * S, i % 3 === 0 ? '#c66f53' : '#3d8a8b');
+          fillEllipse(g, cx + Math.cos(an) * 88, cy + Math.sin(an) * 81, 4.2, 4.2, i % 3 === 0 ? '#c66f53' : '#3d8a8b');
         }
       }
       if (quay) {
