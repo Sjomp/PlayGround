@@ -16,6 +16,7 @@ import {
   drawProp, drawTree, drawLamp, drawBoat, drawAnimal
 } from './art.js';
 import { createTraffic } from './traffic.js';
+import { createPedestrianSystem } from './pedestrians.js';
 import { GameAudio } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -30,7 +31,7 @@ const S = WORLD_SCALE;
 
 const view = { w: window.innerWidth, h: window.innerHeight, dpr: 1 };
 let world = null, floor = null, sprites = null, groundCanvas = null, staticItems = [], minimapBg = null;
-let traffic = null, ready = false, pendingStart = false;
+let traffic = null, pedestrianSystem = null, ready = false, pendingStart = false;
 let lastFrame = 0;
 
 const glowCache = {};
@@ -1922,6 +1923,12 @@ function render() {
     if (n.x < wx0 - 70 || n.x > wx1 + 70 || n.y < wy0 - 90 || n.y > wy1 + 70) continue;
     items.push({ kind: 'npc', ref: n, sortY: n.y + 5 });
   }
+  if (pedestrianSystem) {
+    for (const p of pedestrianSystem.peds) {
+      if (p.x < wx0 - 60 || p.x > wx1 + 60 || p.y < wy0 - 80 || p.y > wy1 + 60) continue;
+      items.push({ kind: 'pedestrian', ref: p, sortY: p.y + 5 });
+    }
+  }
   for (const a of world.animals) {
     if (a.x < wx0 - 90 || a.x > wx1 + 90 || a.y < wy0 - 90 || a.y > wy1 + 90) continue;
     const off = a.type === 'duck' ? 2 : (a.type === 'chicken' ? 4 : 9);
@@ -1951,6 +1958,11 @@ function render() {
       case 'lamp': drawLampFast(ctx, r, env.night); break;
       case 'boat': drawBoat(ctx, r, t); break;
       case 'npc': drawPerson(ctx, r.x, r.y, r.angle, { look: r.look, scale: r.scale || 1, time: t }); break;
+      case 'pedestrian':
+        drawPerson(ctx, r.x, r.y, r.angle, {
+          look: r.look, scale: r.scale || 1, walkPhase: r.walkPhase, moving: r.moving, time: t
+        });
+        break;
       case 'animal': drawAnimal(ctx, r, t); break;
       case 'truck':
       case 'traffic': drawVehicle(ctx, r, t); break;
@@ -2087,6 +2099,7 @@ function update(dt) {
   G.env = computeEnv();
 
   if (G.state === 'title') {
+    if (pedestrianSystem) pedestrianSystem.update(dt);
     updateTitle(dt);
     return;
   }
@@ -2129,6 +2142,7 @@ function update(dt) {
       updateFoot(dt, ix, iy);
     }
     updateAnimals(dt);
+    if (pedestrianSystem) pedestrianSystem.update(dt);
     updateZone();
 
     if (traffic) {
@@ -2416,6 +2430,7 @@ async function boot() {
   if (loadingEl) loadingEl.textContent = 'De wegen worden geasfalteerd…';
   await new Promise((r) => setTimeout(r, 30));
   groundCanvas = buildGround(world, floor, sprites, { tiled: isTouchLayout });
+  pedestrianSystem = createPedestrianSystem(world);
   traffic = createTraffic(world);
   trafficCtx.onTrafficHonk = (v) => {
     if (G.state !== 'playing' || G.modalOpen) return;
@@ -2444,6 +2459,8 @@ async function boot() {
     get view() { return view; },
     get staticItems() { return staticItems; },
     get traffic() { return traffic; },
+    get pedestrians() { return pedestrianSystem ? pedestrianSystem.peds : []; },
+    get pedestrianSystem() { return pedestrianSystem; },
     get mapState() { return mapState; }
   };
 

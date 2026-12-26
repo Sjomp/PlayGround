@@ -26,7 +26,7 @@ const P = (finalPx) => finalPx / S;
 export const expansionRoads = [
   // Heuvelkling: landweg vanaf de noordelijke hoofdweg naar het heuveldorp
   { id: 'KL', a: [800, 480], b: [1500, 480], w: 116, sidewalk: true, trimA: 22, trimB: 66 },
-  { id: 'KLV', a: [1500, 480], b: [1500, 600], w: 116, sidewalk: false, trimA: 66, trimB: 66 },
+  { id: 'KLV', a: [1500, 480], b: [1500, 600], w: 116, sidewalk: true, trimA: 66, trimB: 66 },
 
   // Appeldorp: dorpsstraten rond het plein, aangesloten op de oude wegen
   { id: 'AP1', a: [700, 2200], b: [700, 3220], w: 116, sidewalk: true, trimA: 66, trimB: 66 },
