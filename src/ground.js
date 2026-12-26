@@ -68,6 +68,12 @@ function drawBase(g, world) {
   sblob(g, 4300, 2380, 260, 360, 'rgba(224,206,170,0.42)');   // Duinstad Zonnekust
   sblob(g, 4413, 2165, 66, 100, 'rgba(122,182,110,0.5)');     // Duinpark
 
+  // Zuidelijke uitbreiding: eigen kleurwaaiers voor de drie nieuwe streken
+  sblob(g, 750, 4070, 760, 480, 'rgba(246,212,132,0.34)');   // Bollenvallei
+  sblob(g, 2250, 3980, 780, 470, 'rgba(112,182,138,0.38)');  // Wilgenmeer
+  sblob(g, 3800, 3990, 820, 480, 'rgba(228,204,158,0.36)');  // Zuidkaai
+  sblob(g, 4580, 4370, 260, 170, 'rgba(236,212,160,0.32)');  // Vuurtorenpunt
+
   const rng = mulberry32(5511);
   for (let i = 0; i < 380; i++) {
     const x = rng() * WORLD_W, y = rng() * WORLD_H;

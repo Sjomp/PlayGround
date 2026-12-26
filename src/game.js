@@ -1492,8 +1492,9 @@ function updateEffects(dt, throttle = 0) {
 
 function buildMinimapBg() {
   // One crisp drawn map reused by both the HUD minimap and the enlarged map.
+  // Hoge resolutie zodat de grotere kaartweergave en diepe zoom scherp blijven.
   const c = document.createElement('canvas');
-  c.width = 1600; c.height = 1200;
+  c.width = 2400; c.height = 1800;
   const g = c.getContext('2d');
   g.scale(c.width / WORLD_W, c.height / WORLD_H);
 
@@ -1510,6 +1511,10 @@ function buildMinimapBg() {
   wash(2250, 1700, 760, 560, 'rgba(238,176,196,.34)');   // kersenpark
   wash(4420, 2500, 420, 800, 'rgba(244,226,186,.34)');   // strand
   wash(2300, 2680, 620, 360, 'rgba(116,182,202,.16)');   // spiegelmeer
+  wash(750, 4070, 760, 480, 'rgba(246,212,132,.28)');     // Bollenvallei
+  wash(2250, 3980, 790, 470, 'rgba(112,182,138,.30)');    // Wilgenmeer
+  wash(3800, 3990, 820, 480, 'rgba(228,204,158,.30)');    // Zuidkaai
+  wash(4580, 4370, 260, 170, 'rgba(236,212,160,.26)');    // Vuurtorenpunt
 
   // fields
   const fieldCol = { wheat: '#ecd27f', pasture: '#a9d792', veggie: '#b8d98a', sunflower: '#f6d45c', lavender: '#b7a1e4', tulips: '#f4a9be' };
@@ -1699,7 +1704,7 @@ function drawMinimap() {
 /*  Enlarged map (zoom, pan, inspect markers)                           */
 /* ------------------------------------------------------------------ */
 
-const MAP_MAX_ZOOM = 4.5;
+const MAP_MAX_ZOOM = 6;
 const MAP_DEFAULT_READOUT = 'Klik op een depot, doel of pakketje voor info · sleep om te verschuiven';
 const mapState = {
   zoom: 1.55, cx: 0, cy: 0,
@@ -1800,6 +1805,18 @@ function drawBigMap() {
   g.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * (cw / 2 - cx * scale), dpr * (ch / 2 - cy * scale));
   g.imageSmoothingEnabled = true;
   g.drawImage(minimapBg, 0, 0, WORLD_W, WORLD_H);
+  g.restore();
+
+  // Duidelijke rand rond de volledige wereld: zo is in overzichtszicht meteen
+  // te zien hoe groot de kaart is en waar de rand van de vallei ligt.
+  g.save();
+  const wx0 = sx(0), wy0 = sy(0), wx1 = sx(WORLD_W), wy1 = sy(WORLD_H);
+  g.strokeStyle = 'rgba(18, 56, 52, .58)';
+  g.lineWidth = 3;
+  g.strokeRect(wx0, wy0, wx1 - wx0, wy1 - wy0);
+  g.strokeStyle = 'rgba(255, 249, 234, .6)';
+  g.lineWidth = 1.2;
+  g.strokeRect(wx0 + 3, wy0 + 3, wx1 - wx0 - 6, wy1 - wy0 - 6);
   g.restore();
 
   // Zone names fade in once zoomed in a little.
