@@ -4,13 +4,13 @@
 import {
   TAU, PI, clamp, lerp, smoothstep, formatTime, roundRectPath, angleLerp
 } from './utils.js';
-import { jobs, collectibleDefs, zoneForPoint, depots } from './data.js';
+import { jobs as baseJobs, collectibleDefs, depots, zones, buildingFront } from './data.js';
 import {
-  buildWorld, buildSolidGrid, circleHitsSolid, WORLD_W, WORLD_H
+  buildWorld, buildSolidGrid, circleHitsSolid, WORLD_W, WORLD_H, WORLD_SCALE
 } from './world.js';
 import { buildFloor, circleTouchesWater, insideWorld } from './floor.js';
 import { createTreeSprites, treeSpriteKey } from './sprites.js';
-import { buildGround } from './ground.js';
+import { buildGround, GROUND_SCALE } from './ground.js';
 import {
   drawBuilding, drawPerson, HERO_LOOK, drawCollectible, drawJobMarker, drawVehicle,
   drawProp, drawTree, drawLamp, drawBoat, drawAnimal
@@ -23,6 +23,10 @@ const canvas = $('game');
 const ctx = canvas.getContext('2d');
 const body = document.body;
 const audio = new GameAudio();
+const S = WORLD_SCALE;
+// Job definitions in data.js are authored in base-valley coordinates; the
+// playable world (and all targets/markers) use the scaled valley.
+const jobs = baseJobs.map((j) => ({ ...j, target: [j.target[0] * S, j.target[1] * S] }));
 
 /* ------------------------------------------------------------------ */
 /*  Persistent state                                                   */
@@ -61,14 +65,15 @@ const G = {
   modalOpen: null,
   dialogue: null,
   ctx: null,
-  hero: { x: 1300, y: 1214, vx: 0, vy: 0, angle: PI * 0.5, walkPhase: 0, moving: false },
+  // Spawn points move with the scaled valley; the truck keeps its local size.
+  hero: { x: 1300 * S, y: 1214 * S, vx: 0, vy: 0, angle: PI * 0.5, walkPhase: 0, moving: false },
   // Parked in the loading lane just north of the main road, facing west toward the bakery court.
-  truck: { x: 1300, y: 1276, angle: PI, speed: 0, steer: 0, braking: false, kind: 'hero', color: '#f2b33d', len: 92, wid: 42 },
-  cam: { x: 1080, y: 1020, zoom: 0.8 },
-  camTarget: { x: 1080, y: 1020, zoom: 0.8 },
+  truck: { x: 1300 * S, y: 1276 * S, angle: PI, speed: 0, steer: 0, braking: false, kind: 'hero', color: '#f2b33d', len: 92, wid: 42 },
+  cam: { x: 1080 * S, y: 1020 * S, zoom: 0.8 },
+  camTarget: { x: 1080 * S, y: 1020 * S, zoom: 0.8 },
   shake: 0,
   zoneId: null,
-  actorX: 1300, actorY: 1214,
+  actorX: 1300 * S, actorY: 1214 * S,
   particles: [],
   floatTexts: [],
   flags: { enteredTruck: false, helpedTruck: false, foundFirst: false, deliveredFirst: false },
@@ -705,6 +710,42 @@ function chooseDepotRoute(depotId, jobId) {
   toast(`Rit gekozen: ${jobs[jobIdx].title} · ${route.seconds}s · €${route.pay}`, 'gold');
 }
 
+function focusMapOnActor(zoom = 1.55) {
+  mapState.zoom = zoom;
+  mapState.cx = G.actorX;
+  mapState.cy = G.actorY;
+  mapState.selected = null;
+  mapState.hit = [];
+  clampMapView();
+}
+
+function openMap() {
+  if (G.state !== 'playing' || G.modalOpen) return;
+  if (G.dialogue) closeDialogue();
+  openModal('modal-map');
+  focusMapOnActor();
+  updateMapReadout(null);
+  audio.sfx('click');
+  drawBigMap();
+  updateContextUI(true);
+}
+
+function closeMap() {
+  if (G.modalOpen !== 'modal-map') return;
+  closeModal('modal-map');
+  mapState.drag = null;
+  mapState.pointers.clear();
+  audio.sfx('click');
+  updateContextUI(true);
+  drawMinimap();
+}
+
+function toggleMap() {
+  if (G.modalOpen === 'modal-map') { closeMap(); return; }
+  if (G.state !== 'playing' || G.modalOpen) return;
+  openMap();
+}
+
 function toggleSound() {
   audio.init();
   audio.setMuted(!audio.muted);
@@ -1225,7 +1266,7 @@ function updateContextUI(force) {
 }
 
 function updateZone(force = false) {
-  const z = zoneForPoint(G.actorX, G.actorY);
+  const z = world && world.zoneAt ? world.zoneAt(G.actorX, G.actorY) : { id: 'valley', name: 'Zonnevallei' };
   if (!force && z.id === G.zoneId) return;
   G.zoneId = z.id;
   $('zone-name').textContent = z.name;
@@ -1450,22 +1491,25 @@ function updateEffects(dt, throttle = 0) {
 /* ------------------------------------------------------------------ */
 
 function buildMinimapBg() {
+  // One crisp drawn map reused by both the HUD minimap and the enlarged map.
   const c = document.createElement('canvas');
-  c.width = 440; c.height = 330;
+  c.width = 1600; c.height = 1200;
   const g = c.getContext('2d');
-  g.scale(440 / WORLD_W, 330 / WORLD_H);
+  g.scale(c.width / WORLD_W, c.height / WORLD_H);
 
-  g.fillStyle = '#94c287';
+  g.fillStyle = '#9bc78b';
   g.fillRect(0, 0, WORLD_W, WORLD_H);
-  // regional washes
-  g.fillStyle = 'rgba(70,120,80,.32)';
-  g.fillRect(0, 0, 700, 1250);          // Eikenwoud
-  g.fillStyle = 'rgba(120,150,90,.28)';
-  g.fillRect(700, 0, 800, 560);         // heuvels
-  g.fillStyle = 'rgba(255,238,170,.22)';
-  g.fillRect(740, 1340, 740, 840);      // zonneweide
-  g.fillStyle = 'rgba(255,190,205,.2)';
-  g.fillRect(1540, 1340, 1420, 820);    // kersenpark
+  // Regional colour washes (authored anchors follow the x2.45 valley).
+  const wash = (x, y, rx, ry, col) => {
+    g.fillStyle = col;
+    g.beginPath(); g.ellipse(x * S, y * S, rx * S, ry * S, 0, 0, TAU); g.fill();
+  };
+  wash(300, 620, 580, 760, 'rgba(66,116,80,.42)');       // Eikenwoud
+  wash(1150, 250, 560, 380, 'rgba(148,170,102,.36)');    // heuvels
+  wash(1100, 1750, 520, 470, 'rgba(246,220,126,.3)');    // zonneweide
+  wash(2250, 1700, 760, 560, 'rgba(238,176,196,.34)');   // kersenpark
+  wash(4420, 2500, 420, 800, 'rgba(244,226,186,.34)');   // strand
+  wash(2300, 2680, 620, 360, 'rgba(116,182,202,.16)');   // spiegelmeer
 
   // fields
   const fieldCol = { wheat: '#ecd27f', pasture: '#a9d792', veggie: '#b8d98a', sunflower: '#f6d45c', lavender: '#b7a1e4', tulips: '#f4a9be' };
@@ -1474,7 +1518,7 @@ function buildMinimapBg() {
     if (f.round) {
       g.beginPath(); g.ellipse(f.x + f.w / 2, f.y + f.h / 2, f.w / 2, f.h / 2, 0, 0, TAU); g.fill();
     } else {
-      roundRectPath(g, f.x, f.y, f.w, f.h, 18); g.fill();
+      roundRectPath(g, f.x, f.y, f.w, f.h, 14); g.fill();
     }
   }
 
@@ -1492,7 +1536,7 @@ function buildMinimapBg() {
       g.closePath(); g.fill();
     }
   }
-  // island + bridges + piers back on top of water
+  // island, bridges and piers back on top of water
   for (const w of world.water) {
     if (w.island) {
       g.fillStyle = '#a5d095';
@@ -1503,16 +1547,16 @@ function buildMinimapBg() {
       roundRectPath(g, w.bridge.x, w.bridge.y, w.bridge.w, w.bridge.h, 6); g.fill();
     }
   }
-  g.fillStyle = '#e0bf8f';
-  roundRectPath(g, 230, 500, 40, 104, 6); g.fill();
-  roundRectPath(g, 3322, 982, 168, 36, 6); g.fill();
-  roundRectPath(g, 1780, 2610, 214, 40, 6); g.fill();
+  for (const p of world.piers) {
+    g.fillStyle = '#e0bf8f';
+    roundRectPath(g, p.x, p.y, p.w, p.h, 5); g.fill();
+  }
 
   // paths
   g.strokeStyle = '#ecdab6';
   g.lineCap = 'round'; g.lineJoin = 'round';
   for (const p of world.paths) {
-    g.lineWidth = Math.max(12, p.w * 0.55);
+    g.lineWidth = Math.max(p.w, 18);
     g.beginPath();
     g.moveTo(p.pts[0][0], p.pts[0][1]);
     for (let i = 1; i < p.pts.length; i++) g.lineTo(p.pts[i][0], p.pts[i][1]);
@@ -1522,24 +1566,24 @@ function buildMinimapBg() {
   // paved areas
   for (const a of world.pavedAreas) {
     g.fillStyle = (a.type === 'asphalt' || a.type === 'parking') ? '#8c949d' : (a.type === 'deck' ? '#c99a67' : '#ebd9bb');
-    roundRectPath(g, a.x, a.y, a.w, a.h, Math.min(a.r, 20)); g.fill();
+    roundRectPath(g, a.x, a.y, a.w, a.h, Math.min(a.r, 16)); g.fill();
   }
 
   // roads
   for (const r of world.roads) {
-    g.strokeStyle = 'rgba(52,62,68,.4)';
-    g.lineWidth = r.w + 10;
+    g.strokeStyle = 'rgba(52,62,68,.42)';
+    g.lineWidth = r.w + 24;
     g.beginPath(); g.moveTo(r.a[0], r.a[1]); g.lineTo(r.b[0], r.b[1]); g.stroke();
   }
   for (const r of world.roads) {
-    g.strokeStyle = '#8d959e';
+    g.strokeStyle = '#89919a';
     g.lineWidth = r.w;
     g.beginPath(); g.moveTo(r.a[0], r.a[1]); g.lineTo(r.b[0], r.b[1]); g.stroke();
   }
   // centre dashes
-  g.strokeStyle = 'rgba(255,244,214,.55)';
-  g.lineWidth = 6;
-  g.setLineDash([40, 34]);
+  g.strokeStyle = 'rgba(255,244,214,.66)';
+  g.lineWidth = 7;
+  g.setLineDash([50, 42]);
   for (const r of world.roads) {
     g.beginPath(); g.moveTo(r.a[0], r.a[1]); g.lineTo(r.b[0], r.b[1]); g.stroke();
   }
@@ -1548,14 +1592,19 @@ function buildMinimapBg() {
   // buildings
   for (const b of world.buildings) {
     g.fillStyle = b.roof || '#c25f47';
-    roundRectPath(g, b.x, b.y, b.w, b.h + 18, 10); g.fill();
-    g.strokeStyle = 'rgba(60,34,26,.5)'; g.lineWidth = 4; g.stroke();
+    roundRectPath(g, b.x, b.y, b.w, b.h + buildingFront, 8); g.fill();
+    g.strokeStyle = 'rgba(60,34,26,.5)'; g.lineWidth = 5; g.stroke();
   }
   // lighthouse dot
-  g.fillStyle = '#e2574a';
-  g.beginPath(); g.arc(3550, 645, 34, 0, TAU); g.fill();
-  g.fillStyle = '#fff3df';
-  g.beginPath(); g.arc(3550, 645, 16, 0, TAU); g.fill();
+  const lighthouse = world.props.find((p) => p.type === 'lighthouse');
+  if (lighthouse) {
+    g.fillStyle = 'rgba(255,246,220,.85)';
+    g.beginPath(); g.arc(lighthouse.x, lighthouse.y, 50, 0, TAU); g.fill();
+    g.fillStyle = '#e2574a';
+    g.beginPath(); g.arc(lighthouse.x, lighthouse.y, 34, 0, TAU); g.fill();
+    g.fillStyle = '#fff3df';
+    g.beginPath(); g.arc(lighthouse.x, lighthouse.y, 15, 0, TAU); g.fill();
+  }
 
   minimapBg = c;
 }
@@ -1587,6 +1636,17 @@ function drawMinimap() {
     g.strokeStyle = 'rgba(110,66,14,.85)';
     g.lineWidth = 1;
     g.beginPath(); g.arc(c.x * sx, c.y * sy, 2.2, 0, TAU); g.fill(); g.stroke();
+  }
+
+  // depots
+  for (const d of world.depots) {
+    const b = world.buildings.find((bb) => bb.id === d.buildingId);
+    if (!b) continue;
+    const dx = (b.x + b.w / 2) * sx, dy = (b.y + b.h / 2) * sy;
+    g.fillStyle = '#1f7f7c';
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 1.1;
+    g.beginPath(); g.arc(dx, dy, 2.9, 0, TAU); g.fill(); g.stroke();
   }
 
   // active job target
@@ -1634,6 +1694,405 @@ function drawMinimap() {
   g.restore();
 }
 
+
+/* ------------------------------------------------------------------ */
+/*  Enlarged map (zoom, pan, inspect markers)                           */
+/* ------------------------------------------------------------------ */
+
+const MAP_MAX_ZOOM = 4.5;
+const MAP_DEFAULT_READOUT = 'Klik op een depot, doel of pakketje voor info · sleep om te verschuiven';
+const mapState = {
+  zoom: 1.55, cx: 0, cy: 0,
+  selected: null, hit: [],
+  pointers: new Map(), drag: null, pinch: null
+};
+
+function mapMetrics() {
+  const mc = $('map-canvas');
+  if (!mc) return { mc: null, cw: 1, ch: 1, dpr: 1, fit: 1, minZoom: 0.5, scale: 1 };
+  const cw = Math.max(1, Math.round(mc.clientWidth || 640));
+  const ch = Math.max(1, Math.round(mc.clientHeight || 480));
+  const dpr = Math.min(2, view.dpr || 1);
+  const bw = Math.round(cw * dpr), bh = Math.round(ch * dpr);
+  if (mc.width !== bw) mc.width = bw;
+  if (mc.height !== bh) mc.height = bh;
+  // Cover the viewport with the map at 100%; zooming out below 100% (down to
+  // the contain scale) still lets players see the entire valley at once.
+  const cover = Math.max(cw / WORLD_W, ch / WORLD_H);
+  const contain = Math.min(cw / WORLD_W, ch / WORLD_H);
+  const fit = cover;
+  return { mc, cw, ch, dpr, fit, minZoom: Math.min(1, contain / cover), scale: fit * mapState.zoom };
+}
+
+function clampMapView() {
+  const m = mapMetrics();
+  mapState.zoom = clamp(mapState.zoom, m.minZoom, MAP_MAX_ZOOM);
+  m.scale = m.fit * mapState.zoom;
+  const vw = m.cw / m.scale, vh = m.ch / m.scale;
+  // vw/vh are the full visible world span (not half-extents).
+  mapState.cx = vw >= WORLD_W ? WORLD_W / 2 : clamp(mapState.cx, vw / 2, WORLD_W - vw / 2);
+  mapState.cy = vh >= WORLD_H ? WORLD_H / 2 : clamp(mapState.cy, vh / 2, WORLD_H - vh / 2);
+  return m;
+}
+
+function updateMapReadout(text) {
+  const el = $('map-readout');
+  if (el) el.textContent = text || MAP_DEFAULT_READOUT;
+}
+
+function updateMapZoomLabel() {
+  const el = $('map-zoom-level');
+  if (el) el.textContent = `${Math.round(mapState.zoom * 100)}%`;
+}
+
+function zoomMap(factor, px = null, py = null) {
+  if (G.modalOpen !== 'modal-map') return;
+  const m = clampMapView();
+  const ax = px == null ? m.cw / 2 : px;
+  const ay = py == null ? m.ch / 2 : py;
+  const wx = mapState.cx + (ax - m.cw / 2) / m.scale;
+  const wy = mapState.cy + (ay - m.ch / 2) / m.scale;
+  mapState.zoom = clamp(mapState.zoom * factor, m.minZoom, MAP_MAX_ZOOM);
+  const scale = m.fit * mapState.zoom;
+  mapState.cx = wx - (ax - m.cw / 2) / scale;
+  mapState.cy = wy - (ay - m.ch / 2) / scale;
+  clampMapView();
+  drawBigMap();
+}
+
+function mapPill(g, x, y, text, opt = {}) {
+  const size = opt.size || 11;
+  g.save();
+  g.font = `700 ${size}px Fredoka, sans-serif`;
+  const tw = g.measureText(text).width;
+  const w = tw + 14, h = size + 9;
+  roundRectPath(g, x - w / 2, y - h / 2, w, h, h / 2);
+  g.fillStyle = opt.bg || 'rgba(18,44,42,.82)';
+  g.fill();
+  g.strokeStyle = opt.border || 'rgba(255,244,220,.5)';
+  g.lineWidth = 1.2;
+  g.stroke();
+  g.fillStyle = opt.fg || '#fff4de';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, x, y + 0.5);
+  g.restore();
+}
+
+function drawBigMap() {
+  if (!world || !minimapBg) return;
+  const m = clampMapView();
+  if (!m.mc) return;
+  updateMapZoomLabel();
+  const { mc, cw, ch, dpr, scale } = m;
+  const g = mc.getContext('2d');
+  const cx = mapState.cx, cy = mapState.cy;
+  const sx = (wx) => (wx - cx) * scale + cw / 2;
+  const sy = (wy) => (wy - cy) * scale + ch / 2;
+  const t = G.animTime;
+
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = '#7da974';
+  g.fillRect(0, 0, cw, ch);
+
+  // Map artwork in world coordinates.
+  g.save();
+  g.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * (cw / 2 - cx * scale), dpr * (ch / 2 - cy * scale));
+  g.imageSmoothingEnabled = true;
+  g.drawImage(minimapBg, 0, 0, WORLD_W, WORLD_H);
+  g.restore();
+
+  // Zone names fade in once zoomed in a little.
+  if (mapState.zoom >= 1.5) {
+    g.save();
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '700 12px Fredoka, sans-serif';
+    g.lineJoin = 'round';
+    for (const z of zones) {
+      const zx = sx(((z.x0 + z.x1) / 2) * S);
+      const zy = sy(((z.y0 + z.y1) / 2) * S);
+      if (zx < -90 || zx > cw + 90 || zy < -30 || zy > ch + 30) continue;
+      g.strokeStyle = 'rgba(255,250,238,.72)';
+      g.lineWidth = 3.5;
+      g.strokeText(z.name, zx, zy);
+      g.fillStyle = 'rgba(30,60,58,.7)';
+      g.fillText(z.name, zx, zy);
+    }
+    g.restore();
+  }
+
+  const hit = [];
+  const ring = (x, y, r, key) => {
+    if (mapState.selected !== key) return;
+    g.save();
+    g.strokeStyle = '#fff8e6';
+    g.lineWidth = 4.5;
+    g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke();
+    g.strokeStyle = '#f2b33d';
+    g.lineWidth = 2.5;
+    g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke();
+    g.restore();
+  };
+
+  // Current camera view frame.
+  const camW = (view.w / G.cam.zoom) * scale;
+  const camH = (view.h / G.cam.zoom) * scale;
+  const camX = sx(G.cam.x - view.w / 2 / G.cam.zoom);
+  const camY = sy(G.cam.y - view.h / 2 / G.cam.zoom);
+  if (mapState.zoom >= 1.25) {
+    g.save();
+    g.strokeStyle = 'rgba(255,250,236,.85)';
+    g.fillStyle = 'rgba(255,250,236,.08)';
+    g.lineWidth = 1.6;
+    g.setLineDash([6, 5]);
+    g.fillRect(camX, camY, camW, camH);
+    g.strokeRect(camX, camY, camW, camH);
+    g.restore();
+  }
+
+  // Uncollected parcels.
+  for (const c of world.collectibles) {
+    if (G.collected.has(c.id)) continue;
+    const x = sx(c.x), y = sy(c.y);
+    if (x < -20 || x > cw + 20 || y < -20 || y > ch + 20) continue;
+    const key = 'c:' + c.id;
+    g.fillStyle = '#ffd45c';
+    g.strokeStyle = '#6e420e';
+    g.lineWidth = 1.5;
+    g.beginPath(); g.arc(x, y, 4.6, 0, TAU); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.75)';
+    g.beginPath(); g.arc(x - 1.4, y - 1.5, 1.3, 0, TAU); g.fill();
+    ring(x, y, 10, key);
+    hit.push({ x, y, r: 14, key, info: `${c.name} · nog te vinden (${G.parcels}/${collectibleDefs.length})` });
+  }
+
+  // Traffic dots.
+  if (traffic) {
+    for (const v of traffic.vehicles) {
+      const x = sx(v.x), y = sy(v.y);
+      if (x < -10 || x > cw + 10 || y < -10 || y > ch + 10) continue;
+      g.fillStyle = v.color || '#fff6e6';
+      g.strokeStyle = 'rgba(36,48,54,.65)';
+      g.lineWidth = 1;
+      g.beginPath(); g.arc(x, y, 2.4, 0, TAU); g.fill(); g.stroke();
+    }
+  }
+
+  // Depots.
+  for (const d of world.depots) {
+    const b = world.buildings.find((bb) => bb.id === d.buildingId);
+    if (!b) continue;
+    const x = sx(b.x + b.w / 2), y = sy(b.y + b.h / 2);
+    if (x < -80 || x > cw + 80 || y < -60 || y > ch + 60) continue;
+    const key = 'd:' + d.id;
+    const isActiveDepot = G.activeRoute && G.activeRoute.depotId === d.id;
+    g.save();
+    roundRectPath(g, x - 10, y - 10, 20, 20, 6);
+    g.fillStyle = isActiveDepot ? '#f2b33d' : '#1f7f7c';
+    g.fill();
+    g.strokeStyle = '#fff8ea';
+    g.lineWidth = 2.2;
+    g.stroke();
+    g.fillStyle = isActiveDepot ? '#4b2f06' : '#fff8ea';
+    g.font = '700 12px Fredoka, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('D', x, y + 0.5);
+    g.restore();
+    mapPill(g, x, y + 21, d.short, { size: 10, bg: 'rgba(255,248,234,.92)', fg: '#1f3c3a', border: 'rgba(31,127,124,.45)' });
+    ring(x, y, 15, key);
+    const left = d.routes.filter((r) => !G.completedJobs.includes(r.job)).length;
+    hit.push({
+      x, y, r: 20, key,
+      info: `${d.name} · ${d.place} · ${left} van ${d.routes.length} ritten beschikbaar`
+    });
+  }
+
+  // Active delivery target.
+  const job = jobs[G.jobIndex];
+  if (job) {
+    const x = sx(job.target[0]), y = sy(job.target[1]);
+    const pulse = (t * 0.95) % 1;
+    const key = 'j:' + job.id;
+    g.save();
+    g.strokeStyle = `rgba(255,212,92,${1 - pulse})`;
+    g.lineWidth = 2.4;
+    g.beginPath(); g.arc(x, y, 8 + pulse * 15, 0, TAU); g.stroke();
+    g.fillStyle = '#ffd45c';
+    g.strokeStyle = '#7a4a10';
+    g.lineWidth = 1.8;
+    g.beginPath(); g.arc(x, y, 6.2, 0, TAU); g.fill(); g.stroke();
+    g.fillStyle = '#7a4a10';
+    g.beginPath(); g.arc(x, y, 2.1, 0, TAU); g.fill();
+    g.restore();
+    mapPill(g, x, y - 22, `Doel: ${job.place}`, { size: 10, bg: 'rgba(60,40,8,.86)', border: 'rgba(255,220,130,.8)' });
+    ring(x, y, 14, key);
+    hit.push({ x, y, r: 22, key, info: `Doel van rit ${G.jobIndex + 1}: ${job.title} · ${job.place}` });
+  }
+
+  // Parked truck when on foot.
+  if (!G.inTruck) {
+    const x = sx(G.truck.x), y = sy(G.truck.y);
+    g.save();
+    g.translate(x, y);
+    g.rotate(G.truck.angle);
+    roundRectPath(g, -7, -4, 14, 8, 3);
+    g.fillStyle = '#f2b33d';
+    g.fill();
+    g.strokeStyle = '#6a420c';
+    g.lineWidth = 1.4;
+    g.stroke();
+    g.restore();
+    ring(x, y, 11, 'truck');
+    hit.push({ x, y, r: 14, key: 'truck', info: `Je truck staat hier · ${G.truck.x < 0 ? '' : ''}${jobs[G.jobIndex] ? 'stap in om te rijden' : 'klaar voor een rondrit'}` });
+  }
+
+  // Player / truck arrow.
+  {
+    const x = sx(G.actorX), y = sy(G.actorY);
+    const ang = G.inTruck ? G.truck.angle : G.hero.angle;
+    g.save();
+    g.translate(x, y);
+    g.rotate(ang);
+    g.fillStyle = G.inTruck ? '#ffd45c' : '#ef6a52';
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 2;
+    g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(11, 0); g.lineTo(-7, -7.2); g.lineTo(-2.8, 0); g.lineTo(-7, 7.2);
+    g.closePath(); g.fill(); g.stroke();
+    g.restore();
+    mapPill(g, x, y + 20, 'Jij', { size: 10, bg: 'rgba(239,106,82,.94)', fg: '#fff8ee', border: 'rgba(255,255,255,.85)' });
+    ring(x, y, 15, 'actor');
+    const z = world.zoneAt ? world.zoneAt(G.actorX, G.actorY) : null;
+    hit.push({ x, y, r: 18, key: 'actor', info: `Jij bent hier${z ? ' · ' + z.name : ''}${G.inTruck ? ' (in de truck)' : ''}` });
+  }
+
+  const zoneEl = $('map-zone');
+  if (zoneEl && world.zoneAt) {
+    const z = world.zoneAt(G.actorX, G.actorY);
+    zoneEl.textContent = z.name;
+  }
+  mapState.hit = hit;
+}
+
+function mapClickAt(clientX, clientY) {
+  const mc = $('map-canvas');
+  if (!mc) return;
+  const rect = mc.getBoundingClientRect();
+  const px = clientX - rect.left, py = clientY - rect.top;
+  let best = null, bestD = Infinity;
+  for (const it of mapState.hit) {
+    const d = Math.hypot(it.x - px, it.y - py);
+    if (d <= Math.max(14, it.r) && d < bestD) { best = it; bestD = d; }
+  }
+  if (best) {
+    mapState.selected = best.key;
+    updateMapReadout(best.info);
+  } else {
+    mapState.selected = null;
+    updateMapReadout(null);
+  }
+  drawBigMap();
+}
+
+function setupMapControls() {
+  const vp = $('map-viewport');
+  const mc = $('map-canvas');
+  if (!vp || !mc) return;
+  const local = (e) => {
+    const r = mc.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  const beginPinch = () => {
+    const pts = [...mapState.pointers.values()];
+    if (pts.length < 2) { mapState.pinch = null; return; }
+    const m = clampMapView();
+    const midX = (pts[0].x + pts[1].x) / 2, midY = (pts[0].y + pts[1].y) / 2;
+    mapState.pinch = {
+      d0: Math.max(12, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)),
+      zoom0: mapState.zoom,
+      wx: mapState.cx + (midX - m.cw / 2) / m.scale,
+      wy: mapState.cy + (midY - m.ch / 2) / m.scale
+    };
+    mapState.drag = null;
+  };
+  const finishPointer = (e, allowClick) => {
+    if (!mapState.pointers.has(e.pointerId)) return;
+    mapState.pointers.delete(e.pointerId);
+    const drag = mapState.drag;
+    if (mapState.pointers.size === 0) {
+      mapState.pinch = null;
+      mapState.drag = null;
+      vp.classList.remove('dragging');
+      if (allowClick && drag && drag.id === e.pointerId && !drag.moved) mapClickAt(e.clientX, e.clientY);
+    } else if (mapState.pointers.size === 1) {
+      mapState.pinch = null;
+      const [id, p] = [...mapState.pointers.entries()][0];
+      mapState.drag = { id, x: p.x, y: p.y, startX: p.x, startY: p.y, cx: mapState.cx, cy: mapState.cy, moved: true };
+    } else {
+      beginPinch();
+    }
+  };
+
+  mc.addEventListener('pointerdown', (e) => {
+    if (G.modalOpen !== 'modal-map') return;
+    e.preventDefault();
+    const p = local(e);
+    mapState.pointers.set(e.pointerId, p);
+    try { mc.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    if (mapState.pointers.size === 1) {
+      mapState.drag = { id: e.pointerId, x: p.x, y: p.y, startX: p.x, startY: p.y, cx: mapState.cx, cy: mapState.cy, moved: false };
+      vp.classList.add('dragging');
+    } else {
+      beginPinch();
+    }
+  });
+  mc.addEventListener('pointermove', (e) => {
+    if (!mapState.pointers.has(e.pointerId)) return;
+    const p = local(e);
+    mapState.pointers.set(e.pointerId, p);
+    if (mapState.pinch && mapState.pointers.size >= 2) {
+      const pts = [...mapState.pointers.values()];
+      const m = clampMapView();
+      const d = Math.max(12, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+      mapState.zoom = clamp(mapState.pinch.zoom0 * (d / mapState.pinch.d0), m.minZoom, MAP_MAX_ZOOM);
+      const scale = m.fit * mapState.zoom;
+      const midX = (pts[0].x + pts[1].x) / 2, midY = (pts[0].y + pts[1].y) / 2;
+      mapState.cx = mapState.pinch.wx - (midX - m.cw / 2) / scale;
+      mapState.cy = mapState.pinch.wy - (midY - m.ch / 2) / scale;
+      clampMapView();
+      drawBigMap();
+      return;
+    }
+    const drag = mapState.drag;
+    if (!drag || drag.id !== e.pointerId) return;
+    const dx = p.x - drag.startX, dy = p.y - drag.startY;
+    if (Math.hypot(dx, dy) > 4) drag.moved = true;
+    const m = clampMapView();
+    mapState.cx = drag.cx - dx / m.scale;
+    mapState.cy = drag.cy - dy / m.scale;
+    clampMapView();
+    drawBigMap();
+  });
+  mc.addEventListener('pointerup', (e) => finishPointer(e, true));
+  mc.addEventListener('pointercancel', (e) => finishPointer(e, false));
+  mc.addEventListener('lostpointercapture', (e) => finishPointer(e, false));
+  mc.addEventListener('wheel', (e) => {
+    if (G.modalOpen !== 'modal-map') return;
+    e.preventDefault();
+    const p = local(e);
+    zoomMap(Math.exp(-e.deltaY * 0.0012), p.x, p.y);
+  }, { passive: false });
+  mc.addEventListener('dblclick', (e) => {
+    if (G.modalOpen !== 'modal-map') return;
+    e.preventDefault();
+    const p = local(e);
+    zoomMap(1.5, p.x, p.y);
+  });
+  mc.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
 /* ------------------------------------------------------------------ */
 /*  Scene rendering                                                    */
 /* ------------------------------------------------------------------ */
@@ -1667,16 +2126,16 @@ function drawNightLights(wx0, wx1, wy0, wy1, zoom, cx, cy, env) {
     if (!b.windowGlow) continue;
     drawGlow(glowCache.warm, b.x + b.w / 2, b.y + b.h + 24, 100 + b.w * 0.22, 0.5 * night);
   }
-  // camp fire & lighthouse
-  drawGlow(glowCache.warm, 2152, 284, 155, 0.72 * night + 0.28);
-  drawGlow(glowCache.warm, 3550, 645, 235, 0.78 * night + 0.2);
+  // camp fire & lighthouse (anchors move with the scaled valley)
+  drawGlow(glowCache.warm, 2152 * S, 284 * S, 155, 0.72 * night + 0.28);
+  drawGlow(glowCache.warm, 3550 * S, 645 * S, 235, 0.78 * night + 0.2);
 
   // rotating lighthouse beams
   if (night > 0.12) {
     const a = t * 0.55;
     for (const dir of [a, a + PI]) {
       g.save();
-      g.translate(3550, 645);
+      g.translate(3550 * S, 645 * S);
       g.rotate(dir);
       const gr = g.createLinearGradient(0, 0, 380, 0);
       gr.addColorStop(0, `rgba(255,238,170,${0.28 * night})`);
@@ -1904,7 +2363,10 @@ function render() {
     const gy = clamp(Math.floor(wy0), 0, WORLD_H);
     const gw = clamp(Math.ceil(wx1) - gx + 1, 0, WORLD_W - gx);
     const gh = clamp(Math.ceil(wy1) - gy + 1, 0, WORLD_H - gy);
-    if (gw > 0 && gh > 0) ctx.drawImage(groundCanvas, gx, gy, gw, gh, gx, gy, gw, gh);
+    if (gw > 0 && gh > 0) {
+      const gs = GROUND_SCALE;
+      ctx.drawImage(groundCanvas, gx * gs, gy * gs, gw * gs, gh * gs, gx, gy, gw, gh);
+    }
   }
 
   // ---- active delivery ring ----
@@ -2001,7 +2463,8 @@ const KEY_DIR = {
   w: 'up', arrowup: 'up', s: 'down', arrowdown: 'down',
   a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right'
 };
-const ATTRACT_SPOTS = [[1090, 1020], [2210, 1775], [3450, 930], [1105, 1690], [2470, 1065]];
+const ATTRACT_SPOTS = [[1090, 1020], [2210, 1775], [3450, 930], [1105, 1690], [2470, 1065]]
+  .map(([x, y]) => [x * S, y * S]);
 let attractT = 0;
 
 const trafficCtx = {
@@ -2203,6 +2666,10 @@ function onKeyDown(e) {
       return;
     }
     if (G.modalOpen === 'modal-help') { closeHelp(); return; }
+    if (G.modalOpen === 'modal-map') {
+      if (k === 'enter' || k === ' ') { $('map-center').click(); }
+      return;
+    }
   }
   if (k === 'e') {
     if (G.state === 'playing' && !G.modalOpen) doAction();
@@ -2212,10 +2679,14 @@ function onKeyDown(e) {
   if (k === 'h') { if (G.state === 'playing') toggleHelp(); return; }
   if (k === 'escape') {
     if (G.modalOpen === 'modal-help') closeHelp();
+    else if (G.modalOpen === 'modal-map') closeMap();
     else if (G.modalOpen === 'modal-depot') closeDepotModal();
     else if (G.dialogue) closeDialogue();
     return;
   }
+  if (G.modalOpen === 'modal-map' && (k === '+' || k === '=')) { zoomMap(1.35); return; }
+  if (G.modalOpen === 'modal-map' && (k === '-' || k === '_')) { zoomMap(1 / 1.35); return; }
+  if (k === 'k') { toggleMap(); return; }
   if (k === 'm') { toggleSound(); return; }
   if (k === 't') { advanceClock(); return; }
 }
@@ -2228,6 +2699,10 @@ function onKeyUp(e) {
 
 function onResize() {
   resize();
+  if (G.modalOpen === 'modal-map') {
+    clampMapView();
+    drawBigMap();
+  }
   if (G.state === 'title') {
     updateAttractCamera(0);
   } else {
@@ -2240,12 +2715,15 @@ function bindUI() {
   $('btn-clock').addEventListener('click', advanceClock);
   $('btn-sound').addEventListener('click', toggleSound);
   $('btn-help').addEventListener('click', toggleHelp);
+  $('btn-map').addEventListener('click', toggleMap);
+  $('minimap-wrap').addEventListener('click', toggleMap);
 
   document.querySelectorAll('[data-close]').forEach((el) => {
     el.addEventListener('click', () => {
       const id = el.getAttribute('data-close');
       if (id === 'modal-help') closeHelp();
       else if (id === 'modal-depot') closeDepotModal();
+      else if (id === 'modal-map') closeMap();
     });
   });
   $('modal-help').addEventListener('click', (e) => {
@@ -2254,6 +2732,19 @@ function bindUI() {
   $('modal-depot').addEventListener('click', (e) => {
     if (e.target === $('modal-depot')) closeDepotModal();
   });
+  $('modal-map').addEventListener('click', (e) => {
+    if (e.target === $('modal-map')) closeMap();
+  });
+  $('map-zoom-in').addEventListener('click', () => { zoomMap(1.35); audio.sfx('click'); });
+  $('map-zoom-out').addEventListener('click', () => { zoomMap(1 / 1.35); audio.sfx('click'); });
+  $('map-center').addEventListener('click', () => {
+    if (G.modalOpen !== 'modal-map') return;
+    focusMapOnActor(Math.max(2.2, mapState.zoom));
+    updateMapReadout(null);
+    drawBigMap();
+    audio.sfx('click');
+  });
+  setupMapControls();
   $('btn-depot-close').addEventListener('click', closeDepotModal);
   $('btn-job-continue').addEventListener('click', onJobContinue);
   $('btn-ending-continue').addEventListener('click', () => {
@@ -2428,7 +2919,7 @@ async function boot() {
   if (loadingEl) loadingEl.textContent = 'De wegen worden geasfalteerd…';
   await new Promise((r) => setTimeout(r, 30));
   groundCanvas = buildGround(world, floor, sprites);
-  traffic = createTraffic();
+  traffic = createTraffic(world);
   trafficCtx.onTrafficHonk = (v) => {
     if (G.state !== 'playing' || G.modalOpen) return;
     if (G.trafficHonkCd > 0) return;
@@ -2455,7 +2946,8 @@ async function boot() {
     get floor() { return floor; },
     get view() { return view; },
     get staticItems() { return staticItems; },
-    get traffic() { return traffic; }
+    get traffic() { return traffic; },
+    get mapState() { return mapState; }
   };
 
   if (pendingStart) {

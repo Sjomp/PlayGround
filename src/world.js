@@ -3,11 +3,11 @@ import {
   mulberry32, rand, randInt, pick, lerp
 } from './utils.js';
 import {
-  WORLD_W, WORLD_H, ROAD_W, EXT_W, roadsRaw, loopSpecs, waterShapes, pavedAreas, paths,
-  buildings, buildingFront, depots, jobs, collectibleDefs, npcDefs, signDefs, zones, zoneForPoint
+  BASE_W, BASE_H, WORLD_W, WORLD_H, WORLD_SCALE, ROAD_W, EXT_W, roadsRaw, loopSpecs, waterShapes, pavedAreas, paths,
+  buildings, buildingFront, depots, jobs, collectibleDefs, npcDefs, signDefs, zones, zoneForPoint, pierDefs
 } from './data.js';
 
-export { WORLD_W, WORLD_H, zoneForPoint };
+export { WORLD_W, WORLD_H, WORLD_SCALE, BASE_W, BASE_H, zoneForPoint };
 
 /* ------------------------------------------------------------------ */
 /*  Geometry helpers                                                   */
@@ -55,15 +55,23 @@ export function inRoundedRect(x, y, rx, ry, w, h, r = 0) {
   return (x - cx) ** 2 + (y - cy) ** 2 <= r * r + 0.001 || (x >= rx + r && x <= rx + w - r) || (y >= ry + r && y <= ry + h - r);
 }
 
-export function inPavedArea(x, y, margin = 0) {
-  for (const a of pavedAreas) {
+export function inPavedArea(x, y, margin = 0, areas = pavedAreas) {
+  for (const a of areas) {
     if (x >= a.x - margin && x <= a.x + a.w + margin && y >= a.y - margin && y <= a.y + a.h + margin) return true;
   }
   return false;
 }
 
 export function inWater(world, x, y, margin = 0) {
-  for (const w of waterShapes) {
+  // Use the world's own (possibly scaled) water and piers so the same check
+  // works while building the base valley and while traversing the scaled one.
+  const shapes = (world && world.water) || waterShapes;
+  const piers = (world && world.piers) || pierDefs;
+  // Walkable docks, piers and bridges punch holes in the water mask.
+  for (const p of piers) {
+    if (x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) return false;
+  }
+  for (const w of shapes) {
     if (w.kind === 'ellipse') {
       // cut-outs: island and bridge
       if (w.island) {
@@ -72,13 +80,10 @@ export function inWater(world, x, y, margin = 0) {
         if (dx * dx + dy * dy <= 1) continue;
       }
       if (w.bridge && x >= w.bridge.x && x <= w.bridge.x + w.bridge.w && y >= w.bridge.y && y <= w.bridge.y + w.bridge.h) continue;
-      if (w.id === 'forestlake' && x >= 228 && x <= 272 && y >= 496 && y <= 602) continue;
-      if (w.id === 'lake' && x >= 1782 && x <= 1992 && y >= 2610 && y <= 2650) continue;
       const dx = (x - w.x) / (w.rx + margin);
       const dy = (y - w.y) / (w.ry + margin);
       if (dx * dx + dy * dy <= 1) return true;
     } else if (w.kind === 'basin') {
-      if (w.id === 'harborbasin' && x >= 3326 && x <= 3484 && y >= 982 && y <= 1018) continue;
       if (x >= w.x - margin && x <= w.x + w.w + margin && y >= w.y - margin && y <= w.y + w.h + margin) return true;
     } else if (w.kind === 'poly') {
       const pts = w.pts;
@@ -106,8 +111,8 @@ function solidBounds(s) {
 }
 
 export function buildSolidGrid(world) {
-  const cols = Math.ceil(WORLD_W / CELL) + 1;
-  const rows = Math.ceil(WORLD_H / CELL) + 1;
+  const cols = Math.ceil(world.W / CELL) + 1;
+  const rows = Math.ceil(world.H / CELL) + 1;
   const grid = new Array(cols * rows);
   world.solids.forEach((s, idx) => {
     const [x0, y0, x1, y1] = solidBounds(s);
@@ -169,11 +174,12 @@ export function pointInSolid(world, x, y, pad = 0) {
 /*  World construction                                                 */
 /* ------------------------------------------------------------------ */
 
-export function buildWorld() {
+export function buildWorldBase() {
   const world = {
-    W: WORLD_W, H: WORLD_H,
+    W: BASE_W, H: BASE_H,
     roads: prepareRoads(),
-    loops: [],
+    loops: loopSpecs.map((sp) => ({ ...sp, seed: [...sp.seed] })),
+    piers: pierDefs.map((p) => ({ ...p })),
     water: waterShapes,
     pavedAreas, paths,
     buildings: buildings.map((b) => ({ ...b, baseY: b.y + b.h + buildingFront })),
@@ -446,9 +452,9 @@ export function buildWorld() {
   };
 
   function freeSpot(x, y, r, extra = {}) {
-    if (x < 26 + r || x > WORLD_W - 26 - r || y < 26 + r || y > WORLD_H - 26 - r) return false;
+    if (x < 26 + r || x > BASE_W - 26 - r || y < 26 + r || y > BASE_H - 26 - r) return false;
     if (inWater(world, x, y, r + 12)) return false;
-    if (inPavedArea(x, y, r + 8)) return false;
+    if (inPavedArea(x, y, r + 8, world.pavedAreas)) return false;
     if (nearRoad(world, x, y, r + 8)) return false;
     if (distToPaths(world, x, y).d < r + 9) return false;
     if (circleHitsSolid(world, x, y, r + 5)) return false;
@@ -582,9 +588,9 @@ export function buildWorld() {
 
   // Street lamps
   function pushLamp(x, y, opts = {}) {
-    if (x < 28 || x > WORLD_W - 28 || y < 28 || y > WORLD_H - 28) return false;
+    if (x < 28 || x > BASE_W - 28 || y < 28 || y > BASE_H - 28) return false;
     if (inWater(world, x, y, 14)) return false;
-    if (!opts.allowPaved && inPavedArea(x, y, opts.manual ? 0 : 4)) return false;
+    if (!opts.allowPaved && inPavedArea(x, y, opts.manual ? 0 : 4, world.pavedAreas)) return false;
     if (!opts.allowRoad && nearRoad(world, x, y, 3)) return false;
     if (!opts.allowPath && distToPaths(world, x, y).d < 12) return false;
     if (!opts.allowField) {
@@ -635,6 +641,89 @@ export function buildWorld() {
   }
 
   return world;
+}
+
+/* ------------------------------------------------------------------ */
+/*  World scaling (area x6: every axis x sqrt(6) ~ 2.45)              */
+/* ------------------------------------------------------------------ */
+
+/*
+ * De vallei heeft zes keer zoveel oppervlakte gekregen: elke as is met
+ * WORLD_SCALE (2,45) vermenigvuldigd. Ankerpunten, wegtracés, velden, water
+ * en zones schalen mee, terwijl lokale objecten (gebouwen, bomen, voertuigen,
+ * wegbreedte, paden, botsingen en loopafstanden) hun handgemaakte maat houden.
+ * Zo blijft de bediening en het beeld taal precies hetzelfde, maar is er
+ * tweeënhalf keer zoveel afstand en zes keer zoveel land om te doorkruisen.
+ */
+export function scaleWorld(base) {
+  const S = WORLD_SCALE;
+  const w = JSON.parse(JSON.stringify(base));
+  w.W = WORLD_W; w.H = WORLD_H;
+  const pt = (p) => { p[0] *= S; p[1] *= S; return p; };
+
+  // Roads keep their width and junction trims; only their course grows.
+  for (const r of w.roads) {
+    pt(r.a); pt(r.b);
+    r.len *= S;
+  }
+  // Traffic loops sit 24px inside the road centre lines; keep that inset.
+  for (const sp of w.loops) {
+    sp.x0 = (sp.x0 - 24) * S + 24;
+    sp.x1 = (sp.x1 + 24) * S - 24;
+    sp.y0 = (sp.y0 - 24) * S + 24;
+    sp.y1 = (sp.y1 + 24) * S - 24;
+    sp.seed = sp.seed.map((v) => v * S);
+  }
+  for (const wt of w.water) {
+    if (wt.kind === 'ellipse') { wt.x *= S; wt.y *= S; wt.rx *= S; wt.ry *= S; }
+    if (wt.kind === 'basin') { wt.x *= S; wt.y *= S; wt.w *= S; wt.h *= S; }
+    if (wt.pts) for (const p of wt.pts) { p[0] *= S; p[1] *= S; }
+    if (wt.island) { wt.island.x *= S; wt.island.y *= S; wt.island.rx *= S; wt.island.ry *= S; }
+    if (wt.bridge) { wt.bridge.x *= S; wt.bridge.y *= S; wt.bridge.w *= S; }
+  }
+  for (const a of w.pavedAreas) { a.x *= S; a.y *= S; a.w *= S; a.h *= S; }
+  for (const p of w.paths) { for (const q of p.pts) { q[0] *= S; q[1] *= S; } }
+  for (const f of w.fields) { f.x *= S; f.y *= S; f.w *= S; f.h *= S; }
+  for (const f of w.fences) { f.x1 *= S; f.y1 *= S; f.x2 *= S; f.y2 *= S; }
+  for (const p of w.piers) { p.x *= S; p.y *= S; }
+
+  // Local objects: anchor moves, authored size stays.
+  for (const b of w.buildings) {
+    b.x *= S; b.y *= S;
+    b.baseY = b.y + b.h + buildingFront;
+    if (b.smoke) { b.smoke[0] *= S; b.smoke[1] *= S; }
+  }
+  for (const p of w.props) { p.x *= S; p.y *= S; }
+  for (const t of w.trees) { t.x *= S; t.y *= S; }
+  for (const b of w.bushes) { b.x *= S; b.y *= S; }
+  for (const l of w.lamps) { l.x *= S; l.y *= S; }
+  for (const s of w.signs) { s.x *= S; s.y *= S; }
+  for (const n of w.npcs) { n.x *= S; n.y *= S; }
+  for (const c of w.collectibles) { c.x *= S; c.y *= S; }
+  for (const j of w.jobs) { j.target[0] *= S; j.target[1] *= S; }
+  for (const d of w.depots) { d.counter[0] *= S; d.counter[1] *= S; }
+  for (const a of w.animals) {
+    a.x *= S; a.y *= S;
+    if (a.homeX !== undefined) { a.homeX *= S; a.homeY *= S; }
+    if (a.cx !== undefined) { a.cx *= S; a.cy *= S; a.rx *= S; a.ry *= S; }
+  }
+  for (const b of w.boats) { b.x *= S; b.y *= S; }
+  for (const r of w.reserved) { r.x *= S; r.y *= S; r.w *= S; r.h *= S; }
+
+  // Collision geometry: positions/endpoints move with the world, footprints
+  // keep the same local size as the drawn object they belong to.
+  for (const s of w.solids) {
+    if (s.type === 'rect') { s.x *= S; s.y *= S; }
+    else if (s.type === 'circle') { s.x *= S; s.y *= S; }
+    else if (s.type === 'segment') { s.x1 *= S; s.y1 *= S; s.x2 *= S; s.y2 *= S; }
+  }
+
+  w.zoneAt = (x, y) => zoneForPoint(x / S, y / S);
+  return w;
+}
+
+export function buildWorld() {
+  return scaleWorld(buildWorldBase());
 }
 
 class RngStream {

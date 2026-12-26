@@ -1,5 +1,4 @@
 import { TAU, clamp, mulberry32, pick } from './utils.js';
-import { loopSpecs } from './data.js';
 import { vehicleSpec } from './art.js';
 
 /* Build a clockwise rounded-rectangle polyline and lookup table. */
@@ -53,9 +52,10 @@ function makeLoop(spec) {
 
 const CRUISE = { car: 84, hatch: 88, van: 76, pickup: 78, truck: 67, bus: 63 };
 
-export function createTraffic() {
+export function createTraffic(world) {
   const rng = mulberry32(424242);
-  const loops = loopSpecs.map((sp) => makeLoop(sp));
+  // De wegen zijn langer geworden; iets meer verkeer houdt de rit levendig.
+  const loops = world.loops.map((sp) => makeLoop({ ...sp, count: Math.max(5, Math.round(sp.count * 2.1)) }));
   const vehicles = [];
   for (const loop of loops) {
     // distribute vehicles evenly with a little seeded jitter

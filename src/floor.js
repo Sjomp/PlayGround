@@ -35,10 +35,11 @@ export function buildFloor(world) {
       ctx.fill();
     }
   }
-  // Docks & piers
-  roundRectPath(ctx, 230, 500, 40, 104, 3); ctx.fill();           // forest dock
-  roundRectPath(ctx, 3322, 982, 168, 36, 4); ctx.fill();          // harbor pier
-  roundRectPath(ctx, 1780, 2610, 214, 40, 4); ctx.fill();         // lake pier
+  // Docks & piers (same anchors and footprints as the drawn piers)
+  for (const p of world.piers) {
+    roundRectPath(ctx, p.x, p.y, p.w, p.h, 3);
+    ctx.fill();
+  }
 
   // Paved areas (green)
   ctx.fillStyle = '#00ff00';

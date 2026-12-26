@@ -2,8 +2,12 @@ import {
   TAU, clamp, dist, distToPolyline, pointInPolygon, mulberry32, rand, randInt, pick, pickOne
 } from './utils.js';
 
-export const WORLD_W = 4800;
-export const WORLD_H = 3600;
+export const BASE_W = 4800;
+export const BASE_H = 3600;
+// De wereld is zes keer zo groot in oppervlakte: elke as wordt met √6 (~2,45) vermenigvuldigd.
+export const WORLD_SCALE = 2.45;
+export const WORLD_W = Math.round(BASE_W * WORLD_SCALE); // 11760
+export const WORLD_H = Math.round(BASE_H * WORLD_SCALE); // 8820
 export const ROAD_W = 116;
 export const EXT_W = 92;
 
@@ -59,8 +63,18 @@ export const waterShapes = [
     [3934, 1000], [3876, 1148], [3866, 1320], [3924, 1500], [4008, 1636], [4190, 1722],
     [4460, 1768], [4650, 1870], [4700, 2030], [4712, 2210], [4702, 2440], [4714, 2700],
     [4726, 2950], [4712, 3200], [4722, 3400], [4728, 3600],
-    [WORLD_W, 3600], [WORLD_W, 70]
+    [BASE_W, BASE_H], [BASE_W, 70]
   ] }
+];
+
+// Piers and docks are local structures: their anchor scales with the world,
+// their footprint keeps its original size so the player can still walk them.
+export const pierDefs = [
+  // Anchors sit where each pier meets the (scaled) bank, so the local
+  // footprint stays connected to dry land after the valley grows.
+  { id: 'forestdock', x: 230, y: 544, w: 40, h: 104, horizontal: false },
+  { id: 'harborpier', x: 3350, y: 982, w: 168, h: 36, horizontal: true, bollard: true },
+  { id: 'lakepier', x: 1798, y: 2610, w: 214, h: 40, horizontal: true, bollard: true }
 ];
 
 export const pavedAreas = [
@@ -153,10 +167,10 @@ export const depots = [
     buildingId: 'depot', counter: [1400, 1124],
     blurb: 'Het hoofddepot aan het Marktplein. Dichtbij de bakkerij, maar ook een prima vertrekpunt voor een langere rit.',
     routes: [
-      { job: 'bakkerij', seconds: 35, pay: 30 },
-      { job: 'boerderij', seconds: 55, pay: 45 },
-      { job: 'theehuis', seconds: 75, pay: 55 },
-      { job: 'zonneweide', seconds: 50, pay: 50 }
+      { job: 'bakkerij', seconds: 85, pay: 30 },
+      { job: 'boerderij', seconds: 130, pay: 45 },
+      { job: 'theehuis', seconds: 180, pay: 55 },
+      { job: 'zonneweide', seconds: 120, pay: 50 }
     ]
   },
   {
@@ -164,10 +178,10 @@ export const depots = [
     buildingId: 'depotHaven', counter: [3610, 1782],
     blurb: 'Vlak bij de kade en de kustweg. Kies hier een korte rit of pak de lange route naar het park of de weide.',
     routes: [
-      { job: 'haven', seconds: 45, pay: 55 },
-      { job: 'boerderij', seconds: 70, pay: 65 },
-      { job: 'theehuis', seconds: 45, pay: 45 },
-      { job: 'zonneweide', seconds: 105, pay: 85 }
+      { job: 'haven', seconds: 110, pay: 55 },
+      { job: 'boerderij', seconds: 170, pay: 65 },
+      { job: 'theehuis', seconds: 110, pay: 45 },
+      { job: 'zonneweide', seconds: 250, pay: 85 }
     ]
   },
   {
@@ -175,10 +189,10 @@ export const depots = [
     buildingId: 'depotMeerzicht', counter: [2124, 3312],
     blurb: 'Aan de zuidelijke meerkust. Vanaf hier rijd je zo naar het Kersenpark, de haven of het Marktplein.',
     routes: [
-      { job: 'zonneweide', seconds: 90, pay: 80 },
-      { job: 'theehuis', seconds: 80, pay: 70 },
-      { job: 'bakkerij', seconds: 115, pay: 95 },
-      { job: 'haven', seconds: 120, pay: 110 }
+      { job: 'zonneweide', seconds: 215, pay: 80 },
+      { job: 'theehuis', seconds: 190, pay: 70 },
+      { job: 'bakkerij', seconds: 275, pay: 95 },
+      { job: 'haven', seconds: 290, pay: 110 }
     ]
   },
   {
@@ -186,10 +200,10 @@ export const depots = [
     buildingId: 'depotZonnekust', counter: [3584, 3312],
     blurb: 'Het zonnigste depot aan de kust. Voor wie graag een langere route met een goede vergoeding rijdt.',
     routes: [
-      { job: 'zonneweide', seconds: 125, pay: 105 },
-      { job: 'haven', seconds: 105, pay: 95 },
-      { job: 'boerderij', seconds: 115, pay: 95 },
-      { job: 'bakkerij', seconds: 145, pay: 120 }
+      { job: 'zonneweide', seconds: 300, pay: 105 },
+      { job: 'haven', seconds: 250, pay: 95 },
+      { job: 'boerderij', seconds: 275, pay: 95 },
+      { job: 'bakkerij', seconds: 350, pay: 120 }
     ]
   }
 ];
@@ -199,27 +213,27 @@ export const buildingFront = 18;
 export const jobs = [
   {
     id: 'bakkerij', title: 'Bakkerij De Gouden Korst', place: 'Marktplein', target: [815, 1114], radius: 82,
-    cargo: 'Kist verse aardbeien', pay: 30, bonusTime: 45,
+    cargo: 'Kist verse aardbeien', pay: 30, bonusTime: 110,
     note: 'Voor de aardbeientaartjes van Bakker Bert.'
   },
   {
     id: 'boerderij', title: 'Boerderij Zonnebloem', place: 'Zonneweide-noord', target: [2418, 980], radius: 92,
-    cargo: 'Kippenvoer & bloemzakken', pay: 45, bonusTime: 85,
+    cargo: 'Kippenvoer & bloemzakken', pay: 45, bonusTime: 205,
     note: 'Boerin Bloem wacht bij de grote rode schuur.'
   },
   {
     id: 'haven', title: 'Havenkantoor Zon', place: 'Haven van Zon', target: [3195, 892], radius: 88,
-    cargo: 'Postzakken voor de haven', pay: 55, bonusTime: 90,
+    cargo: 'Postzakken voor de haven', pay: 55, bonusTime: 215,
     note: 'Pal voor het blauwe dak aan de kade.'
   },
   {
     id: 'theehuis', title: 'Theehuis De Kersenbloesem', place: 'Kersenpark', target: [2770, 1722], radius: 88,
-    cargo: 'Theeblaadjes & kersenjam', pay: 50, bonusTime: 95,
+    cargo: 'Theeblaadjes & kersenjam', pay: 50, bonusTime: 230,
     note: 'Aan het einde van het parklaantje, bij de roze bloei.'
   },
   {
     id: 'zonneweide', title: 'Zonneweide', place: 'Zonneweide', target: [1045, 1838], radius: 94,
-    cargo: 'Picknickmand voor het team', pay: 60, bonusTime: 100,
+    cargo: 'Picknickmand voor het team', pay: 60, bonusTime: 240,
     note: 'Bij de picknickdeken onder de oude reuzenboom.'
   }
 ];
@@ -228,7 +242,7 @@ export const collectibleDefs = [
   { id: 'c1', x: 872, y: 1166, name: 'Pakketje bij de vijver' },
   { id: 'c2', x: 1012, y: 750, name: 'Pakketje achter het gemeentehuis' },
   { id: 'c3', x: 352, y: 852, name: 'Pakketje in het paddenstoelenkringetje' },
-  { id: 'c4', x: 250, y: 536, name: 'Pakketje op de bossteiger' },
+  { id: 'c4', x: 240, y: 570, name: 'Pakketje op de bossteiger' },
   { id: 'c5', x: 1225, y: 205, name: 'Pakketje op het uitzichtpunt' },
   { id: 'c6', x: 2826, y: 916, name: 'Pakketje tussen de tulpen' },
   { id: 'c7', x: 1686, y: 1142, name: 'Pakketje in de groententuin' },
@@ -236,8 +250,8 @@ export const collectibleDefs = [
   { id: 'c9', x: 1690, y: 1446, name: 'Pakketje in het prieel' },
   { id: 'c10', x: 1240, y: 1800, name: 'Pakketje achter de reuzenboom' },
   { id: 'c11', x: 2072, y: 300, name: 'Pakketje bij het kampvuur' },
-  { id: 'c12', x: 3462, y: 1000, name: 'Pakketje aan het einde van de havenpier' },
-  { id: 'c13', x: 1964, y: 2630, name: 'Pakketje aan het einde van de meerpier' },
+  { id: 'c12', x: 3400, y: 990, name: 'Pakketje aan het einde van de havenpier' },
+  { id: 'c13', x: 1860, y: 2622, name: 'Pakketje aan het einde van de meerpier' },
   { id: 'c14', x: 902, y: 2666, name: 'Pakketje in de boomgaard' },
   { id: 'c15', x: 3510, y: 2680, name: 'Pakketje tussen de lavendel' },
   { id: 'c16', x: 3405, y: 302, name: 'Pakketje bij de witte kliffen' }
