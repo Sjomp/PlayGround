@@ -1688,6 +1688,63 @@ function drawPill(g, x, y, text, opt = {}) {
   g.restore();
 }
 
+function drawOwnedVehicleSign(g, x, tipY, time) {
+  const label = 'Eigen voertuig';
+  const size = 12;
+  const bob = Math.sin(time * 2.4) * 2;
+  const h = size + 13;
+  g.save();
+  g.font = `700 ${size}px Fredoka, sans-serif`;
+  const tw = g.measureText(label).width;
+  const starR = 4.8;
+  const w = 12 + starR * 2 + 6 + tw + 14;
+  const cy = tipY - 8 - h / 2 + bob;
+  const bottom = cy + h / 2;
+  const tip = bottom + 8;
+
+  // small downward point so the sign clearly hangs above the parked truck
+  g.beginPath();
+  g.moveTo(x - 6, bottom - 3);
+  g.lineTo(x, tip);
+  g.lineTo(x + 6, bottom - 3);
+  g.closePath();
+  g.fillStyle = 'rgba(18,44,42,0.95)';
+  g.fill();
+  g.strokeStyle = '#ffd45c';
+  g.lineWidth = 1.6;
+  g.stroke();
+
+  roundRectPath(g, x - w / 2, cy - h / 2, w, h, h / 2);
+  const grad = g.createLinearGradient(0, cy - h / 2, 0, cy + h / 2);
+  grad.addColorStop(0, 'rgba(26,58,54,0.96)');
+  grad.addColorStop(1, 'rgba(14,36,34,0.96)');
+  g.fillStyle = grad;
+  g.fill();
+  g.strokeStyle = '#ffd45c';
+  g.lineWidth = 1.8;
+  g.stroke();
+
+  // little gold star marks it as your own vehicle
+  const starX = x - w / 2 + 12 + starR;
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const r = i % 2 ? 2.1 : starR;
+    const a = (i / 8) * TAU - PI / 2;
+    const px = starX + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+  }
+  g.closePath();
+  g.fillStyle = '#ffd45c';
+  g.fill();
+
+  g.fillStyle = '#fff6dc';
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.fillText(label, starX + starR + 6, cy + 0.5);
+  g.restore();
+}
+
 function drawKeyPrompt(g, x, y, key, label) {
   g.save();
   g.font = '700 14px Fredoka, sans-serif';
@@ -1727,6 +1784,14 @@ function drawWorldLabels() {
   g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
 
   if (G.state === 'playing' && !G.modalOpen) {
+    if (!G.inTruck) {
+      const tr = G.truck;
+      const halfL = (tr.len || 92) / 2;
+      const halfW = (tr.wid || 42) / 2;
+      const halfH = Math.abs(Math.sin(tr.angle)) * halfL + Math.abs(Math.cos(tr.angle)) * halfW;
+      const tipY = sy(tr.y) - (halfH + 2) * zoom;
+      drawOwnedVehicleSign(g, sx(tr.x), tipY, G.animTime);
+    }
     if (!G.inTruck && !G.dialogue) {
       for (const n of world.npcs) {
         const d = Math.hypot(n.x - G.hero.x, n.y - G.hero.y);

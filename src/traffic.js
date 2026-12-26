@@ -111,19 +111,6 @@ function update(traffic, dt, game) {
         if (stopDist < 4) { target = Math.min(target, 0); yielding = true; }
         else target = Math.min(target, Math.max(18, stopDist * 1.6));
       }
-      // yield to other vehicles crossing the same junction (simple proximity)
-      for (const o of traffic.vehicles) {
-        if (o === v || o.loop === loop) continue;
-        const dx = o.x - v.x, dy = o.y - v.y;
-        const d = Math.hypot(dx, dy);
-        if (d < 78) {
-          const dot = dx * Math.cos(v.angle) + dy * Math.sin(v.angle);
-          if (dot > 8) {
-            target = Math.min(target, o.speed * 0.45);
-          }
-        }
-      }
-
       // accelerate / brake with smoothing
       if (v.speed < target) v.speed = Math.min(target, v.speed + 60 * dt);
       else v.speed = Math.max(target, v.speed - 150 * dt);
