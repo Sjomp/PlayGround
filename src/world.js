@@ -290,6 +290,11 @@ export function buildWorldBase() {
   addTable(3745, 2880, '#ff7b5a');
   addTable(3893, 2882, '#3ba7a3');
   addTable(4040, 2880, '#ffd166');
+  // Terras op de oosthelft van het plein, onder de bloemenwinkel.
+  addTable(4110, 3165, '#ff8a5b');
+  addTable(4270, 3165, '#3ba7a3');
+  addTable(4110, 3315, '#ffd166');
+  addTable(4270, 3315, '#cf5d80');
 
   const addBench = (fx, fy, angle, color = '#c98d55') => {
     PF('bench', fx, fy, { angle, color });
@@ -297,8 +302,11 @@ export function buildWorldBase() {
   };
   addBench(2968, 3300, -Math.PI / 2);
   addBench(3868, 3300, Math.PI / 2);
+  addBench(4440, 3165, Math.PI / 2);
+  addBench(4440, 3315, Math.PI / 2);
   addBench(3260, 3615, Math.PI);
   addBench(3570, 3615, Math.PI);
+  addBench(4140, 3615, Math.PI);
 
   const addPlanter = (fx, fy, w, h, colors) => {
     PF('planter', fx, fy, { w, h, colors });
@@ -306,11 +314,15 @@ export function buildWorldBase() {
   };
   addPlanter(3208, 3870, 50, 22, ['#ff7a7a', '#ffd166', '#f7b4c8']);
   addPlanter(3512, 3870, 50, 22, ['#ffd166', '#ff8a5b', '#fff3e0']);
+  addPlanter(4310, 3870, 50, 22, ['#ffd166', '#ff8a5b', '#fff3e0']);
+  // Bloembak tussen de bloemenwinkel en het oosterras.
+  addPlanter(4180, 3045, 150, 22, ['#f7b4c8', '#ffd166', '#8ecbff']);
 
   // --- Town signs of life ---
   PF('flowerbed', 2985, 3060, { r: 19, colors: ['#ff9aa8', '#ffd166', '#fff2f0'] });
   PF('flowerbed', 4470, 3060, { r: 19, colors: ['#f7b4c8', '#ffd166', '#8ecbff'] });
   PF('flowerbed', 2970, 3790, { r: 18, colors: ['#ffb3c7', '#fff0f5', '#ffd166'] });
+  PF('flowerbed', 4420, 3560, { r: 18, colors: ['#ffb3c7', '#ffd166', '#fff2f0'] });
   PF('flowerbed', 4450, 3800, { r: 18, colors: ['#ffd166', '#ff9fb5', '#fff2f0'] });
   PF('bin', 4245, 3730);
   PF('bin', 3015, 3720);
@@ -689,7 +701,7 @@ export function buildWorldBase() {
         if (x > f.x - 8 && x < f.x + f.w + 8 && y > f.y - 8 && y < f.y + f.h + 8) return false;
       }
     }
-    if (circleHitsSolid(world, x, y, 8)) return false;
+    if (!opts.ignoreSolid && circleHitsSolid(world, x, y, 8)) return false;
     if (!opts.ignoreSpacing && world.lamps.some((l) => dist(l.x, l.y, x, y) < 78)) return false;
     const lamp = { x, y, variant: opts.variant ?? 'classic' };
     world.lamps.push(lamp);
@@ -697,9 +709,10 @@ export function buildWorldBase() {
     return true;
   }
   // A few hand-placed plaza and park lamps
-  pushLamp(922, 962, { manual: true, allowPaved: true, allowPath: true });
-  pushLamp(922, 1164, { manual: true, allowPaved: true, allowPath: true });
-  pushLamp(1428, 1220, { manual: true, allowPaved: true, allowPath: true });
+  pushLamp(922, 962, { manual: true, allowPaved: true, allowPath: true, ignoreSolid: true });
+  pushLamp(922, 1164, { manual: true, allowPaved: true, allowPath: true, ignoreSolid: true });
+  pushLamp(1428, 1220, { manual: true, allowPaved: true, allowPath: true, allowRoad: true, ignoreSolid: true });
+  pushLamp(1433, 1080, { manual: true, allowPaved: true, allowPath: true, allowRoad: true, ignoreSolid: true });
   pushLamp(1852, 1722, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true });
   pushLamp(2226, 2044, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true });
   pushLamp(2614, 1966, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true });
