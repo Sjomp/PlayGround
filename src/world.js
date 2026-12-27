@@ -232,34 +232,89 @@ export function buildWorldBase() {
 
   /* ---------------- Prop helpers ---------------- */
   const P = (type, x, y, extra = {}) => { const p = { type, x, y, ...extra }; world.props.push(p); return p; };
+  // Na de wereldvergroting staan lokale objecten in eindbeelden; hun anker
+  // wordt in basiscoördinaten teruggeschaald zodat scaleWorld ze op hun plek zet.
+  const PF = (type, fx, fy, extra = {}) => {
+    const p = { type, x: fx / WORLD_SCALE, y: fy / WORLD_SCALE, ...extra };
+    world.props.push(p);
+    return p;
+  };
+  const addCircleF = (fx, fy, r, tag = '') => addCircle(fx / WORLD_SCALE, fy / WORLD_SCALE, r, tag);
+  const addRectF = (fx, fy, w, h, tag = '') => addRect((fx - w / 2) / WORLD_SCALE, (fy - h / 2) / WORLD_SCALE, w, h, tag);
+  // Rechthoekige botsvlakken van props hebben een lokaal formaat; alleen het
+  // anker schaalt mee. Corrigeer de halve breedte daarvoor in basiscoördinaten.
+  const addRectCentered = (x, y, w, h, tag = '') => addRect(x - w / (2 * WORLD_SCALE), y - h / (2 * WORLD_SCALE), w, h, tag);
   const solidOnProp = (p, r) => { addCircle(p.x, p.y, r, 'prop:' + p.type); };
   const reserved = (x, y, w, h) => world.reserved.push({ x: x - w / 2, y: y - h / 2, w, h });
 
-  // --- Town plaza props ---
-  P('fountain', 1080, 1035, { r: 36 });
-  addCircle(1080, 1035, 38, 'fountain');
-  P('stall', 954, 1082, { w: 64, h: 40, colors: ['#ff8a5b', '#fff2de'], goods: 'fruit', icon: 'apple' });
-  addRect(954 - 32, 1082 - 20, 64, 40, 'stall');
-  P('stall', 986, 1160, { w: 64, h: 40, colors: ['#48a5a0', '#fff2de'], goods: 'flowers', icon: 'flower' });
-  addRect(986 - 32, 1160 - 20, 64, 40, 'stall');
-  P('table', 1190, 910, { r: 15, parasol: '#ff7b5a', parasol2: '#fff4e2' });
-  addCircle(1190, 910, 11, 'table');
-  P('table', 1262, 914, { r: 15, parasol: '#3ba7a3', parasol2: '#fff4e2' });
-  addCircle(1262, 914, 11, 'table');
-  P('bench', 1398, 1198, { angle: -Math.PI / 2, color: '#c98d55' });
-  addCircle(1398, 1198, 10, 'bench');
-  P('bench', 928, 1212, { angle: 0, color: '#c98d55' });
-  addCircle(928, 1212, 10, 'bench');
-  P('planter', 1338, 1152, { w: 50, h: 22, colors: ['#ff7a7a', '#ffd166', '#f7b4c8'] });
-  addRect(1338 - 25, 1152 - 11, 50, 22, 'planter');
-  P('planter', 1420, 980, { w: 24, h: 48, colors: ['#ffd166', '#ff8a5b', '#fff3e0'] });
-  addRect(1420 - 12, 980 - 24, 24, 48, 'planter');
+  // --- Town plaza props (Marktplein) ---
+  // De markt staat als één samenhangend geheel rond de fontein: kramen in
+  // rijen, het terras op het cafédak en bankjes, bloembakken en kisten op
+  // ruime afstand daaromheen. Alle maten zijn lokale eindbeeldmaten.
+  const MARKET_X = 3415, MARKET_Y = 3273;
+  PF('fountain', MARKET_X, MARKET_Y, { r: 36 });
+  addCircleF(MARKET_X, MARKET_Y, 38, 'fountain');
+
+  const addStall = (fx, fy, colors, goods) => {
+    PF('stall', fx, fy, { w: 64, h: 40, colors, goods, icon: goods === 'fruit' ? 'apple' : 'flower' });
+    addRectF(fx, fy, 64, 40, 'stall');
+  };
+  // West- en oostrij met drie kramen, met de fontein als middelpunt.
+  addStall(3135, 3145, ['#ff8a5b', '#fff2de'], 'fruit');
+  addStall(3135, 3250, ['#48a5a0', '#fff2de'], 'flowers');
+  addStall(3135, 3355, ['#ffd166', '#fff2de'], 'fruit');
+  addStall(3695, 3145, ['#cf5d80', '#fff2de'], 'flowers');
+  addStall(3695, 3250, ['#6ca85f', '#fff2de'], 'fruit');
+  addStall(3695, 3355, ['#5f8fd0', '#fff2de'], 'flowers');
+  // Noord- en zuidrij van twee kramen, met een vrije middenas naar de fontein.
+  addStall(3345, 3030, ['#e58a3d', '#fff2de'], 'fruit');
+  addStall(3485, 3030, ['#7a5c9e', '#fff2de'], 'flowers');
+  addStall(3345, 3516, ['#f26b5b', '#fff2de'], 'fruit');
+  addStall(3485, 3516, ['#3ba7a3', '#fff2de'], 'flowers');
+
+  // Kratten en vaten op de hoeken van de kramenrijen.
+  PF('crate', 3075, 3090, { s: 20, color: '#c99a5e', kind: 'produce' });
+  addCircleF(3075, 3090, 13, 'crate');
+  PF('crate', 3075, 3380, { s: 18, color: '#b98a4f', kind: 'pumpkin' });
+  addCircleF(3075, 3380, 12, 'crate');
+  PF('barrel', 3758, 3090, { r: 12 });
+  addCircleF(3758, 3090, 11, 'barrel');
+  PF('barrel', 3758, 3380, { r: 12 });
+  addCircleF(3758, 3380, 11, 'barrel');
+
+  // Caféterras op het houten dek, net boven de markt.
+  const addTable = (fx, fy, parasol) => {
+    PF('table', fx, fy, { r: 15, parasol, parasol2: '#fff4e2' });
+    addCircleF(fx, fy, 11, 'table');
+  };
+  addTable(3745, 2880, '#ff7b5a');
+  addTable(3893, 2882, '#3ba7a3');
+  addTable(4040, 2880, '#ffd166');
+
+  const addBench = (fx, fy, angle, color = '#c98d55') => {
+    PF('bench', fx, fy, { angle, color });
+    addCircleF(fx, fy, 10, 'bench');
+  };
+  addBench(2968, 3300, -Math.PI / 2);
+  addBench(3868, 3300, Math.PI / 2);
+  addBench(3260, 3615, Math.PI);
+  addBench(3570, 3615, Math.PI);
+
+  const addPlanter = (fx, fy, w, h, colors) => {
+    PF('planter', fx, fy, { w, h, colors });
+    addRectF(fx, fy, w, h, 'planter');
+  };
+  addPlanter(3208, 3870, 50, 22, ['#ff7a7a', '#ffd166', '#f7b4c8']);
+  addPlanter(3512, 3870, 50, 22, ['#ffd166', '#ff8a5b', '#fff3e0']);
 
   // --- Town signs of life ---
-  P('flowerbed', 905, 964, { r: 22, colors: ['#ff9aa8', '#ffd166', '#fff2f0'] });
-  P('flowerbed', 884, 1182, { r: 18, colors: ['#f7b4c8', '#ffd166', '#8ecbff'] });
-  P('bin', 1340, 1180);
-  P('hydrant', 1300, 1246);
+  PF('flowerbed', 2985, 3060, { r: 19, colors: ['#ff9aa8', '#ffd166', '#fff2f0'] });
+  PF('flowerbed', 4470, 3060, { r: 19, colors: ['#f7b4c8', '#ffd166', '#8ecbff'] });
+  PF('flowerbed', 2970, 3790, { r: 18, colors: ['#ffb3c7', '#fff0f5', '#ffd166'] });
+  PF('flowerbed', 4450, 3800, { r: 18, colors: ['#ffd166', '#ff9fb5', '#fff2f0'] });
+  PF('bin', 4245, 3730);
+  PF('bin', 3015, 3720);
+  PF('hydrant', 4240, 3945);
 
   // --- Farm props ---
   P('windmill', 2740, 870, { r: 40 });
@@ -305,7 +360,7 @@ export function buildWorldBase() {
   P('campfire', 2152, 292, { r: 15 });
   addCircle(2152, 292, 14, 'campfire');
   P('camper', 2262, 366, { angle: 0.08, r: 28 });
-  addRect(2262 - 27, 366 - 17, 54, 34, 'camper');
+  addRectCentered(2262, 366, 54, 34, 'camper');
   P('bench', 2102, 242, { angle: 0.35, color: '#b9804d' });
 
   // --- Forest cottage details ---
@@ -348,7 +403,7 @@ export function buildWorldBase() {
 
   // --- Orchard stand & lavender cart ---
   P('farmstand', 1085, 2662, { w: 60, h: 34 });
-  addRect(1085 - 30, 2662 - 17, 60, 34, 'farmstand');
+  addRectCentered(1085, 2662, 60, 34, 'farmstand');
   P('cart', 3392, 2466, { r: 24 });
   addCircle(3392, 2466, 19, 'cart');
 
@@ -357,7 +412,6 @@ export function buildWorldBase() {
   addCircle(1160, 208, 9, 'bench');
   P('telescope', 1208, 170, { angle: -0.25 });
   addCircle(1208, 170, 6, 'telescope');
-  P('flowerbed', 1380, 1010, { r: 22, colors: ['#ff9fb5', '#fff0f5', '#ffd166'] });
 
   // --- Cliff viewpoint bench ---
   P('bench', 3332, 322, { angle: -0.6, color: '#c98d55' });
@@ -375,7 +429,7 @@ export function buildWorldBase() {
     if (ep.solid.r !== undefined) {
       addCircle(ep.x, ep.y, ep.solid.r, 'prop:' + ep.type);
     } else if (ep.solid.w !== undefined) {
-      addRect(ep.x - ep.solid.w / 2, ep.y - ep.solid.h / 2, ep.solid.w, ep.solid.h, 'prop:' + ep.type);
+      addRectCentered(ep.x, ep.y, ep.solid.w, ep.solid.h, 'prop:' + ep.type);
     }
     // Houd echte stopplekken vrij van bomen en struiken.
     if (ep.type !== 'flowerbed' && ep.type !== 'hydrant') {
@@ -390,7 +444,7 @@ export function buildWorldBase() {
     if (ep.solid.r !== undefined) {
       addCircle(ep.x, ep.y, ep.solid.r, 'prop:' + ep.type);
     } else if (ep.solid.w !== undefined) {
-      addRect(ep.x - ep.solid.w / 2, ep.y - ep.solid.h / 2, ep.solid.w, ep.solid.h, 'prop:' + ep.type);
+      addRectCentered(ep.x, ep.y, ep.solid.w, ep.solid.h, 'prop:' + ep.type);
     }
     if (ep.type !== 'flowerbed' && ep.type !== 'hydrant') {
       reserved(ep.x, ep.y, 44, 44);

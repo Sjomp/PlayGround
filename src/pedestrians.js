@@ -100,6 +100,28 @@ function makeLanes(world) {
       if (!duplicate) lanes.push(lane);
     }
   }
+  // Wandelpromenades over het Marktplein: een rondje om de kramen met een
+  // aanloop naar de stoep langs de hoofdweg. Zo lopen bezoekers over het plein
+  // in plaats van dwars over het gras naar de eerstvolgende autoweg.
+  const plazaWalkways = [
+    { id: 'markt-west', x1: 3000, y1: 3065, x2: 3000, y2: 3655 },
+    { id: 'markt-noord', x1: 3000, y1: 3065, x2: 3830, y2: 3065 },
+    { id: 'markt-oost', x1: 3830, y1: 3065, x2: 3830, y2: 3655 },
+    { id: 'markt-zuid', x1: 3000, y1: 3655, x2: 3830, y2: 3655 },
+    { id: 'markt-aanloop', x1: 3415, y1: 3655, x2: 3415, y2: 4048 }
+  ];
+  for (const w of plazaWalkways) {
+    const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+    lanes.push({
+      id: lanes.length,
+      roadId: w.id,
+      road: { id: w.id, a: [w.x1, w.y1], b: [w.x2, w.y2], w: 0, sidewalk: true },
+      side: 0,
+      x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2,
+      ux: (w.x2 - w.x1) / len, uy: (w.y2 - w.y1) / len,
+      len
+    });
+  }
   return lanes;
 }
 
@@ -519,7 +541,7 @@ export function createPedestrianSystem(world, opts = {}) {
       const nb = graph.nodes[b.id];
       const dx = na.x - nb.x, dy = na.y - nb.y;
       const d2 = dx * dx + dy * dy;
-      if (d2 > 185 * 185 || d2 < 0.04) continue;
+      if (d2 > 185 * 185) continue;
       let ok = clearLine(world, na.x, na.y, nb.x, nb.y);
       if (!ok) {
         // Op kruispunten mogen voetgangers via het zebrapad de weg oversteken:
