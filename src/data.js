@@ -104,7 +104,8 @@ export const pavedAreas = [
   { id: 'plaza', type: 'plaza', x: 900, y: 938, w: 545, h: 344, r: 18 },
   { id: 'bakerycourt', type: 'plaza', x: 742, y: 1080, w: 166, h: 122, r: 14 },
   { id: 'cafedeck', type: 'deck', x: 1152, y: 880, w: 158, h: 62, r: 10 },
-  { id: 'truckbay', type: 'asphalt', x: 1150, y: 1196, w: 172, h: 48, r: 9 },
+  // Laad-/parkeerbaai direct aan de hoofdweg langs het Marktplein.
+  { id: 'truckbay', type: 'asphalt', x: 1150, y: 1234, w: 172, h: 48, r: 9 },
   { id: 'parkingWest', type: 'parking', x: 70, y: 1224, w: 184, h: 63, r: 8 },
   { id: 'parkingNorth', type: 'parking', x: 1428, y: 94, w: 144, h: 92, r: 10 },
   { id: 'parkingSouth', type: 'parking', x: 1424, y: 2792, w: 168, h: 66, r: 10 },
