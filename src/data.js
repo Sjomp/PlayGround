@@ -157,10 +157,11 @@ export const paths = [
 
 export const buildings = [
   // Town
-  { id: 'townhall', kind: 'townhall', name: 'Gemeentehuis', x: 930, y: 780, w: 200, h: 140, roof: '#c25f47', roof2: '#a64b37', wall: '#f7ead2', accent: '#f6c545', icon: 'clock' },
-  { id: 'bakery', kind: 'shop', name: 'Bakkerij De Gouden Korst', x: 755, y: 965, w: 120, h: 105, roof: '#e58a3d', roof2: '#c56e28', wall: '#fff0d8', accent: '#ffd166', awning: ['#ffd166', '#fff6e5'], icon: 'croissant', windowGlow: true },
-  { id: 'cafe', kind: 'shop', name: 'Café Het Zonnehoedje', x: 1170, y: 750, w: 145, h: 105, roof: '#2f8a87', roof2: '#226c6a', wall: '#fff1dc', accent: '#ff7b5a', awning: ['#ff7b5a', '#fff4e2'], icon: 'cup', windowGlow: true },
-  { id: 'flowershop', kind: 'shop', name: 'Tulp & Tijm', x: 1316, y: 760, w: 104, h: 105, roof: '#cf5d80', roof2: '#aa4665', wall: '#fff3e6', accent: '#f7b4c8', awning: ['#f7b4c8', '#fff5f8'], icon: 'flower', windowGlow: true },
+  // De gebouwen rond het Marktplein staan met hun voorgevel tegen het plein, het terras en het bakkerijplein.
+  { id: 'townhall', kind: 'townhall', name: 'Gemeentehuis', x: 917.06, y: 887.97, w: 200, h: 140, roof: '#c25f47', roof2: '#a64b37', wall: '#f7ead2', accent: '#f6c545', icon: 'clock' },
+  { id: 'bakery', kind: 'shop', name: 'Bakkerij De Gouden Korst', x: 805.75, y: 1041.02, w: 120, h: 105, roof: '#e58a3d', roof2: '#c56e28', wall: '#fff0d8', accent: '#ffd166', awning: ['#ffd166', '#fff6e5'], icon: 'croissant', windowGlow: true },
+  { id: 'cafe', kind: 'shop', name: 'Café Het Zonnehoedje', x: 1207.99, y: 841.17, w: 145, h: 105, roof: '#2f8a87', roof2: '#226c6a', wall: '#fff1dc', accent: '#ff7b5a', awning: ['#ff7b5a', '#fff4e2'], icon: 'cup', windowGlow: true },
+  { id: 'flowershop', kind: 'shop', name: 'Tulp & Tijm', x: 1361.04, y: 899.04, w: 104, h: 105, roof: '#cf5d80', roof2: '#aa4665', wall: '#fff3e6', accent: '#f7b4c8', awning: ['#f7b4c8', '#fff5f8'], icon: 'flower', windowGlow: true },
   { id: 'house1', kind: 'house', name: 'Huisje aan de Plas', x: 760, y: 680, w: 110, h: 90, roof: '#b8503f', roof2: '#963e32', wall: '#fbf0db', accent: '#f1b24a', windowGlow: true },
   { id: 'house2', kind: 'house', name: 'Blauw Dak', x: 900, y: 625, w: 105, h: 88, roof: '#4f7fa8', roof2: '#3d668a', wall: '#f6e8cf', accent: '#ffd166', windowGlow: true },
   { id: 'house3', kind: 'house', name: 'Het Groene Huis', x: 1052, y: 594, w: 115, h: 92, roof: '#5a9160', roof2: '#44754c', wall: '#fbf0db', accent: '#e98a4a', windowGlow: true },
