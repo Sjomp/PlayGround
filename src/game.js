@@ -45,9 +45,10 @@ const G = {
   dialogue: null,
   ctx: null,
   // Spawn points move with the scaled valley; the truck keeps its local size.
-  hero: { x: 1300 * S, y: 1214 * S, vx: 0, vy: 0, angle: PI * 0.5, walkPhase: 0, moving: false },
-  // Parked in the loading lane just north of the main road, facing west toward the bakery court.
-  truck: { x: 1300 * S, y: 1276 * S, angle: PI, speed: 0, steer: 0, braking: false, kind: 'hero', color: '#f2b33d', len: 92, wid: 42 },
+  // Bram starts on the loading bay beside the truck so pedestrians keep the sidewalk clear.
+  hero: { x: 1274 * S, y: 1220 * S, vx: 0, vy: 0, angle: 0, walkPhase: 0, moving: false },
+  // Parked in the loading bay inside the Marktplein, facing west.
+  truck: { x: 1300 * S, y: 1220 * S, angle: PI, speed: 0, steer: 0, braking: false, kind: 'hero', color: '#f2b33d', len: 92, wid: 42 },
   cam: { x: 1080 * S, y: 1020 * S, zoom: 0.8 },
   camTarget: { x: 1080 * S, y: 1020 * S, zoom: 0.8 },
   shake: 0,
