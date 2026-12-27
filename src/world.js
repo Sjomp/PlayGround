@@ -173,6 +173,436 @@ export function pointInSolid(world, x, y, pad = 0) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Automatic paths to every front door                                */
+/* ------------------------------------------------------------------ */
+
+function nearestOnSegment(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const l2 = dx * dx + dy * dy || 1;
+  const t = clamp(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1);
+  const x = ax + dx * t, y = ay + dy * t;
+  return { x, y, d: Math.hypot(px - x, py - y) };
+}
+
+function nearestOnPolyline(px, py, pts) {
+  let best = { d: Infinity, x: 0, y: 0 };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const q = nearestOnSegment(px, py, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+    if (q.d < best.d) best = q;
+  }
+  return best;
+}
+
+function nearestInRect(px, py, a) {
+  const x = clamp(px, a.x, a.x + a.w);
+  const y = clamp(py, a.y, a.y + a.h);
+  return { x, y, d: Math.hypot(px - x, py - y) };
+}
+
+/*
+ * Maakt voor ieder gebouw dat nog niet aan een weg, pad of plein grenst een
+ * korte, vrije toegangsweg vanaf de voordeur. De route zoekt om gebouwen,
+ * water, velden en vaste spullen heen en wordt daarna tot een nette lijn
+ * versimpeld. De paden worden in basiscoördinaten opgeslagen, net als alle
+ * andere paden, en schalen later mee met de wereld.
+ */
+function ensureBuildingPaths(world) {
+  const S = WORLD_SCALE;
+  const PATH_W = 26;
+  const PATH_HALF = PATH_W / 2;
+  const BUILD_CLEAR = PATH_HALF + 5;
+  const PROP_CLEAR = PATH_HALF + 2;
+  const CELL = 8;
+
+  const roadsF = world.roads.map((r) => ({
+    ...r, ax: r.a[0] * S, ay: r.a[1] * S, bx: r.b[0] * S, by: r.b[1] * S
+  }));
+  const pathsF = world.paths.map((p) => ({
+    pts: p.pts.map(([x, y]) => [x * S, y * S]),
+    w: p.w
+  }));
+  const pavedF = world.pavedAreas.map((a) => ({
+    id: a.id, x: a.x * S, y: a.y * S, w: a.w * S, h: a.h * S
+  }));
+  const fieldsF = world.fields.map((f) => ({
+    x: f.x * S, y: f.y * S, w: f.w * S, h: f.h * S
+  }));
+  const solidsF = world.solids.map((s) => ({
+    ...s,
+    x: s.x !== undefined ? s.x * S : undefined,
+    y: s.y !== undefined ? s.y * S : undefined,
+    x1: s.x1 !== undefined ? s.x1 * S : undefined,
+    y1: s.y1 !== undefined ? s.y1 * S : undefined,
+    x2: s.x2 !== undefined ? s.x2 * S : undefined,
+    y2: s.y2 !== undefined ? s.y2 * S : undefined
+  }));
+
+  function isFree(x, y) {
+    if (x < 18 || y < 18 || x > world.W * S - 18 || y > world.H * S - 18) return false;
+    if (inWater(world, x / S, y / S, 7 / S)) return false;
+    for (const f of fieldsF) {
+      if (x > f.x - 2 && x < f.x + f.w + 2 && y > f.y - 2 && y < f.y + f.h + 2) return false;
+    }
+    for (const s of solidsF) {
+      const clear = typeof s.tag === 'string' && s.tag.startsWith('building:') ? BUILD_CLEAR : PROP_CLEAR;
+      if (s.type === 'rect') {
+        if (x > s.x - clear && x < s.x + s.w + clear && y > s.y - clear && y < s.y + s.h + clear) return false;
+      } else if (s.type === 'circle') {
+        const dx = x - s.x, dy = y - s.y, rr = s.r + clear;
+        if (dx * dx + dy * dy < rr * rr) return false;
+      } else if (s.type === 'segment') {
+        if (distToSegment(x, y, s.x1, s.y1, s.x2, s.y2) < (s.r || 5) + clear) return false;
+      }
+    }
+    return true;
+  }
+
+  function segmentClear(x1, y1, x2, y2) {
+    const d = Math.hypot(x2 - x1, y2 - y1);
+    const n = Math.max(2, Math.ceil(d / 5));
+    for (let i = 1; i <= n; i++) {
+      const t = i / n;
+      if (!isFree(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)) return false;
+    }
+    return true;
+  }
+
+  function nearestNetworkInfo(px, py) {
+    let gap = Infinity;
+    let best = null;
+    for (const r of roadsF) {
+      const q = nearestOnSegment(px, py, r.ax, r.ay, r.bx, r.by);
+      const g = Math.max(0, q.d - r.w / 2);
+      if (g < gap) { gap = g; best = { x: q.x, y: q.y, gap: g, d: q.d }; }
+    }
+    for (const p of pathsF) {
+      const q = nearestOnPolyline(px, py, p.pts);
+      const g = Math.max(0, q.d - p.w / 2);
+      if (g < gap) { gap = g; best = { x: q.x, y: q.y, gap: g, d: q.d }; }
+    }
+    for (const a of pavedF) {
+      const q = nearestInRect(px, py, a);
+      if (q.d < gap) { gap = q.d; best = { x: q.x, y: q.y, gap: q.d, d: q.d }; }
+    }
+    return best || { x: px, y: py, gap: Infinity, d: Infinity };
+  }
+
+  function collectCandidates(px, py) {
+    const out = [];
+    for (const r of roadsF) {
+      const q = nearestOnSegment(px, py, r.ax, r.ay, r.bx, r.by);
+      out.push({ x: q.x, y: q.y, gap: Math.max(0, q.d - r.w / 2), d: q.d });
+    }
+    for (const p of pathsF) {
+      const q = nearestOnPolyline(px, py, p.pts);
+      out.push({ x: q.x, y: q.y, gap: Math.max(0, q.d - p.w / 2), d: q.d });
+    }
+    for (const a of pavedF) {
+      const q = nearestInRect(px, py, a);
+      out.push({ x: q.x, y: q.y, gap: q.d, d: q.d });
+    }
+    out.sort((a, b) => (a.gap - b.gap) || (a.d - b.d));
+    return out;
+  }
+
+  function nearestNetworkPoint(px, py) {
+    return nearestNetworkInfo(px, py);
+  }
+
+  function findStart(doorX, doorY) {
+    for (const dy of [28, 34, 40, 48, 58, 70]) {
+      if (isFree(doorX, doorY + dy)) return { x: doorX, y: doorY + dy };
+    }
+    for (const dx of [-12, 12, -24, 24]) {
+      for (const dy of [28, 40, 56, 74]) {
+        if (isFree(doorX + dx, doorY + dy)) return { x: doorX + dx, y: doorY + dy };
+      }
+    }
+    return { x: doorX, y: doorY + 28 };
+  }
+
+  function markRect(grid, gw, gh, bx0, by0, x0, y0, x1, y1, mode) {
+    const ix0 = Math.max(0, Math.floor((x0 - bx0) / CELL));
+    const ix1 = Math.min(gw - 1, Math.floor((x1 - bx0) / CELL));
+    const iy0 = Math.max(0, Math.floor((y0 - by0) / CELL));
+    const iy1 = Math.min(gh - 1, Math.floor((y1 - by0) / CELL));
+    for (let iy = iy0; iy <= iy1; iy++) {
+      const cy = by0 + (iy + 0.5) * CELL;
+      for (let ix = ix0; ix <= ix1; ix++) {
+        const cx = bx0 + (ix + 0.5) * CELL;
+        if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) grid[iy * gw + ix] = mode;
+      }
+    }
+  }
+
+  function gridPath(start, candidates) {
+    const nearestGap = candidates[0] ? candidates[0].gap : 300;
+    const R = Math.min(1200, Math.max(560, nearestGap + 420));
+    const bx0 = start.x - R, by0 = start.y - R;
+    const bx1 = start.x + R, by1 = start.y + R;
+    const gx0 = Math.floor(bx0 / CELL), gy0 = Math.floor(by0 / CELL);
+    const gw = Math.ceil((bx1 - bx0) / CELL) + 1;
+    const gh = Math.ceil((by1 - by0) / CELL) + 1;
+    const N = gw * gh;
+    const blocked = new Uint8Array(N);
+    const goal = new Uint8Array(N);
+
+    // Velden en vaste objecten als blokkades.
+    for (const f of fieldsF) {
+      if (f.x > bx1 || f.x + f.w < bx0 || f.y > by1 || f.y + f.h < by0) continue;
+      markRect(blocked, gw, gh, bx0, by0, f.x - 2, f.y - 2, f.x + f.w + 2, f.y + f.h + 2, 1);
+    }
+    for (const s of solidsF) {
+      const clear = typeof s.tag === 'string' && s.tag.startsWith('building:') ? BUILD_CLEAR : PROP_CLEAR;
+      if (s.type === 'rect') {
+        const ex0 = s.x - clear, ey0 = s.y - clear, ex1 = s.x + s.w + clear, ey1 = s.y + s.h + clear;
+        if (ex0 > bx1 || ex1 < bx0 || ey0 > by1 || ey1 < by0) continue;
+        markRect(blocked, gw, gh, bx0, by0, ex0, ey0, ex1, ey1, 1);
+      } else if (s.type === 'circle') {
+        const rr = s.r + clear;
+        if (s.x + rr < bx0 || s.x - rr > bx1 || s.y + rr < by0 || s.y - rr > by1) continue;
+        const ix0 = Math.max(0, Math.floor((s.x - rr - bx0) / CELL));
+        const ix1 = Math.min(gw - 1, Math.floor((s.x + rr - bx0) / CELL));
+        const iy0 = Math.max(0, Math.floor((s.y - rr - by0) / CELL));
+        const iy1 = Math.min(gh - 1, Math.floor((s.y + rr - by0) / CELL));
+        for (let iy = iy0; iy <= iy1; iy++) {
+          const cy = by0 + (iy + 0.5) * CELL;
+          for (let ix = ix0; ix <= ix1; ix++) {
+            const cx = bx0 + (ix + 0.5) * CELL;
+            const dx = cx - s.x, dy = cy - s.y;
+            if (dx * dx + dy * dy < rr * rr) blocked[iy * gw + ix] = 1;
+          }
+        }
+      } else if (s.type === 'segment') {
+        const rr = (s.r || 5) + clear;
+        const minx = Math.min(s.x1, s.x2) - rr, maxx = Math.max(s.x1, s.x2) + rr;
+        const miny = Math.min(s.y1, s.y2) - rr, maxy = Math.max(s.y1, s.y2) + rr;
+        if (maxx < bx0 || minx > bx1 || maxy < by0 || miny > by1) continue;
+        const ix0 = Math.max(0, Math.floor((minx - bx0) / CELL));
+        const ix1 = Math.min(gw - 1, Math.floor((maxx - bx0) / CELL));
+        const iy0 = Math.max(0, Math.floor((miny - by0) / CELL));
+        const iy1 = Math.min(gh - 1, Math.floor((maxy - by0) / CELL));
+        for (let iy = iy0; iy <= iy1; iy++) {
+          const cy = by0 + (iy + 0.5) * CELL;
+          for (let ix = ix0; ix <= ix1; ix++) {
+            const cx = bx0 + (ix + 0.5) * CELL;
+            if (distToSegment(cx, cy, s.x1, s.y1, s.x2, s.y2) < rr) blocked[iy * gw + ix] = 1;
+          }
+        }
+      }
+    }
+    // Water als blokkade.
+    const waterPad = 6 / S;
+    for (let iy = 0; iy < gh; iy++) {
+      const cy = by0 + (iy + 0.5) * CELL;
+      for (let ix = 0; ix < gw; ix++) {
+        const idx = iy * gw + ix;
+        if (blocked[idx]) continue;
+        const cx = bx0 + (ix + 0.5) * CELL;
+        if (inWater(world, cx / S, cy / S, waterPad)) blocked[idx] = 1;
+      }
+    }
+    // Doelcellen: alles wat aan het bestaande netwerk grenst.
+    const markLineGoal = (ax, ay, bx, by, half) => {
+      const minx = Math.min(ax, bx) - half, maxx = Math.max(ax, bx) + half;
+      const miny = Math.min(ay, by) - half, maxy = Math.max(ay, by) + half;
+      if (maxx < bx0 || minx > bx1 || maxy < by0 || miny > by1) return;
+      const ix0 = Math.max(0, Math.floor((minx - bx0) / CELL));
+      const ix1 = Math.min(gw - 1, Math.floor((maxx - bx0) / CELL));
+      const iy0 = Math.max(0, Math.floor((miny - by0) / CELL));
+      const iy1 = Math.min(gh - 1, Math.floor((maxy - by0) / CELL));
+      for (let iy = iy0; iy <= iy1; iy++) {
+        const cy = by0 + (iy + 0.5) * CELL;
+        for (let ix = ix0; ix <= ix1; ix++) {
+          const cx = bx0 + (ix + 0.5) * CELL;
+          if (distToSegment(cx, cy, ax, ay, bx, by) <= half + 2) goal[iy * gw + ix] = 1;
+        }
+      }
+    };
+    for (const r of roadsF) markLineGoal(r.ax, r.ay, r.bx, r.by, r.w / 2);
+    for (const p of pathsF) {
+      for (let i = 0; i < p.pts.length - 1; i++) {
+        markLineGoal(p.pts[i][0], p.pts[i][1], p.pts[i + 1][0], p.pts[i + 1][1], p.w / 2);
+      }
+    }
+    for (const a of pavedF) {
+      if (a.x > bx1 || a.x + a.w < bx0 || a.y > by1 || a.y + a.h < by0) continue;
+      const ix0 = Math.max(0, Math.floor((a.x - bx0) / CELL));
+      const ix1 = Math.min(gw - 1, Math.floor((a.x + a.w - bx0) / CELL));
+      const iy0 = Math.max(0, Math.floor((a.y - by0) / CELL));
+      const iy1 = Math.min(gh - 1, Math.floor((a.y + a.h - by0) / CELL));
+      for (let iy = iy0; iy <= iy1; iy++) {
+        const cy = by0 + (iy + 0.5) * CELL;
+        if (cy < a.y || cy > a.y + a.h) continue;
+        for (let ix = ix0; ix <= ix1; ix++) {
+          const cx = bx0 + (ix + 0.5) * CELL;
+          if (cx >= a.x && cx <= a.x + a.w) goal[iy * gw + ix] = 1;
+        }
+      }
+    }
+
+    let six = Math.floor((start.x - bx0) / CELL);
+    let siy = Math.floor((start.y - by0) / CELL);
+    six = clamp(six, 0, gw - 1);
+    siy = clamp(siy, 0, gh - 1);
+    // Zoek een vrije startcel vlak bij de deur.
+    let startIdx = -1;
+    for (let ring = 0; ring <= 4 && startIdx < 0; ring++) {
+      for (let dy = -ring; dy <= ring && startIdx < 0; dy++) {
+        for (let dx = -ring; dx <= ring; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+          const ix = six + dx, iy = siy + dy;
+          if (ix < 0 || iy < 0 || ix >= gw || iy >= gh) continue;
+          const idx = iy * gw + ix;
+          if (blocked[idx]) continue;
+          const cx = bx0 + (ix + 0.5) * CELL, cy = by0 + (iy + 0.5) * CELL;
+          if (ring === 0 || segmentClear(start.x, start.y, cx, cy)) { startIdx = idx; six = ix; siy = iy; break; }
+        }
+      }
+    }
+    if (startIdx < 0) return null;
+
+    const gScore = new Float32Array(N);
+    gScore.fill(Infinity);
+    const cameFrom = new Int32Array(N);
+    cameFrom.fill(-1);
+    const closed = new Uint8Array(N);
+    const heapIdx = [];
+    const heapF = [];
+    const push = (idx, f) => {
+      let i = heapIdx.length;
+      heapIdx.push(idx); heapF.push(f);
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heapF[p] <= heapF[i]) break;
+        [heapIdx[p], heapIdx[i]] = [heapIdx[i], heapIdx[p]];
+        [heapF[p], heapF[i]] = [heapF[i], heapF[p]];
+        i = p;
+      }
+    };
+    const pop = () => {
+      const top = heapIdx[0];
+      const lastIdx = heapIdx.pop(), lastF = heapF.pop();
+      if (heapIdx.length) {
+        heapIdx[0] = lastIdx; heapF[0] = lastF;
+        let i = 0;
+        for (;;) {
+          const l = i * 2 + 1, r = l + 1;
+          let m = i;
+          if (l < heapIdx.length && heapF[l] < heapF[m]) m = l;
+          if (r < heapIdx.length && heapF[r] < heapF[m]) m = r;
+          if (m === i) break;
+          [heapIdx[m], heapIdx[i]] = [heapIdx[i], heapIdx[m]];
+          [heapF[m], heapF[i]] = [heapF[i], heapF[m]];
+          i = m;
+        }
+      }
+      return top;
+    };
+    gScore[startIdx] = 0;
+    push(startIdx, 0);
+    let goalIdx = -1;
+    while (heapIdx.length) {
+      const idx = pop();
+      if (closed[idx]) continue;
+      closed[idx] = 1;
+      if (goal[idx]) { goalIdx = idx; break; }
+      const ix = idx % gw, iy = (idx - ix) / gw;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const nx = ix + dx, ny = iy + dy;
+          if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue;
+          const nidx = ny * gw + nx;
+          if (blocked[nidx] || closed[nidx]) continue;
+          if (dx && dy && (blocked[iy * gw + nx] || blocked[ny * gw + ix])) continue;
+          const step = (dx && dy ? 1.4142 : 1) * CELL;
+          const ng = gScore[idx] + step;
+          if (ng < gScore[nidx]) {
+            gScore[nidx] = ng;
+            cameFrom[nidx] = idx;
+            push(nidx, ng);
+          }
+        }
+      }
+    }
+    if (goalIdx < 0) return null;
+
+    const cellPts = [];
+    for (let idx = goalIdx; idx !== -1; idx = cameFrom[idx]) {
+      const ix = idx % gw, iy = (idx - ix) / gw;
+      cellPts.push({ x: bx0 + (ix + 0.5) * CELL, y: by0 + (iy + 0.5) * CELL });
+      if (idx === startIdx) break;
+    }
+    cellPts.reverse();
+    const gx = bx0 + (six + 0.5) * CELL, gy = by0 + (siy + 0.5) * CELL;
+    const last = cellPts[cellPts.length - 1] || { x: gx, y: gy };
+    const target = nearestNetworkPoint(last.x, last.y);
+    const route = [{ x: start.x, y: start.y }];
+    // Sla de eerste cel over als die vrijwel op het startpunt ligt.
+    for (const p of cellPts) {
+      const prev = route[route.length - 1];
+      if (Math.hypot(p.x - prev.x, p.y - prev.y) > 1) route.push(p);
+    }
+    if (target && isFinite(target.d) && isFinite(target.x) && isFinite(target.y)) {
+      const prev = route[route.length - 1];
+      if (Math.hypot(target.x - prev.x, target.y - prev.y) > 1) route.push({ x: target.x, y: target.y });
+    }
+    return route;
+  }
+
+  function simplifyRoute(route) {
+    if (route.length <= 3) return route;
+    const out = [route[0], route[1]];
+    let anchor = 1;
+    while (anchor < route.length - 1) {
+      let j = route.length - 1;
+      while (j > anchor + 1 && !segmentClear(route[anchor].x, route[anchor].y, route[j].x, route[j].y)) j--;
+      if (j === anchor) j = anchor + 1;
+      out.push(route[j]);
+      anchor = j;
+    }
+    return out;
+  }
+
+  let generated = 0, skipped = 0, failed = 0;
+  for (const b of world.buildings) {
+    const left = b.x * S, top = b.y * S;
+    const doorX = left + b.w / 2;
+    const doorY = top + b.h + buildingFront;
+    const near = nearestNetworkInfo(doorX, doorY);
+    if (near.gap <= 10) { skipped++; continue; }
+
+    const candidates = collectCandidates(doorX, doorY);
+    if (!candidates.length) { failed++; continue; }
+    const start = findStart(doorX, doorY);
+    let route = null;
+    for (const c of candidates.slice(0, 18)) {
+      if (segmentClear(start.x, start.y, c.x, c.y)) {
+        route = [{ x: doorX, y: doorY }, start, { x: c.x, y: c.y }];
+        break;
+      }
+    }
+    if (!route) {
+      const gridRoute = gridPath(start, candidates);
+      if (gridRoute) route = [{ x: doorX, y: doorY }, ...gridRoute];
+    }
+    if (!route) {
+      const c = candidates[0];
+      route = [{ x: doorX, y: doorY }, start, { x: c.x, y: c.y }];
+      failed++;
+    }
+    const simplified = simplifyRoute(route);
+    const basePts = simplified.map((p) => [p.x / S, p.y / S]);
+    const path = { pts: basePts, w: PATH_W, access: true };
+    world.paths.push(path);
+    pathsF.push({ pts: simplified.map((p) => [p.x, p.y]), w: PATH_W });
+    generated++;
+  }
+  world.doorPathStats = { generated, skipped, failed };
+}
+
+/* ------------------------------------------------------------------ */
 /*  World construction                                                 */
 /* ------------------------------------------------------------------ */
 
@@ -183,7 +613,8 @@ export function buildWorldBase() {
     loops: loopSpecs.map((sp) => ({ ...sp, seed: [...sp.seed] })),
     piers: pierDefs.map((p) => ({ ...p })),
     water: waterShapes,
-    pavedAreas, paths,
+    pavedAreas,
+    paths: paths.map((p) => ({ ...p, pts: p.pts.map((q) => [...q]) })),
     buildings: buildings.map((b) => ({ ...b, baseY: b.y + b.h + buildingFront })),
     props: [], trees: [], bushes: [], lamps: [], signs: [], npcs: [],
     solids: [], fences: [], fields: [], reserved: [], rocks: [], boats: [], animals: []
@@ -527,6 +958,11 @@ export function buildWorldBase() {
     { type: 'row', x: 4320, y: 4470, angle: -0.25, hull: '#d99a58', stripe: '#8f5c34' },
     { type: 'sail', x: 4640, y: 4462, angle: 2.7, hull: '#fff3df', stripe: '#3a87a8' }
   ];
+
+  // Zorg dat elk gebouw een zichtbaar tuin-/toegangspad vanaf de deur naar
+  // het dichtstbijzijnde pad, plein of de wegrand krijgt. Dit gebeurt vóór de
+  // bomen en lampen, zodat die de nieuwe paden vrijhouden.
+  ensureBuildingPaths(world);
 
   /* ---------------- Trees, bushes, rocks, lamps ---------------- */
   const rng = mulberry32(20261225);

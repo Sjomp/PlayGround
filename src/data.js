@@ -9,6 +9,7 @@ import {
   expansion2Roads, expansion2Loops, expansion2Water, expansion2Paved, expansion2Paths, expansion2Fields,
   expansion2Buildings, expansion2Npcs, expansion2Signs, expansion2Zones
 } from './expansion2.js';
+import { varietyBuildings, varietyPaths } from './variety.js';
 
 export const BASE_W = 4800;
 // De zuidelijke uitbreiding voegt 900 ontwerpeenheden land toe onder de oude vallei.
@@ -152,7 +153,8 @@ export const paths = [
   // Meerzicht path to the lake boulevard
   { pts: [[2234, 3312], [2340, 3310], [2440, 3344], [2520, 3378]], w: 30 },
   ...expansionPaths,
-  ...expansion2Paths
+  ...expansion2Paths,
+  ...varietyPaths
 ];
 
 export const buildings = [
@@ -182,7 +184,8 @@ export const buildings = [
   // Zonnekust pavilion
   { id: 'strandpaviljoen', kind: 'kiosk', name: 'Strandpaviljoen Zonnekust', x: 4050, y: 3040, w: 132, h: 94, roof: '#e07a52', roof2: '#bd5f3d', wall: '#fff2dc', accent: '#ffd166', awning: ['#e07a52', '#fff7ea'], icon: 'icecream', windowGlow: true },
   ...expansionBuildings,
-  ...expansion2Buildings
+  ...expansion2Buildings,
+  ...varietyBuildings
 ];
 
 export const buildingFront = 18;

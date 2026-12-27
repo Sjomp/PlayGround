@@ -788,7 +788,30 @@ function drawPaths(g, world, rng) {
   sblob(g, 2100, 300, 110, 80, 'rgba(230,216,168,0.55)');
 
   for (const p of world.paths) {
-    if (p.stone) {
+    if (p.driveway) {
+      traceSmooth(g, p.pts);
+      g.strokeStyle = 'rgba(88,82,72,.3)'; g.lineWidth = p.w + 8; g.stroke();
+      traceSmooth(g, p.pts);
+      g.strokeStyle = '#b7b0a2'; g.lineWidth = p.w; g.stroke();
+      traceSmooth(g, p.pts);
+      g.strokeStyle = 'rgba(236,232,220,.35)'; g.lineWidth = p.w * 0.45; g.stroke();
+      // betonvoegen
+      for (let i = 0; i < p.pts.length - 1; i++) {
+        const a = p.pts[i], b = p.pts[i + 1];
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const n = Math.max(1, Math.floor(len / 46));
+        const ux = (b[0] - a[0]) / (len || 1), uy = (b[1] - a[1]) / (len || 1);
+        g.strokeStyle = 'rgba(88,82,72,.28)';
+        g.lineWidth = 1.4;
+        for (let k = 1; k < n; k++) {
+          const cx = a[0] + ux * (k * len / n), cy = a[1] + uy * (k * len / n);
+          g.beginPath();
+          g.moveTo(cx - uy * p.w * 0.46, cy + ux * p.w * 0.46);
+          g.lineTo(cx + uy * p.w * 0.46, cy - ux * p.w * 0.46);
+          g.stroke();
+        }
+      }
+    } else if (p.stone) {
       traceSmooth(g, p.pts);
       g.strokeStyle = 'rgba(92,88,78,.3)'; g.lineWidth = p.w + 8; g.stroke();
       traceSmooth(g, p.pts);
