@@ -18,6 +18,8 @@ import {
 import { createTraffic } from './traffic.js';
 import { createPedestrianSystem } from './pedestrians.js';
 import { GameAudio } from './audio.js';
+import { buildInterior, interiorFree } from './interiors.js';
+import { drawInteriorScene } from './interiorArt.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -33,6 +35,7 @@ const view = { w: window.innerWidth, h: window.innerHeight, dpr: 1 };
 let world = null, floor = null, sprites = null, groundCanvas = null, staticItems = [], minimapBg = null;
 let traffic = null, pedestrianSystem = null, ready = false, pendingStart = false;
 let lastFrame = 0;
+const interiorCache = new Map();
 
 const glowCache = {};
 
@@ -44,6 +47,7 @@ const G = {
   modalOpen: null,
   dialogue: null,
   ctx: null,
+  inside: null,
   // Spawn points move with the scaled valley; the truck keeps its local size.
   // Bram starts on the loading bay beside the truck so pedestrians keep the sidewalk clear.
   hero: { x: 1274 * S, y: 1258 * S, vx: 0, vy: 0, angle: 0, walkPhase: 0, moving: false },
@@ -522,6 +526,7 @@ function focusMapOnActor(zoom = 1.55) {
 
 function openMap() {
   if (G.state !== 'playing' || G.modalOpen) return;
+  if (G.inside) { toast('Je bent binnen. Ga naar buiten om de kaart te openen.', 'teal'); return; }
   if (G.dialogue) closeDialogue();
   openModal('modal-map');
   focusMapOnActor();
@@ -656,6 +661,96 @@ function exitTruck() {
 /*  Player actions                                                     */
 /* ------------------------------------------------------------------ */
 
+function buildingDoor(b) {
+  return { x: b.x + b.w / 2, y: b.y + b.h + buildingFront };
+}
+
+function getInteriorFor(b) {
+  let I = interiorCache.get(b.id);
+  if (!I) {
+    const midX = b.x + b.w / 2, midY = b.y + b.h / 2;
+    const z = world && world.zoneAt ? world.zoneAt(midX, midY) : null;
+    I = buildInterior(b, { zoneName: (z && z.name) || 'Zonnevallei' });
+    for (const n of I.npcs) {
+      n.angle = n.facing ?? PI / 2;
+      n.talk = () => n.pages;
+    }
+    interiorCache.set(b.id, I);
+  }
+  return I;
+}
+
+function enterBuilding(b) {
+  if (G.inTruck || G.inside) return;
+  const I = getInteriorFor(b);
+  G.inside = {
+    buildingId: b.id,
+    building: b,
+    interior: I,
+    x: I.spawn.x, y: I.spawn.y,
+    vx: 0, vy: 0,
+    angle: -PI / 2,
+    walkPhase: 0,
+    moving: false,
+    returnPos: { x: G.hero.x, y: G.hero.y, angle: G.hero.angle }
+  };
+  G.hero.vx = G.hero.vy = 0;
+  G.hero.moving = false;
+  body.classList.add('inside');
+  $('zone-name').textContent = I.name;
+  $('minimap-label').textContent = I.themeLabel;
+  audio.sfx('enter');
+  toast(`Binnen bij ${I.name} · ${I.themeLabel.toLowerCase()}`, 'teal');
+  G.ctx = null;
+  updateContext();
+}
+
+function exitBuilding() {
+  const s = G.inside;
+  if (!s) return;
+  const ret = s.returnPos;
+  G.inside = null;
+  body.classList.remove('inside');
+  G.hero.x = ret.x; G.hero.y = ret.y; G.hero.angle = ret.angle;
+  G.hero.vx = G.hero.vy = 0; G.hero.moving = false;
+  G.actorX = G.hero.x; G.actorY = G.hero.y;
+  const z = world.zoneAt ? world.zoneAt(G.actorX, G.actorY) : null;
+  if (z) {
+    G.zoneId = z.id;
+    $('zone-name').textContent = z.name;
+    $('minimap-label').textContent = z.name;
+  }
+  audio.sfx('click');
+  updateContext();
+}
+
+function updateInteriorFoot(dt, ix, iy) {
+  const s = G.inside;
+  if (!s) return;
+  const I = s.interior;
+  const speed = 154;
+  const tvx = ix * speed, tvy = iy * speed;
+  const k = 1 - Math.exp(-dt * 16);
+  s.vx += (tvx - s.vx) * k;
+  s.vy += (tvy - s.vy) * k;
+  if (Math.abs(s.vx) < 1 && Math.abs(s.vy) < 1 && Math.abs(ix) + Math.abs(iy) < 0.01) { s.vx = 0; s.vy = 0; }
+  const free = (x, y) => interiorFree(I, x, y, 11);
+  const nx = s.x + s.vx * dt, ny = s.y + s.vy * dt;
+  if (free(nx, ny)) { s.x = nx; s.y = ny; }
+  else if (free(nx, s.y) && Math.abs(s.vx) > 0.5) { s.x = nx; s.vy *= 0.4; }
+  else if (free(s.x, ny) && Math.abs(s.vy) > 0.5) { s.y = ny; s.vx *= 0.4; }
+  else { s.vx *= 0.2; s.vy *= 0.2; }
+  const sp = Math.hypot(s.vx, s.vy);
+  s.moving = sp > 14;
+  if (sp > 12) {
+    const want = Math.atan2(s.vy, s.vx);
+    s.angle = angleLerp(s.angle, want, 1 - Math.exp(-dt * 15));
+    s.walkPhase += dt * (6.5 + sp * 0.048);
+  } else {
+    s.walkPhase = 0;
+  }
+}
+
 function doAction() {
   if (G.state !== 'playing' || G.modalOpen) return;
   if (G.dialogue) { advanceDialogue(); return; }
@@ -663,8 +758,9 @@ function doAction() {
   if (!c) return;
   if (c.type === 'npc') {
     const n = c.npc;
-    n.angle = Math.atan2(G.hero.y - n.y, G.hero.x - n.x);
-    const pages = n.talk(G) || ['...'];
+    const actor = G.inside || G.hero;
+    n.angle = Math.atan2(actor.y - n.y, actor.x - n.x);
+    const pages = (typeof n.talk === 'function' ? n.talk(G) : null) || n.pages || ['...'];
     openDialogue(n.name, n.role, pages, initialFor(n.name));
   } else if (c.type === 'sign') {
     openDialogue(c.sign.title, 'Bord', [c.sign.text], 'i');
@@ -672,11 +768,15 @@ function doAction() {
     enterTruck();
   } else if (c.type === 'exit') {
     exitTruck();
+  } else if (c.type === 'building') {
+    enterBuilding(c.building);
+  } else if (c.type === 'exitBuilding') {
+    exitBuilding();
   }
 }
 
 function horn() {
-  if (G.state !== 'playing' || G.modalOpen) return;
+  if (G.state !== 'playing' || G.modalOpen || G.inside) return;
   if (G.hornCooldown > 0) return;
   G.hornCooldown = 0.45;
   audio.init();
@@ -841,6 +941,24 @@ function checkTrafficCollision(dt) {
 
 function computeContext() {
   if (G.modalOpen || G.dialogue || G.state !== 'playing') return null;
+  if (G.inside) {
+    const s = G.inside, I = s.interior;
+    let best = null;
+    for (const n of I.npcs) {
+      const range = 66;
+      const d = Math.hypot(s.x - n.x, s.y - n.y);
+      if (d < range) {
+        const score = d / range - 0.05;
+        if (!best || score < best.score) best = { type: 'npc', npc: n, score, text: `Praat met ${n.name}`, label: 'Praat', sub: 'Praten' };
+      }
+    }
+    const dExit = Math.hypot(s.x - I.exitPoint.x, s.y - I.exitPoint.y);
+    if (dExit < 36) {
+      const score = dExit / 36;
+      if (!best || score < best.score) best = { type: 'exitBuilding', score, text: 'Naar buiten', label: 'Uit', sub: 'Uitstappen' };
+    }
+    return best;
+  }
   if (G.inTruck) {
     return { type: 'exit', text: 'Stap uit de truck', label: 'Stap uit', sub: 'Uitstappen' };
   }
@@ -866,12 +984,36 @@ function computeContext() {
     const score = 0.3 + Math.max(0, dTruck) / 190;
     if (!best || score < best.score) best = { type: 'truck', score, text: 'Stap in de truck', label: 'Instap', sub: 'Instappen' };
   }
+  for (const b of world.buildings) {
+    if (h.x < b.x - 30 || h.x > b.x + b.w + 30 || h.y < b.y - 30 || h.y > b.baseY + 96) continue;
+    const door = buildingDoor(b);
+    const d = Math.hypot(h.x - door.x, h.y - door.y);
+    const range = 58;
+    if (d < range) {
+      const score = d / range + 0.14;
+      if (!best || score < best.score) {
+        best = { type: 'building', building: b, score, text: `Naar binnen · ${b.name}`, label: 'Binnen', sub: 'Binnen' };
+      }
+    }
+  }
   return best;
 }
 
 function updateContext() {
   G.ctx = computeContext();
   updateContextUI(false);
+  if (G.inside) {
+    const s = G.inside;
+    for (const n of s.interior.npcs) {
+      const dx = s.x - n.x, dy = s.y - n.y;
+      if (dx * dx + dy * dy < 135 * 135) {
+        n.angle = angleLerp(n.angle, Math.atan2(dy, dx), 0.12);
+      } else {
+        n.angle = angleLerp(n.angle, n.facing, 0.04);
+      }
+    }
+    return;
+  }
   // make nearby NPCs look at the player
   if (!G.inTruck) {
     const h = G.hero;
@@ -1802,13 +1944,26 @@ function drawWorldLabels() {
         const a = clamp((170 - d) / 36, 0, 1);
         drawPill(g, px, py, n.name, { alpha: a, size: 12 });
       }
+      // Naam van een woning of winkel wanneer je bij de voordeur in de buurt bent.
+      let nearB = null, nearBd = 175;
+      for (const b of world.buildings) {
+        const door = buildingDoor(b);
+        const d = Math.hypot(door.x - G.hero.x, door.y - G.hero.y);
+        if (d < nearBd) { nearB = b; nearBd = d; }
+      }
+      if (nearB) {
+        const door = buildingDoor(nearB);
+        const a = clamp((175 - nearBd) / 42, 0, 1);
+        drawPill(g, sx(door.x), sy(door.y) - 36 * zoom, nearB.name, { alpha: a, size: 12 });
+      }
     }
     const c = G.ctx;
-    if (c && (c.type === 'npc' || c.type === 'sign') && !G.dialogue) {
-      const tx = c.type === 'npc' ? c.npc.x : c.sign.x;
-      const ty = c.type === 'npc' ? c.npc.y : c.sign.y;
+    if (c && (c.type === 'npc' || c.type === 'sign' || c.type === 'building') && !G.dialogue) {
+      const tx = c.type === 'npc' ? c.npc.x : (c.type === 'sign' ? c.sign.x : buildingDoor(c.building).x);
+      const ty = c.type === 'npc' ? c.npc.y : (c.type === 'sign' ? c.sign.y : buildingDoor(c.building).y);
+      const lift = c.type === 'npc' ? 68 : (c.type === 'sign' ? 46 : 62);
       const px = sx(tx);
-      const py = sy(ty) - (c.type === 'npc' ? 68 : 46) * zoom - Math.sin(G.animTime * 3.2) * 2.5;
+      const py = sy(ty) - lift * zoom - Math.sin(G.animTime * 3.2) * 2.5;
       drawKeyPrompt(g, px, py, isTouchLayout ? 'A' : 'E', c.label);
     }
   }
@@ -1881,7 +2036,38 @@ function drawPropFast(g, p, time, night) {
   g.drawImage(sp.canvas, sp.x, sp.y, sp.w, sp.w);
 }
 
+function drawInteriorLabels(s, I, cx, cy, zoom) {
+  const g = ctx;
+  const sx = (x) => cx + (x - I.w / 2) * zoom;
+  const sy = (y) => cy + (y - I.h / 2) * zoom;
+  g.save();
+  g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  if (!G.dialogue) {
+    for (const n of I.npcs) {
+      const d = Math.hypot(n.x - s.x, n.y - s.y);
+      if (d > 170) continue;
+      const a = clamp((170 - d) / 36, 0, 1);
+      drawPill(g, sx(n.x), sy(n.y) - 48 * zoom, n.name, { alpha: a, size: 12 });
+    }
+    const c = G.ctx;
+    if (c && c.type === 'npc') {
+      drawKeyPrompt(g, sx(c.npc.x), sy(c.npc.y) - 68 * zoom - Math.sin(G.animTime * 3.2) * 2.5, isTouchLayout ? 'A' : 'E', c.label);
+    } else if (c && c.type === 'exitBuilding') {
+      drawKeyPrompt(g, sx(I.exitPoint.x), sy(I.exitPoint.y) - 40 * zoom - Math.sin(G.animTime * 3.2) * 2.5, isTouchLayout ? 'A' : 'E', c.label);
+    }
+  }
+  g.restore();
+}
+
+function renderInterior() {
+  const s = G.inside;
+  const I = s.interior;
+  const tr = drawInteriorScene(ctx, s, view, G.env, G.animTime, isTouchLayout);
+  drawInteriorLabels(s, I, tr.cx, tr.cy, tr.zoom);
+}
+
 function render() {
+  if (G.inside) { renderInterior(); return; }
   const env = G.env;
   const cam = G.cam;
   const zoom = cam.zoom;
@@ -2112,6 +2298,30 @@ function update(dt) {
     G.env = computeEnv();
 
     const inputAllowed = !G.dialogue;
+    if (G.inside) {
+      let ix = 0, iy = 0;
+      if (inputAllowed) {
+        if (keys.left) ix -= 1;
+        if (keys.right) ix += 1;
+        if (keys.up) iy -= 1;
+        if (keys.down) iy += 1;
+        ix += joy.x;
+        iy += joy.y;
+        const m2 = Math.hypot(ix, iy);
+        if (m2 > 1) { ix /= m2; iy /= m2; }
+      }
+      updateInteriorFoot(dt, ix, iy);
+      updateAnimals(dt);
+      if (pedestrianSystem) pedestrianSystem.update(dt);
+      if (traffic) {
+        trafficCtx.actorX = G.hero.x;
+        trafficCtx.actorY = G.hero.y;
+        traffic.update(traffic, dt, trafficCtx);
+      }
+      updateContext();
+      updateHud();
+      updateParticles(dt);
+    } else {
     let truckThrottle = 0;
     if (G.inTruck) {
       const kUp = keys.up ? 1 : 0, kDown = keys.down ? 1 : 0;
@@ -2160,6 +2370,7 @@ function update(dt) {
     updateEffects(dt, truckThrottle);
     updateParticles(dt);
     drawMinimap();
+    }
   } else {
     updateContextUI(false);
     smoothCamera(dt, 3.5);
@@ -2462,7 +2673,10 @@ async function boot() {
     get traffic() { return traffic; },
     get pedestrians() { return pedestrianSystem ? pedestrianSystem.peds : []; },
     get pedestrianSystem() { return pedestrianSystem; },
-    get mapState() { return mapState; }
+    get mapState() { return mapState; },
+    get inside() { return G.inside; },
+    get interiors() { return interiorCache; },
+    enterBuilding, exitBuilding, getInteriorFor
   };
 
   if (pendingStart) {

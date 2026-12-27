@@ -239,6 +239,9 @@ body.driving #drive-meter { opacity: 1; visibility: visible; }
 #dlg-count { background: rgba(31, 60, 58, .08); padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
 body.dialogue-open #context-hint { opacity: 0; }
 body.modal-open #context-hint { opacity: 0; }
+body.inside #minimap-wrap { display: none; }
+body.inside #drive-meter { display: none; }
+body.inside #btn-horn { opacity: 0; pointer-events: none; }
 body.modal-open #touch-ui { opacity: 0; pointer-events: none; }
 body.modal-open #touch-ui * { pointer-events: none !important; }
 
