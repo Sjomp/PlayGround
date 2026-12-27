@@ -100,6 +100,8 @@ function fillCircleSimple(g, x, y, r, fill) {
 export function drawBuilding(g, b, time, night = 0) {
   const { x, y, w, h } = b;
   const front = 18;
+  const roofStyle = b.roofStyle || 'hip';
+  const isFlat = roofStyle === 'flat';
   g.save();
   // ground shadow
   g.fillStyle = 'rgba(22,42,34,.24)';
@@ -129,44 +131,207 @@ export function drawBuilding(g, b, time, night = 0) {
   roundRectPath(g, x, y, w, h + 5, 9);
   g.fill();
 
-  // roof texture: horizontal shingle bands + subtle vertical seams
+  // roof texture: dakpannen, riet, plat dak of hout
   g.save();
   roundRectPath(g, x, y, w, h + 5, 9);
   g.clip();
   const roofCol = b.roof || '#c25f47';
-  const rows = Math.max(5, Math.round(h / 17));
-  for (let i = 0; i < rows; i++) {
-    const yy = y + (i + 0.35) * (h / rows);
-    g.fillStyle = i % 2 ? 'rgba(255,255,255,.075)' : 'rgba(45,25,20,.075)';
-    g.fillRect(x, yy, w, h / rows * 0.5);
-    g.strokeStyle = 'rgba(50,28,22,.16)';
-    g.lineWidth = 1;
-    g.beginPath(); g.moveTo(x, yy + h / rows * 0.5); g.lineTo(x + w, yy + h / rows * 0.5); g.stroke();
-    g.strokeStyle = 'rgba(50,28,22,.1)';
-    const off = i % 2 ? 13 : 0;
-    for (let xx = x + 12 + off; xx < x + w - 4; xx += 26) {
-      g.beginPath(); g.moveTo(xx, yy - h / rows * 0.42); g.lineTo(xx, yy + h / rows * 0.08); g.stroke();
+  if (isFlat) {
+    // Modern plat dak met dakrand en naden.
+    g.fillStyle = 'rgba(255,255,255,.06)';
+    g.fillRect(x + 8, y + 8, w - 16, h - 12);
+    g.strokeStyle = 'rgba(35,40,46,.22)';
+    g.lineWidth = 1.2;
+    for (let yy = y + 20; yy < y + h; yy += 22) {
+      g.beginPath(); g.moveTo(x + 10, yy); g.lineTo(x + w - 10, yy); g.stroke();
+    }
+    roundRectPath(g, x + 8, y + 8, w - 16, h - 12, 5);
+    g.strokeStyle = 'rgba(255,250,240,.22)';
+    g.lineWidth = 2;
+    g.stroke();
+  } else if (roofStyle === 'thatch') {
+    // Rietdek: horizontale halmen met een zachte, dikke rand.
+    g.lineCap = 'round';
+    const bands = Math.max(6, Math.round(h / 12));
+    for (let i = 0; i < bands; i++) {
+      const yy = y + (i + 0.5) * (h / bands);
+      g.strokeStyle = i % 2 ? 'rgba(255,232,186,.16)' : 'rgba(70,48,26,.18)';
+      g.lineWidth = 2.2;
+      g.beginPath();
+      for (let xx = x - 4; xx <= x + w + 4; xx += 12) {
+        const wob = Math.sin(xx * 0.17 + i * 1.7) * 3.2;
+        if (xx === x - 4) g.moveTo(xx, yy + wob); else g.lineTo(xx, yy + wob);
+      }
+      g.stroke();
+      g.strokeStyle = 'rgba(255,244,210,.14)';
+      g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(x + 6, yy + 4); g.lineTo(x + w - 6, yy + 4); g.stroke();
+    }
+  } else {
+    const rows = Math.max(5, Math.round(h / 17));
+    for (let i = 0; i < rows; i++) {
+      const yy = y + (i + 0.35) * (h / rows);
+      g.fillStyle = i % 2 ? 'rgba(255,255,255,.075)' : 'rgba(45,25,20,.075)';
+      g.fillRect(x, yy, w, h / rows * 0.5);
+      g.strokeStyle = 'rgba(50,28,22,.16)';
+      g.lineWidth = 1;
+      g.beginPath(); g.moveTo(x, yy + h / rows * 0.5); g.lineTo(x + w, yy + h / rows * 0.5); g.stroke();
+      g.strokeStyle = 'rgba(50,28,22,.1)';
+      const off = i % 2 ? 13 : 0;
+      for (let xx = x + 12 + off; xx < x + w - 4; xx += 26) {
+        g.beginPath(); g.moveTo(xx, yy - h / rows * 0.42); g.lineTo(xx, yy + h / rows * 0.08); g.stroke();
+      }
     }
   }
-  // sunlit ridge
+  // sunlit slope
   const ridgeGrad = g.createLinearGradient(x, y, x + w * 0.5, y + h);
   ridgeGrad.addColorStop(0, 'rgba(255,244,214,.3)');
   ridgeGrad.addColorStop(0.45, 'rgba(255,244,214,0)');
   g.fillStyle = ridgeGrad;
   g.fillRect(x, y, w, h);
-  // roof ridge line (horizontal peak near upper third)
-  const ry = y + h * 0.3;
-  g.strokeStyle = 'rgba(255,240,215,.34)';
-  g.lineWidth = 3;
-  g.beginPath(); g.moveTo(x + 8, ry); g.lineTo(x + w - 8, ry); g.stroke();
-  g.strokeStyle = 'rgba(40,22,18,.25)';
-  g.lineWidth = 1.5;
-  g.beginPath(); g.moveTo(x + 8, ry + 3); g.lineTo(x + w - 8, ry + 3); g.stroke();
-  // hip roof sides shading
-  g.fillStyle = 'rgba(40,20,18,.2)';
-  g.beginPath(); g.moveTo(x, y + 8); g.lineTo(x + 16, y + 12); g.lineTo(x + 16, y + h + 4); g.lineTo(x, y + h + 4); g.closePath(); g.fill();
-  g.beginPath(); g.moveTo(x + w, y + 8); g.lineTo(x + w - 16, y + 12); g.lineTo(x + w - 16, y + h + 4); g.lineTo(x + w, y + h + 4); g.closePath(); g.fill();
+
+  if (!isFlat) {
+    // dakvorm: horizontale nok, kruisgevel, topgevel of schilddak
+    const ry = y + h * 0.3;
+    g.lineCap = 'round';
+    if (roofStyle === 'gable') {
+      g.strokeStyle = 'rgba(255,240,215,.34)';
+      g.lineWidth = 4;
+      g.beginPath(); g.moveTo(x + w / 2, y + 7); g.lineTo(x + w / 2, y + h - 2); g.stroke();
+      g.strokeStyle = 'rgba(40,22,18,.28)';
+      g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x + w / 2 + 3, y + 10); g.lineTo(x + w / 2 + 3, y + h); g.stroke();
+      g.fillStyle = 'rgba(40,20,18,.14)';
+      g.beginPath(); g.moveTo(x, y + 8); g.lineTo(x + w / 2, y + 8); g.lineTo(x + w / 2, y + h + 4); g.lineTo(x, y + h + 4); g.closePath(); g.fill();
+    } else {
+      g.strokeStyle = 'rgba(255,240,215,.34)';
+      g.lineWidth = roofStyle === 'thatch' ? 5 : 3;
+      g.beginPath(); g.moveTo(x + 8, ry); g.lineTo(x + w - 8, ry); g.stroke();
+      g.strokeStyle = 'rgba(40,22,18,.25)';
+      g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(x + 8, ry + 3); g.lineTo(x + w - 8, ry + 3); g.stroke();
+      if (roofStyle === 'cross') {
+        g.strokeStyle = 'rgba(255,240,215,.3)';
+        g.lineWidth = 3;
+        g.beginPath(); g.moveTo(x + w / 2, y + 7); g.lineTo(x + w / 2, y + h * 0.58); g.stroke();
+        g.strokeStyle = 'rgba(40,22,18,.22)';
+        g.lineWidth = 1.5;
+        g.beginPath(); g.moveTo(x + w / 2 + 3, y + 10); g.lineTo(x + w / 2 + 3, y + h * 0.58); g.stroke();
+      }
+      // hip / thatch side shading
+      g.fillStyle = 'rgba(40,20,18,.2)';
+      g.beginPath(); g.moveTo(x, y + 8); g.lineTo(x + 16, y + 12); g.lineTo(x + 16, y + h + 4); g.lineTo(x, y + h + 4); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(x + w, y + 8); g.lineTo(x + w - 16, y + 12); g.lineTo(x + w - 16, y + h + 4); g.lineTo(x + w, y + h + 4); g.closePath(); g.fill();
+      if (roofStyle === 'hip') {
+        g.strokeStyle = 'rgba(40,22,18,.2)';
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.moveTo(x + 14, y + 8); g.lineTo(x + 24, ry);
+        g.moveTo(x + w - 14, y + 8); g.lineTo(x + w - 24, ry);
+        g.stroke();
+      }
+    }
+  }
+
+  // Zonnepanelen op het dak.
+  if (b.solar) {
+    const sw = Math.min(Math.max(42, w * 0.36), 78);
+    const sh = Math.min(30, h * 0.3);
+    const px = x + 16, py = y + 13;
+    roundRectPath(g, px, py, sw, sh, 3);
+    g.fillStyle = '#284866';
+    g.fill();
+    g.strokeStyle = 'rgba(220,235,245,.65)';
+    g.lineWidth = 1.4;
+    g.stroke();
+    g.strokeStyle = 'rgba(180,215,238,.45)';
+    g.lineWidth = 1;
+    const cols = sw > 54 ? 2 : 1;
+    for (let c = 1; c < cols; c++) {
+      g.beginPath(); g.moveTo(px + sw * c / cols, py); g.lineTo(px + sw * c / cols, py + sh); g.stroke();
+    }
+    g.beginPath(); g.moveTo(px, py + sh / 2); g.lineTo(px + sw, py + sh / 2); g.stroke();
+  }
+
+  // Dakkapellen.
+  const dormers = b.dormers === true ? 1 : (b.dormers || 0);
+  if (dormers > 0) {
+    for (let i = 0; i < dormers; i++) {
+      const fx = dormers === 1 ? 0.5 : 0.28 + (0.44 * i) / (dormers - 1);
+      const cx = x + w * fx;
+      const dy = y + h * 0.38;
+      const dw = 22, dh = 15;
+      roundRectPath(g, cx - dw / 2, dy, dw, dh, 3);
+      g.fillStyle = shadeHex(b.wall || '#fbf0db', -0.05);
+      g.fill();
+      g.strokeStyle = 'rgba(55,34,24,.5)';
+      g.lineWidth = 1.8;
+      g.stroke();
+      g.beginPath();
+      g.moveTo(cx - dw / 2 - 3, dy + 1);
+      g.lineTo(cx, dy - 8);
+      g.lineTo(cx + dw / 2 + 3, dy + 1);
+      g.closePath();
+      g.fillStyle = b.roof2 || shadeHex(b.roof || '#c25f47', -0.2);
+      g.fill();
+      g.strokeStyle = 'rgba(45,28,20,.45)';
+      g.lineWidth = 1.5;
+      g.stroke();
+      roundRectPath(g, cx - 7, dy + 4, 14, 9, 2);
+      g.fillStyle = `rgba(${Math.round(lerp(120, 255, night))},${Math.round(lerp(190, 214, night))},${Math.round(lerp(214, 130, night))},.95)`;
+      g.fill();
+      g.strokeStyle = 'rgba(255,250,240,.8)';
+      g.lineWidth = 1.2;
+      g.stroke();
+    }
+  }
+
+  // Extra verdiepingsramen op de dakvoet (voor hoge herenhuizen en villa's).
+  if (b.upperRow) {
+    const count = Math.max(2, Math.floor(w / 42));
+    const yy = y + h - 24;
+    for (let i = 0; i < count; i++) {
+      const wx = x + 18 + i * ((w - 36 - 14) / (count - 1 || 1));
+      roundRectPath(g, wx, yy, 14, 10, 2.5);
+      g.fillStyle = `rgba(${Math.round(lerp(120, 255, night))},${Math.round(lerp(190, 214, night))},${Math.round(lerp(214, 130, night))},.95)`;
+      g.fill();
+      g.strokeStyle = 'rgba(255,250,240,.85)';
+      g.lineWidth = 1.6;
+      g.stroke();
+      g.strokeStyle = 'rgba(70,58,46,.4)';
+      g.lineWidth = 1;
+      g.beginPath(); g.moveTo(wx + 7, yy); g.lineTo(wx + 7, yy + 10); g.stroke();
+    }
+  }
   g.restore();
+
+  // Rond hoektorentje bij een torenhuis.
+  if (roofStyle === 'tower') {
+    const tx = x + 21, ty = y + 23, tr = 18;
+    g.fillStyle = 'rgba(22,42,34,.22)';
+    g.beginPath(); g.arc(tx + 3, ty + 4, tr, 0, TAU); g.fill();
+    g.beginPath(); g.arc(tx, ty, tr, 0, TAU);
+    g.fillStyle = b.wall || '#f7ead2';
+    g.fill();
+    g.strokeStyle = 'rgba(55,34,24,.5)';
+    g.lineWidth = 2.2;
+    g.stroke();
+    g.beginPath(); g.arc(tx, ty, tr * 0.78, 0, TAU);
+    g.fillStyle = b.roof || '#c25f47';
+    g.fill();
+    g.strokeStyle = 'rgba(45,26,20,.42)';
+    g.lineWidth = 1.8;
+    g.stroke();
+    g.beginPath(); g.arc(tx, ty, tr * 0.32, 0, TAU);
+    g.fillStyle = b.roof2 || '#a54834';
+    g.fill();
+    g.beginPath(); g.moveTo(tx, ty - tr * 0.95); g.lineTo(tx, ty - tr - 10); g.strokeStyle = '#7a5a3a'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = b.accent || '#ffd166';
+    g.beginPath(); g.moveTo(tx, ty - tr - 10); g.lineTo(tx + 12, ty - tr - 6); g.lineTo(tx, ty - tr - 2); g.closePath(); g.fill();
+    roundRectPath(g, tx - 4, ty - 3, 8, 10, 2);
+    g.fillStyle = `rgba(${Math.round(lerp(120, 255, night))},${Math.round(lerp(190, 214, night))},${Math.round(lerp(214, 130, night))},.9)`;
+    g.fill();
+  }
 
   // roof outline
   roundRectPath(g, x + 1.5, y + 1.5, w - 3, h + 3, 8);
@@ -198,10 +363,32 @@ export function drawBuilding(g, b, time, night = 0) {
   g.fillStyle = 'rgba(245,235,215,.7)';
   roundRectPath(g, dx - 5, fy + front - 2, doorW + 10, 4, 2); g.fill();
 
+  // garagepoort aan de zijkant van de voorgevel
+  let garageX = null;
+  if (b.garage) {
+    const gw = Math.min(46, w * 0.3), gh = front - 4;
+    garageX = b.garageSide > 0 ? x + w - gw - 10 : x + 10;
+    roundRectPath(g, garageX, fy + 2, gw, gh, 3);
+    g.fillStyle = '#d8d2c4';
+    g.fill();
+    g.strokeStyle = 'rgba(55,45,36,.5)';
+    g.lineWidth = 1.8;
+    g.stroke();
+    g.strokeStyle = 'rgba(90,80,68,.35)';
+    g.lineWidth = 1;
+    for (let yy = fy + 6; yy < fy + 2 + gh - 2; yy += 4) {
+      g.beginPath(); g.moveTo(garageX + 3, yy); g.lineTo(garageX + gw - 3, yy); g.stroke();
+    }
+    roundRectPath(g, garageX - 3, fy + front - 2, gw + 6, 4, 2);
+    g.fillStyle = '#c4bcab';
+    g.fill();
+  }
+
   const winCount = Math.max(1, Math.floor((w - 40) / 38));
   for (let i = 0; i < winCount; i++) {
     const wx = x + 20 + i * ((w - 40 - 16) / Math.max(1, winCount - 1 || 1));
     if (Math.abs(wx + 8 - (x + w / 2)) < 22) continue;
+    if (garageX !== null && wx + 16 > garageX - 4 && wx < garageX + 50) continue;
     const glow = b.windowGlow ? (0.25 + night * 0.75) : 0.2;
     roundRectPath(g, wx, fy + 4, 16, 11, 3);
     g.fillStyle = `rgba(${Math.round(lerp(120, 255, glow))},${Math.round(lerp(190, 214, glow))},${Math.round(lerp(214, 130, glow))},.95)`;
