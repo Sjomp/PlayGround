@@ -20,6 +20,11 @@ import { createPedestrianSystem } from './pedestrians.js';
 import { GameAudio } from './audio.js';
 import { buildInterior, interiorFree } from './interiors.js';
 import { drawInteriorScene } from './interiorArt.js';
+import {
+  PRODUCTS, PRODUCT_ORDER, TRUCK_CAPACITY, createCatalog, createDeliveryState,
+  syncDelivery, acceptRoute, loadTruck, deliverCurrent, getActiveTarget,
+  abandonRoute, marketDemandLabel, xpForNext, levelTitle
+} from './deliveries.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -34,6 +39,7 @@ const S = WORLD_SCALE;
 const view = { w: window.innerWidth, h: window.innerHeight, dpr: 1 };
 let world = null, floor = null, sprites = null, groundCanvas = null, staticItems = [], minimapBg = null;
 let traffic = null, pedestrianSystem = null, ready = false, pendingStart = false;
+let deliveryCatalog = null, deliveries = null;
 let lastFrame = 0;
 const interiorCache = new Map();
 
@@ -552,6 +558,321 @@ function toggleMap() {
   openMap();
 }
 
+/* ------------------------------------------------------------------ */
+/*  Deliveries & market board                                          */
+/* ------------------------------------------------------------------ */
+
+function escHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function qtyLabel(qty, product) {
+  return `${qty} ${qty === 1 ? product.unit : product.plural}`;
+}
+
+function marketSparkHtml(history, color) {
+  if (!history || !history.length) return '';
+  const min = Math.min(...history), max = Math.max(...history);
+  const span = Math.max(1, max - min);
+  return `<span class="mc-spark" style="--pc:${color}">` + history.map((v) => {
+    const pct = 26 + ((v - min) / span) * 74;
+    return `<i style="height:${pct.toFixed(0)}%"></i>`;
+  }).join('') + '</span>';
+}
+
+function renderRoutesPanel() {
+  if (!deliveries) return;
+  const m = deliveries.market;
+  const moneyEl = $('routes-money'), levelEl = $('routes-level');
+  if (moneyEl) moneyEl.textContent = `€ ${deliveries.money}`;
+  if (levelEl) levelEl.textContent = `Lv ${deliveries.level} · ${levelTitle(deliveries.level)}`;
+
+  const evEl = $('market-event');
+  if (evEl) {
+    if (m.event) {
+      evEl.classList.remove('hidden');
+      evEl.innerHTML = `<span aria-hidden="true">📈</span><span><b>${escHtml(m.event.title)}</b> · ${escHtml(m.event.text)}</span>`;
+    } else {
+      evEl.classList.add('hidden');
+      evEl.innerHTML = '';
+    }
+  }
+
+  const strip = $('market-strip');
+  if (strip) {
+    strip.innerHTML = PRODUCT_ORDER.map((id) => {
+      const p = PRODUCTS[id], mp = m.products[id];
+      if (!mp) return '';
+      const trendCls = mp.trend > 0 ? 'up' : (mp.trend < 0 ? 'down' : 'flat');
+      const trendTxt = mp.trend > 0 ? `▲ ${mp.trend}` : (mp.trend < 0 ? `▼ ${Math.abs(mp.trend)}` : '• 0');
+      return `<div class="market-card" style="--pc:${p.color}">
+        <div class="mc-head"><span class="mc-emoji" aria-hidden="true">${p.emoji}</span><span>${escHtml(p.name)}</span></div>
+        <div class="mc-price-row"><span class="mc-price">€ ${mp.price}</span><span class="mc-trend ${trendCls}">${trendTxt}</span></div>
+        <div class="mc-meta">Vraag ${Math.round(mp.demand * 100)}% · ${marketDemandLabel(mp.demand)}</div>
+        ${marketSparkHtml(mp.history, p.color)}
+      </div>`;
+    }).join('');
+  }
+
+  const activeEl = $('routes-active');
+  if (activeEl) {
+    if (deliveries.activeRoute) {
+      const r = deliveries.activeRoute;
+      const p = PRODUCTS[r.productId];
+      const t = getActiveTarget(deliveries);
+      const phaseTxt = r.phase === 'pickup'
+        ? `Laad in bij ${r.supplier.name}`
+        : `Lever bij ${t ? t.name : '…'} (${r.deliveredCount + 1}/${r.dropCount})`;
+      activeEl.classList.remove('hidden');
+      activeEl.innerHTML = `<div><b>Actieve rit · ${p.emoji} ${escHtml(r.productName)}</b><br>${escHtml(phaseTxt)}</div>
+        <button class="btn-secondary" data-abandon="1" type="button">Rit annuleren</button>`;
+    } else {
+      activeEl.classList.add('hidden');
+      activeEl.innerHTML = '';
+    }
+  }
+
+  const listEl = $('routes-list');
+  if (listEl) {
+    if (!deliveries.board.length) {
+      listEl.innerHTML = '<div class="routes-empty">De bezorgbeurs is even leeg. Kom over een kwartier terug.</div>';
+    } else {
+      const busy = !!deliveries.activeRoute;
+      listEl.innerHTML = deliveries.board.map((r, idx) => {
+        const p = PRODUCTS[r.productId];
+        const totalQty = r.drops.reduce((sum, d) => sum + d.qty, 0);
+        const dropsTxt = r.drops.map((d) => `${d.qty} ${d.qty === 1 ? p.unit : p.plural} ${escHtml(d.name)}`).join(' → ');
+        const stars = '★'.repeat(r.stars) + '☆'.repeat(Math.max(0, 5 - r.stars));
+        return `<div class="route-card${idx === 0 ? ' featured' : ''}" style="--pc:${p.color}">
+          <div class="rc-head">
+            <span class="rc-emoji" aria-hidden="true">${p.emoji}</span>
+            <div class="rc-titles">
+              <b>${escHtml(r.productName)} · ${r.dropCount} ${r.dropCount === 1 ? 'aflevering' : 'afleveringen'}</b>
+              <small>${escHtml(r.supplier.name)} → ${dropsTxt}</small>
+            </div>
+            <span class="rc-stars" title="${escHtml(r.difficultyLabel)} · moeilijkheid ${r.difficulty}">${stars}</span>
+          </div>
+          <div class="rc-meta">
+            <span>${qtyLabel(totalQty, p)} ${escHtml(r.productName.toLowerCase())}</span>
+            <span>Lading ${r.cargoVolume}/${r.capacity}</span>
+            <span>${r.km.toFixed(1)} km</span>
+            <span>${escHtml(r.difficultyLabel)}</span>
+          </div>
+          <div class="rc-foot">
+            <span class="rc-reward">€ ${r.rewardMoney} · ${r.rewardXp} XP</span>
+            <button class="btn-primary rc-take" type="button" data-take="${escHtml(r.id)}"${busy ? ' disabled' : ''}>Kies rit</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+  }
+}
+
+function updateDeliveryUI(force = false) {
+  if (!deliveries) return;
+  const hc = G.hudCache;
+  const moneyEl = $('ps-money'), levelEl = $('ps-level'), xpEl = $('ps-xp'), xpFill = $('ps-xp-fill');
+  if (!moneyEl) return;
+
+  const moneyStr = `€ ${deliveries.money}`;
+  if (force || hc.dMoney !== moneyStr) { hc.dMoney = moneyStr; moneyEl.textContent = moneyStr; }
+  const lvlStr = `Lv ${deliveries.level} · ${levelTitle(deliveries.level)}`;
+  if (force || hc.dLevel !== lvlStr) { hc.dLevel = lvlStr; levelEl.textContent = lvlStr; }
+  const need = xpForNext(deliveries.level);
+  const xpStr = `${deliveries.xp} / ${need} XP`;
+  if (force || hc.dXp !== xpStr) { hc.dXp = xpStr; xpEl.textContent = xpStr; }
+  const pct = Math.round(clamp(deliveries.xp / need, 0, 1) * 100);
+  if (force || hc.dXpPct !== pct) { hc.dXpPct = pct; xpFill.style.width = pct + '%'; }
+
+  const btnRoutes = $('btn-routes');
+  const activeRoute = !!deliveries.activeRoute;
+  if (hc.dBtnActive !== activeRoute) {
+    hc.dBtnActive = activeRoute;
+    if (btnRoutes) btnRoutes.classList.toggle('has-route', activeRoute);
+    body.classList.toggle('has-route', activeRoute);
+  }
+
+  const card = $('route-hud');
+  if (!card) return;
+  const route = deliveries.activeRoute;
+  if (!route) {
+    if (force || hc.dRouteShown !== false) {
+      hc.dRouteShown = false;
+      card.classList.add('hidden');
+    }
+    return;
+  }
+  if (force || hc.dRouteShown !== true) {
+    hc.dRouteShown = true;
+    card.classList.remove('hidden');
+  }
+  const p = PRODUCTS[route.productId];
+  const target = getActiveTarget(deliveries);
+  const key = [
+    route.id, route.phase, route.deliveredCount, route.rewardMoney, route.rewardXp,
+    target ? `${target.buildingId}:${target.kind}:${target.qty}` : '-'
+  ].join('|');
+  if (!force && hc.dRouteKey === key) return;
+  hc.dRouteKey = key;
+
+  card.style.setProperty('--rc', p.color);
+  $('rh-emoji').textContent = p.emoji;
+  $('rh-title').textContent = `${route.productName} · ${route.dropCount} ${route.dropCount === 1 ? 'adres' : 'adressen'}`;
+  $('rh-phase').textContent = route.phase === 'pickup'
+    ? 'Inladen'
+    : `Bezorgen · ${route.deliveredCount}/${route.dropCount}`;
+
+  const targetEl = $('rh-target');
+  if (target) {
+    if (target.kind === 'pickup') {
+      targetEl.innerHTML = `Laad in bij <b>${escHtml(target.name)}</b><small>${escHtml(target.zone)} · ${qtyLabel(target.qty, p)} ${escHtml(p.name.toLowerCase())}</small>`;
+    } else {
+      targetEl.innerHTML = `Lever bij <b>${escHtml(target.name)}</b><small>${escHtml(target.zone)} · aflevering ${target.dropIndex + 1} van ${target.totalDrops} · ${qtyLabel(target.qty, p)}</small>`;
+    }
+  }
+
+  const dropsEl = $('rh-drops');
+  if (dropsEl) {
+    dropsEl.innerHTML = route.drops.map((d, i) => {
+      const current = route.phase === 'deliver' && !d.done && i === route.deliveredCount;
+      const cls = d.done ? 'done' : (current ? 'current' : '');
+      const mark = d.done ? '✓ ' : (current ? '▸ ' : `${i + 1}. `);
+      return `<span class="rh-chip ${cls}">${mark}${escHtml(d.name)}</span>`;
+    }).join('');
+  }
+
+  const weight = p.weight;
+  const remainingVolume = route.drops.reduce((sum, d) => sum + (d.done ? 0 : d.qty * weight), 0);
+  const cargoLabel = route.phase === 'pickup' ? 'Te laden' : 'Lading in truck';
+  const cargoText = `${remainingVolume} / ${route.capacity}`;
+  if (hc.dCargoLabel !== cargoLabel) { hc.dCargoLabel = cargoLabel; $('rh-cargo-label').textContent = cargoLabel; }
+  if (hc.dCargoText !== cargoText) { hc.dCargoText = cargoText; $('rh-cargo-text').textContent = cargoText; }
+  const cargoPct = Math.round(clamp(remainingVolume / route.capacity, 0, 1) * 100);
+  if (hc.dCargoPct !== cargoPct) { hc.dCargoPct = cargoPct; $('rh-cargo-fill').style.width = cargoPct + '%'; }
+  $('rh-reward').textContent = `€ ${route.rewardMoney} · ${route.rewardXp} XP`;
+}
+
+function openRoutes() {
+  if (G.state !== 'playing' || G.modalOpen || !deliveries) return;
+  if (G.dialogue) closeDialogue();
+  syncDelivery(deliveries, deliveryCatalog, G.clock);
+  renderRoutesPanel();
+  openModal('modal-routes');
+  audio.sfx('click');
+  updateContextUI(true);
+}
+
+function closeRoutes() {
+  if (G.modalOpen !== 'modal-routes') return;
+  closeModal('modal-routes');
+  audio.sfx('click');
+  updateContextUI(true);
+}
+
+function toggleRoutes() {
+  if (G.modalOpen === 'modal-routes') { closeRoutes(); return; }
+  if (G.state !== 'playing' || G.modalOpen) return;
+  openRoutes();
+}
+
+function takeRoute(id) {
+  if (!deliveries) return;
+  const res = acceptRoute(deliveries, id);
+  if (!res.ok) {
+    audio.sfx('deny');
+    toast('Rond eerst je huidige rit af of annuleer hem.', 'coral');
+    return;
+  }
+  audio.init();
+  audio.sfx('pickup');
+  closeRoutes();
+  const r = res.route;
+  toast(`Rit gekozen: ${r.productName.toLowerCase()} · laad in bij ${r.supplier.name}.`, 'gold');
+  updateDeliveryUI(true);
+  updateContext();
+}
+
+function abandonActiveRoute() {
+  if (!deliveries || !deliveries.activeRoute) return;
+  abandonRoute(deliveries, deliveryCatalog);
+  audio.sfx('deny');
+  toast('Rit geannuleerd. De rit staat weer op de bezorgbeurs.', 'teal');
+  if (G.modalOpen === 'modal-routes') renderRoutesPanel();
+  updateDeliveryUI(true);
+  updateContext();
+}
+
+function handleBuildingDelivery(b) {
+  if (!deliveries || !deliveries.activeRoute) return null;
+  const target = getActiveTarget(deliveries);
+  if (!target || target.buildingId !== b.id) return null;
+
+  if (target.kind === 'pickup') {
+    const res = loadTruck(deliveries);
+    if (!res.ok) return null;
+    const next = getActiveTarget(deliveries);
+    audio.sfx('pickup');
+    toast(`📦 ${qtyLabel(res.qty, res.product)} ${res.product.name.toLowerCase()} geladen · breng naar ${next ? next.name : 'de klant'}.`, 'gold');
+    updateDeliveryUI(true);
+    return { kind: 'pickup', res };
+  }
+
+  const res = deliverCurrent(deliveries, deliveryCatalog);
+  if (!res.ok) return null;
+  if (res.finished) {
+    audio.sfx('complete');
+    let msg = `✅ Rit voltooid! +€${res.money} en +${res.xp} XP`;
+    if (res.leveledUp) msg += ` · niveau ${res.level} (${res.levelTitle})`;
+    toast(msg, 'gold');
+  } else {
+    audio.sfx('pickup');
+    const next = getActiveTarget(deliveries);
+    toast(`✅ Geleverd bij ${res.drop.name}: +€${res.baseMoney} · +${res.baseXp} XP · nog ${res.remaining} adres${res.remaining === 1 ? '' : 'sen'}${next ? ` (${next.name})` : ''}.`, 'gold');
+  }
+  updateDeliveryUI(true);
+  return { kind: 'deliver', res };
+}
+
+function deliveryNpcPages() {
+  if (!deliveries || !deliveries.activeRoute || !G.inside) return null;
+  const route = deliveries.activeRoute;
+  const b = G.inside.building;
+  const p = PRODUCTS[route.productId];
+  if (b.id === route.supplier.id) {
+    if (route.phase === 'deliver') {
+      return ['Je lading is al ingeladen. Rij maar naar de adressen op je route!', 'De klanten in de vallei staan te wachten; kom veilig aan.'];
+    }
+    const qty = route.drops.reduce((sum, d) => sum + d.qty, 0);
+    return [`De lading ${p.name.toLowerCase()} voor je rit staat klaar: ${qtyLabel(qty, p)}.`, 'Rijd voorzichtig en breng alles netjes naar de adressen op je route.'];
+  }
+  const drop = route.drops.find((d) => d.buildingId === b.id);
+  if (drop) {
+    if (drop.done) {
+      return [`De ${qtyLabel(drop.qty, p)} ${p.name.toLowerCase()} zijn bezorgd. Bedankt!`, 'Kom gerust nog eens langs; er is altijd vraag naar goede waar.'];
+    }
+    return [`Heb je de ${qtyLabel(drop.qty, p)} ${p.name.toLowerCase()} bij je?`];
+  }
+  return null;
+}
+
+function syncDeliveries() {
+  if (!deliveries || !deliveryCatalog) return;
+  const res = syncDelivery(deliveries, deliveryCatalog, G.clock);
+  if (res.marketChanged) {
+    const ev = deliveries.market.event;
+    const key = ev ? `${ev.title}:${ev.startedAt}` : null;
+    if (ev && key !== G.lastMarketKey) {
+      G.lastMarketKey = key;
+      toast(`📈 ${ev.title} · ${ev.text}`, 'gold');
+    } else if (!ev) {
+      G.lastMarketKey = null;
+    }
+    if (G.modalOpen === 'modal-routes') renderRoutesPanel();
+    updateDeliveryUI(true);
+  }
+  if (res.boardChanged && G.modalOpen === 'modal-routes') renderRoutesPanel();
+}
+
 function toggleSound() {
   audio.init();
   audio.setMuted(!audio.muted);
@@ -587,9 +908,10 @@ function startGame() {
   G.cam.zoom = Math.min(G.cam.zoom, basePlayZoom());
   updateZone(true);
   updateHud();
+  updateDeliveryUI(true);
   setTimeout(() => {
     if (G.state !== 'playing' || G.inTruck) return;
-    toast('Welkom, Bram! Verken de Zonnevallei te voet of spring in je truck.', 'teal');
+    toast('Welkom, Bram! Verken de vallei of kies een bezorgrit via Ritten (R).', 'teal');
   }, 650);
 }
 
@@ -699,9 +1021,13 @@ function enterBuilding(b) {
   body.classList.add('inside');
   $('zone-name').textContent = I.name;
   $('minimap-label').textContent = I.themeLabel;
-  audio.sfx('enter');
-  toast(`Binnen bij ${I.name} · ${I.themeLabel.toLowerCase()}`, 'teal');
+  const deliveryRes = handleBuildingDelivery(b);
+  if (!deliveryRes) {
+    audio.sfx('enter');
+    toast(`Binnen bij ${I.name} · ${I.themeLabel.toLowerCase()}`, 'teal');
+  }
   G.ctx = null;
+  updateDeliveryUI(true);
   updateContext();
 }
 
@@ -760,7 +1086,7 @@ function doAction() {
     const n = c.npc;
     const actor = G.inside || G.hero;
     n.angle = Math.atan2(actor.y - n.y, actor.x - n.x);
-    const pages = (typeof n.talk === 'function' ? n.talk(G) : null) || n.pages || ['...'];
+    const pages = deliveryNpcPages() || (typeof n.talk === 'function' ? n.talk(G) : null) || n.pages || ['...'];
     openDialogue(n.name, n.role, pages, initialFor(n.name));
   } else if (c.type === 'sign') {
     openDialogue(c.sign.title, 'Bord', [c.sign.text], 'i');
@@ -984,15 +1310,27 @@ function computeContext() {
     const score = 0.3 + Math.max(0, dTruck) / 190;
     if (!best || score < best.score) best = { type: 'truck', score, text: 'Stap in de truck', label: 'Instap', sub: 'Instappen' };
   }
+  const activeTarget = deliveries && deliveries.activeRoute ? getActiveTarget(deliveries) : null;
   for (const b of world.buildings) {
     if (h.x < b.x - 30 || h.x > b.x + b.w + 30 || h.y < b.y - 30 || h.y > b.baseY + 96) continue;
     const door = buildingDoor(b);
     const d = Math.hypot(h.x - door.x, h.y - door.y);
     const range = 58;
     if (d < range) {
-      const score = d / range + 0.14;
+      const isTarget = activeTarget && activeTarget.buildingId === b.id;
+      const score = d / range + (isTarget ? -0.45 : 0.14);
       if (!best || score < best.score) {
-        best = { type: 'building', building: b, score, text: `Naar binnen · ${b.name}`, label: 'Binnen', sub: 'Binnen' };
+        if (isTarget) {
+          const pickup = activeTarget.kind === 'pickup';
+          best = {
+            type: 'building', building: b, score,
+            text: pickup ? `Laad in · ${b.name}` : `Lever af · ${b.name}`,
+            label: pickup ? 'Laad in' : 'Lever',
+            sub: pickup ? 'Laden' : 'Bezorgen'
+          };
+        } else {
+          best = { type: 'building', building: b, score, text: `Naar binnen · ${b.name}`, label: 'Binnen', sub: 'Binnen' };
+        }
       }
     }
   }
@@ -1088,6 +1426,7 @@ function updateHud() {
     if (hc.kmh !== kmh) { hc.kmh = kmh; $('drive-speed').textContent = `${kmh} km/u`; }
     if (hc.fill !== fill) { hc.fill = fill; $('drive-meter-fill').style.width = fill + '%'; }
   }
+  updateDeliveryUI(false);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1356,6 +1695,29 @@ function drawMinimap() {
     g.beginPath(); g.arc(G.truck.x * sx, G.truck.y * sy, 2.8, 0, TAU); g.fill(); g.stroke();
   }
 
+  // active delivery target
+  if (deliveries && deliveries.activeRoute) {
+    const t = getActiveTarget(deliveries);
+    if (t) {
+      const tx = t.x * sx, ty = t.y * sy;
+      const pulse = 0.5 + 0.5 * Math.sin(G.animTime * 4);
+      g.save();
+      g.strokeStyle = t.product.color;
+      g.lineWidth = 1.6;
+      g.globalAlpha = 0.5 + 0.4 * pulse;
+      g.beginPath(); g.arc(tx, ty, 3.4 + pulse * 2.6, 0, TAU); g.stroke();
+      g.globalAlpha = 1;
+      g.translate(tx, ty);
+      g.rotate(Math.PI / 4);
+      g.fillStyle = t.kind === 'pickup' ? '#ffd45c' : '#ef6a52';
+      g.strokeStyle = '#fff8ea';
+      g.lineWidth = 1.2;
+      g.fillRect(-2.8, -2.8, 5.6, 5.6);
+      g.strokeRect(-2.8, -2.8, 5.6, 5.6);
+      g.restore();
+    }
+  }
+
   // actor arrow
   const ang = G.inTruck ? G.truck.angle : G.hero.angle;
   g.save();
@@ -1564,6 +1926,37 @@ function drawBigMap() {
       g.strokeStyle = 'rgba(36,48,54,.65)';
       g.lineWidth = 1;
       g.beginPath(); g.arc(x, y, 2.4, 0, TAU); g.fill(); g.stroke();
+    }
+  }
+
+  // Active delivery target on the enlarged map.
+  const deliveryTarget = deliveries && deliveries.activeRoute ? getActiveTarget(deliveries) : null;
+  if (deliveryTarget) {
+    const x = sx(deliveryTarget.x), y = sy(deliveryTarget.y);
+    if (x > -30 && x < cw + 30 && y > -30 && y < ch + 30) {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 4);
+      const col = deliveryTarget.product.color;
+      g.save();
+      g.strokeStyle = col;
+      g.lineWidth = 2.4;
+      g.globalAlpha = 0.45 + 0.45 * pulse;
+      g.beginPath(); g.arc(x, y, 13 + pulse * 8, 0, TAU); g.stroke();
+      g.globalAlpha = 1;
+      g.translate(x, y);
+      g.rotate(Math.PI / 4);
+      g.fillStyle = deliveryTarget.kind === 'pickup' ? '#ffd45c' : '#ef6a52';
+      g.strokeStyle = '#fff8ea';
+      g.lineWidth = 2;
+      g.fillRect(-6.5, -6.5, 13, 13);
+      g.strokeRect(-6.5, -6.5, 13, 13);
+      g.restore();
+      const tag = deliveryTarget.kind === 'pickup' ? 'Inladen' : 'Afleveren';
+      mapPill(g, x, y - 25, `${tag} · ${deliveryTarget.name}`, { size: 10, bg: 'rgba(18,44,42,.92)', border: col });
+      ring(x, y, 16, 'delivery');
+      hit.push({
+        x, y, r: 18, key: 'delivery',
+        info: `${tag} bij ${deliveryTarget.name} (${deliveryTarget.zone}) · ${qtyLabel(deliveryTarget.qty, deliveryTarget.product)} ${deliveryTarget.product.name.toLowerCase()}`
+      });
     }
   }
 
@@ -1945,8 +2338,10 @@ function drawWorldLabels() {
         drawPill(g, px, py, n.name, { alpha: a, size: 12 });
       }
       // Naam van een woning of winkel wanneer je bij de voordeur in de buurt bent.
+      const activeTarget = deliveries && deliveries.activeRoute ? getActiveTarget(deliveries) : null;
       let nearB = null, nearBd = 175;
       for (const b of world.buildings) {
+        if (activeTarget && activeTarget.buildingId === b.id) continue;
         const door = buildingDoor(b);
         const d = Math.hypot(door.x - G.hero.x, door.y - G.hero.y);
         if (d < nearBd) { nearB = b; nearBd = d; }
@@ -1958,7 +2353,10 @@ function drawWorldLabels() {
       }
     }
     const c = G.ctx;
-    if (c && (c.type === 'npc' || c.type === 'sign' || c.type === 'building') && !G.dialogue) {
+    const targetBuilding = c && c.type === 'building' && deliveries && deliveries.activeRoute
+      ? getActiveTarget(deliveries) : null;
+    const isTargetPrompt = targetBuilding && targetBuilding.buildingId === c.building.id;
+    if (c && (c.type === 'npc' || c.type === 'sign' || c.type === 'building') && !G.dialogue && !isTargetPrompt) {
       const tx = c.type === 'npc' ? c.npc.x : (c.type === 'sign' ? c.sign.x : buildingDoor(c.building).x);
       const ty = c.type === 'npc' ? c.npc.y : (c.type === 'sign' ? c.sign.y : buildingDoor(c.building).y);
       const lift = c.type === 'npc' ? 68 : (c.type === 'sign' ? 46 : 62);
@@ -2055,6 +2453,79 @@ function drawInteriorLabels(s, I, cx, cy, zoom) {
     } else if (c && c.type === 'exitBuilding') {
       drawKeyPrompt(g, sx(I.exitPoint.x), sy(I.exitPoint.y) - 40 * zoom - Math.sin(G.animTime * 3.2) * 2.5, isTouchLayout ? 'A' : 'E', c.label);
     }
+  }
+  g.restore();
+}
+
+function drawDeliveryBeacon() {
+  if (!deliveries || !deliveries.activeRoute || !world) return;
+  const t = getActiveTarget(deliveries);
+  if (!t) return;
+  const g = ctx;
+  const zoom = G.cam.zoom;
+  const sx = (t.x - G.cam.x) * zoom + view.w / 2;
+  const sy = (t.y - G.cam.y) * zoom + view.h / 2;
+  const padX = 58, padTop = 92, padBottom = 118;
+  const offscreen = sx < padX || sx > view.w - padX || sy < padTop || sy > view.h - padBottom;
+  const ex = clamp(sx, padX, view.w - padX);
+  const ey = clamp(sy, padTop, view.h - padBottom);
+  const bob = Math.sin(G.animTime * 3) * 2.5;
+  const color = t.product.color;
+  const label = `${t.kind === 'pickup' ? 'LAAD' : 'LEVER'} ${qtyLabel(t.qty, t.product)} ${t.product.name.toLowerCase()}`;
+
+  g.save();
+  g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+
+  if (offscreen) {
+    const ang = Math.atan2(sy - ey, sx - ex);
+    g.save();
+    g.translate(ex, ey);
+    g.rotate(ang);
+    g.fillStyle = color;
+    g.strokeStyle = '#fff8ea';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(15, 0); g.lineTo(-7, -8); g.lineTo(-3, 0); g.lineTo(-7, 8);
+    g.closePath(); g.fill(); g.stroke();
+    g.restore();
+    drawPill(g, ex, ey - 24, `${t.product.emoji} ${label}`, { size: 11, bg: 'rgba(18,44,42,.9)', border: color });
+  } else {
+    const pulse = 0.5 + 0.5 * Math.sin(G.animTime * 4);
+    // ground ring bij de deur
+    g.save();
+    g.strokeStyle = color;
+    g.globalAlpha = 0.45 + 0.35 * pulse;
+    g.lineWidth = 2.4;
+    g.beginPath();
+    g.ellipse(ex, ey, 16 + pulse * 7, 9 + pulse * 4, 0, 0, TAU);
+    g.stroke();
+    g.restore();
+    // pin
+    const py = ey - 86 + bob;
+    g.save();
+    g.translate(ex, py);
+    g.shadowColor = 'rgba(8,26,22,.35)';
+    g.shadowBlur = 10;
+    g.shadowOffsetY = 4;
+    g.fillStyle = 'rgba(255,250,238,.96)';
+    g.strokeStyle = color;
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(0, 0, 17, 0, TAU);
+    g.fill();
+    g.stroke();
+    g.shadowColor = 'transparent';
+    g.font = '17px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(t.product.emoji, 0, 1);
+    g.beginPath();
+    g.moveTo(-6, 15); g.lineTo(0, 25); g.lineTo(6, 15);
+    g.closePath();
+    g.fillStyle = color;
+    g.fill();
+    g.restore();
+    drawPill(g, ex, py - 34, label, { size: 11.5, bg: 'rgba(18,44,42,.92)', border: color });
   }
   g.restore();
 }
@@ -2183,6 +2654,7 @@ function render() {
 
   // ---- labels & prompts ----
   drawWorldLabels();
+  drawDeliveryBeacon();
 }
 
 /* ------------------------------------------------------------------ */
@@ -2296,6 +2768,7 @@ function update(dt) {
   if (!paused) {
     G.clock += dt * 3.6;
     G.env = computeEnv();
+    syncDeliveries();
 
     const inputAllowed = !G.dialogue;
     if (G.inside) {
@@ -2420,12 +2893,14 @@ function onKeyDown(e) {
   if (k === 'escape') {
     if (G.modalOpen === 'modal-help') closeHelp();
     else if (G.modalOpen === 'modal-map') closeMap();
+    else if (G.modalOpen === 'modal-routes') closeRoutes();
     else if (G.dialogue) closeDialogue();
     return;
   }
   if (G.modalOpen === 'modal-map' && (k === '+' || k === '=')) { zoomMap(1.35); return; }
   if (G.modalOpen === 'modal-map' && (k === '-' || k === '_')) { zoomMap(1 / 1.35); return; }
   if (k === 'k') { toggleMap(); return; }
+  if (k === 'r') { toggleRoutes(); return; }
   if (k === 'm') { toggleSound(); return; }
   if (k === 't') { advanceClock(); return; }
 }
@@ -2456,12 +2931,23 @@ function bindUI() {
   $('btn-help').addEventListener('click', toggleHelp);
   $('btn-map').addEventListener('click', toggleMap);
   $('minimap-wrap').addEventListener('click', toggleMap);
+  $('btn-routes').addEventListener('click', toggleRoutes);
+  $('rh-open-board').addEventListener('click', openRoutes);
+  $('rh-abandon').addEventListener('click', abandonActiveRoute);
+  $('routes-list').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-take]');
+    if (btn && !btn.disabled) takeRoute(btn.getAttribute('data-take'));
+  });
+  $('routes-active').addEventListener('click', (e) => {
+    if (e.target.closest('[data-abandon]')) abandonActiveRoute();
+  });
 
   document.querySelectorAll('[data-close]').forEach((el) => {
     el.addEventListener('click', () => {
       const id = el.getAttribute('data-close');
       if (id === 'modal-help') closeHelp();
       else if (id === 'modal-map') closeMap();
+      else if (id === 'modal-routes') closeRoutes();
     });
   });
   $('modal-help').addEventListener('click', (e) => {
@@ -2469,6 +2955,9 @@ function bindUI() {
   });
   $('modal-map').addEventListener('click', (e) => {
     if (e.target === $('modal-map')) closeMap();
+  });
+  $('modal-routes').addEventListener('click', (e) => {
+    if (e.target === $('modal-routes')) closeRoutes();
   });
   $('map-zoom-in').addEventListener('click', () => { zoomMap(1.35); audio.sfx('click'); });
   $('map-zoom-out').addEventListener('click', () => { zoomMap(1 / 1.35); audio.sfx('click'); });
@@ -2633,6 +3122,8 @@ async function boot() {
   world = buildWorld();
   world.solidGrid = buildSolidGrid(world);
   floor = buildFloor(world);
+  deliveryCatalog = createCatalog(world);
+  deliveries = createDeliveryState(deliveryCatalog, G.clock, 11);
   sprites = createTreeSprites();
   for (const n of world.npcs) n.angle = n.facing ?? PI / 2;
   buildMinimapBg();
@@ -2676,7 +3167,12 @@ async function boot() {
     get mapState() { return mapState; },
     get inside() { return G.inside; },
     get interiors() { return interiorCache; },
-    enterBuilding, exitBuilding, getInteriorFor
+    get deliveries() { return deliveries; },
+    get deliveryCatalog() { return deliveryCatalog; },
+    get activeTarget() { return deliveries ? getActiveTarget(deliveries) : null; },
+    enterBuilding, exitBuilding, getInteriorFor,
+    openRoutes, closeRoutes, takeRoute, abandonActiveRoute,
+    renderRoutesPanel, updateDeliveryUI
   };
 
   if (pendingStart) {
