@@ -642,6 +642,9 @@ body.playing #title-overlay { opacity: 0; visibility: hidden; pointer-events: no
   #toasts { top: calc(248px + var(--safe-t)); width: min(340px, 84vw); gap: 5px; }
   #toasts .toast:nth-last-child(n+3) { display: none; }
   .toast { font-size: 12.5px; padding: 7px 13px; }
+  /* Binnen is de minikaart verborgen: meldingen staan direct onder de HUD, vrij van de kamer. */
+  body.inside #toasts { top: calc(58px + var(--safe-t)); }
+  body.inside #zone-banner { top: calc(58px + var(--safe-t)); }
 
   #drive-meter {
     left: 50%; bottom: calc(16px + var(--safe-b)); transform: translateX(-50%);
@@ -720,6 +723,8 @@ body.touch-ui #dialogue { width: min(620px, calc(100vw - 20px)); }
   }
   #toasts .toast { font-size: 11.5px; padding: 5px 11px; }
   #toasts .toast:nth-last-child(n+3) { display: none; }
+  body.inside #toasts { top: calc(52px + var(--safe-t)); }
+  body.inside #zone-banner { top: calc(52px + var(--safe-t)); }
   body.dialogue-open #toasts { opacity: 0; }
   #drive-meter { left: 50%; bottom: calc(12px + var(--safe-b)); transform: translateX(-50%); width: 112px; }
   #joystick { width: 122px; height: 122px; }

@@ -824,10 +824,13 @@ export function interiorFree(I, x, y, r = 11) {
 }
 
 export function interiorView(view, I, isTouch) {
-  const top = isTouch ? 76 : 64;
-  const bottom = isTouch ? 196 : 56;
+  // Liggende telefoons hebben weinig hoogte maar veel breedte: houd de kamer
+  // tussen de boven-HUD en de lagere bediening, met een grotere zoom.
+  const landscape = isTouch && view.w > view.h * 1.2;
+  const top = isTouch ? (landscape ? 48 : 76) : 64;
+  const bottom = isTouch ? (landscape ? 76 : 196) : 56;
   const availW = Math.max(160, view.w - 24);
-  const availH = Math.max(160, view.h - top - bottom);
+  const availH = Math.max(120, view.h - top - bottom);
   const zoom = clamp(Math.min(availW / (I.w + 48), availH / (I.h + 48)), 0.32, 1.5);
   return { cx: view.w / 2, cy: top + availH / 2, zoom };
 }
