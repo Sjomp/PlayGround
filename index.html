@@ -24,10 +24,19 @@
           <div id="zone-pill"><span class="zone-dot"></span><span id="zone-name">Zonnevallei</span></div>
         </div>
         <div id="player-strip" class="glass" aria-label="Spelersstatus">
-          <span class="ps-money" id="ps-money">€ 0</span>
-          <span class="ps-level" id="ps-level">Lv 1 · Stagiair</span>
-          <span class="ps-xp" id="ps-xp">0 / 90 XP</span>
-          <span class="ps-xpbar"><i id="ps-xp-fill"></i></span>
+          <div class="ps-info">
+            <div class="ps-line">
+              <span class="ps-money" id="ps-money">€ 0</span>
+              <span class="ps-level" id="ps-level">Lv 1 · Stagiair</span>
+            </div>
+            <div class="ps-progress">
+              <span class="ps-xpbar"><i id="ps-xp-fill"></i></span>
+              <span class="ps-xp" id="ps-xp">0 / 90 XP</span>
+            </div>
+          </div>
+          <button id="btn-routes" class="ps-routes" aria-label="Bezorgritten openen" title="Bezorgritten (R)">
+            <span aria-hidden="true">📦</span><span class="util-label">Ritten</span>
+          </button>
         </div>
         <div id="route-hud" class="glass hidden" aria-live="polite">
           <div class="rh-head">
@@ -53,9 +62,6 @@
 
       <div id="hud-right">
         <div class="util-row">
-          <button id="btn-routes" class="util glass routes-util" aria-label="Bezorgritten openen" title="Bezorgritten (R)">
-            <span aria-hidden="true">📦</span><span class="util-label">Ritten</span>
-          </button>
           <button id="btn-clock" class="util glass" aria-label="Tijd doorspoelen" title="Tijd doorspoelen (T)">
             <span id="clock-icon" aria-hidden="true">☀</span><span id="clock-time">09:30</span>
           </button>
