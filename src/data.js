@@ -283,7 +283,7 @@ export const signDefs = [
   { x: 2034, y: 524, label: 'Camping', title: 'Camping De Zonnebloem', text: 'Tussen de zonnebloemen en de heuvels. Volg het paadje naar het kampvuur.' },
   { x: 3282, y: 438, label: 'Witte Kliffen', title: 'Witte Kliffen', text: 'Uitzicht over zee! Blijf achter de rotsen en geniet van de wind.' },
   { x: 1580, y: 2728, label: 'Spiegelmeer', title: 'Spiegelmeer & Boomgaard', text: 'Het meer ligt op een steenworp afstand: volg het pad naar de westelijke pier. De boomgaard ligt aan de overkant van de parkeerplaats.' },
-  { x: 3002, y: 2300, label: 'Lavendel', title: 'Lavendelvelden', text: 'Paars tot aan de horizon. Loop tussen de rijen door en proef de honing bij Jo.' },
+  { x: 3036, y: 2300, label: 'Lavendel', title: 'Lavendelvelden', text: 'Paars tot aan de horizon. Loop tussen de rijen door en proef de honing bij Jo.' },
   { x: 1408, y: 132, label: 'Heuvelzicht', title: 'Heuvelzicht', text: 'Het hoogste bankje van de vallei. Vanaf hier zie je de wegen krioelen als mieren.' },
   { x: 4392, y: 3284, label: 'Zonnekust', title: 'Zonnekust', text: 'Zee, zand en zonnebloemen. Volg de kustweg langs de lavendelvelden naar het strandpaviljoen en de baai.' },
   ...expansionSigns,
