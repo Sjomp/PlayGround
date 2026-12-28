@@ -23,10 +23,39 @@
           <div class="brand-mini"><span class="brand-sun" aria-hidden="true"></span>WEGWIJS</div>
           <div id="zone-pill"><span class="zone-dot"></span><span id="zone-name">Zonnevallei</span></div>
         </div>
+        <div id="player-strip" class="glass" aria-label="Spelersstatus">
+          <span class="ps-money" id="ps-money">€ 0</span>
+          <span class="ps-level" id="ps-level">Lv 1 · Stagiair</span>
+          <span class="ps-xp" id="ps-xp">0 / 90 XP</span>
+          <span class="ps-xpbar"><i id="ps-xp-fill"></i></span>
+        </div>
+        <div id="route-hud" class="glass hidden" aria-live="polite">
+          <div class="rh-head">
+            <span class="rh-emoji" id="rh-emoji" aria-hidden="true">🌾</span>
+            <div class="rh-titles">
+              <b id="rh-title">Rit</b>
+              <span id="rh-phase">Inladen</span>
+            </div>
+            <button id="rh-abandon" class="rh-icon-btn" type="button" aria-label="Rit annuleren" title="Rit annuleren">×</button>
+          </div>
+          <div id="rh-target" class="rh-target">Laad in bij …</div>
+          <div id="rh-drops" class="rh-drops"></div>
+          <div class="rh-cargo">
+            <div class="rh-cargo-top"><span id="rh-cargo-label">Lading</span><span id="rh-cargo-text">0 / 12</span></div>
+            <div class="meter"><i id="rh-cargo-fill"></i></div>
+          </div>
+          <div class="rh-foot">
+            <span id="rh-reward">€ 0 · 0 XP</span>
+            <button id="rh-open-board" class="rh-link" type="button">Beurs</button>
+          </div>
+        </div>
       </div>
 
       <div id="hud-right">
         <div class="util-row">
+          <button id="btn-routes" class="util glass routes-util" aria-label="Bezorgritten openen" title="Bezorgritten (R)">
+            <span aria-hidden="true">📦</span><span class="util-label">Ritten</span>
+          </button>
           <button id="btn-clock" class="util glass" aria-label="Tijd doorspoelen" title="Tijd doorspoelen (T)">
             <span id="clock-icon" aria-hidden="true">☀</span><span id="clock-time">09:30</span>
           </button>
@@ -116,20 +145,20 @@
           <p class="tagline">Ontdek de Zonnevallei op eigen tempo</p>
         </div>
 
-        <p class="title-desc">Wandel over kronkelpaadjes, ontdek verborgen plekjes en spring in je truck. Rij over de wegen vol levend verkeer, van het Marktplein tot de zuidkust aan toe.</p>
+        <p class="title-desc">Wandel over kronkelpaadjes, ontdek verborgen plekjes en spring in je truck. Rij over de wegen vol levend verkeer, kies bezorgritten met meel, bloemen of vis en breng ze naar de huizen en winkels van de vallei.</p>
 
         <div class="title-chips" aria-label="Spelkenmerken">
           <span class="chip"><i class="chip-dot gold"></i>Open wereld</span>
           <span class="chip"><i class="chip-dot teal"></i>Truck &amp; wandelen</span>
-          <span class="chip"><i class="chip-dot coral"></i>Levend verkeer</span>
-          <span class="chip"><i class="chip-dot teal"></i>Dag &amp; nacht</span>
-          <span class="chip"><i class="chip-dot lavender"></i>Verborgen plekjes</span>
+          <span class="chip"><i class="chip-dot coral"></i>Bezorgritten</span>
+          <span class="chip"><i class="chip-dot teal"></i>Toegankelijke panden</span>
+          <span class="chip"><i class="chip-dot lavender"></i>Dynamische markt</span>
         </div>
 
         <div class="title-cta">
           <button id="btn-start" type="button"><span class="play-ico" aria-hidden="true"></span><span>Start</span></button>
           <div class="title-hint">
-            <span class="desktop-hint"><b>WASD</b> lopen · <b>E</b> actie · <b>F</b> toeter · <b>H</b> hulp</span>
+            <span class="desktop-hint"><b>WASD</b> lopen · <b>E</b> actie · <b>R</b> ritten · <b>F</b> toeter</span>
             <span class="mobile-hint"><b>Joystick</b> lopen · <b>A</b> actie · aparte truckknoppen</span>
           </div>
         </div>
@@ -171,15 +200,44 @@
               <li>Op de wegen is de truck sneller dan op het gras. Blijf rechts rijden en pas op voor het verkeer.</li>
               <li>Breng een bezoekje aan het Marktplein, de boerderij, het Kersenpark, de haven en de zuidelijke kuststreken.</li>
             </ul>
+            <h3><span class="help-ico">📦</span> Bezorgritten</h3>
+            <ul>
+              <li>Open de <b>Bezorgbeurs</b> met <b>R</b> of de knop <b>Ritten</b> en kies een rit met 1 tot 3 afleveringen.</li>
+              <li>Elke rit laadt één product in de truck: meel, bloemen, vis of groenten. De lading past binnen de truck (max. 12 eenheden).</li>
+              <li>Loop naar de voordeur van de leverancier en druk op <b>E</b> om in te laden. Breng daarna de lading naar elke bestemming.</li>
+              <li>De markt verandert met de tijd en de vraag: bekijk de prijzen en trends in de beurs.</li>
+            </ul>
             <h3><span class="help-ico">⌨️</span> Handig</h3>
             <ul>
-              <li><b>M</b>: geluid aan/uit · <b>T</b>: tijd doorspoelen</li>
+              <li><b>M</b>: geluid aan/uit · <b>T</b>: tijd doorspoelen · <b>R</b>: ritten</li>
               <li><b>K</b> of klik op de minikaart: open de grote kaart met zoomen, slepen en markers.</li>
               <li>Klik op de klok om een paar uur vooruit te spoelen en de lampen aan te zien gaan.</li>
             </ul>
           </div>
         </div>
         <button class="btn-primary modal-ok" data-close="modal-help" type="button">Begrepen</button>
+      </div>
+    </div>
+
+    <!-- ======================= Delivery board modal ======================= -->
+    <div id="modal-routes" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="routes-title">
+      <div class="modal-card routes-card glass-strong">
+        <button class="modal-close" data-close="modal-routes" aria-label="Ritten sluiten" type="button">×</button>
+        <div class="routes-head">
+          <div>
+            <div class="modal-kicker">Bezorgbeurs · Dynamische markt</div>
+            <h2 id="routes-title">Kies je bezorgrit</h2>
+          </div>
+          <div class="routes-purse" aria-label="Spaargeld en niveau">
+            <b id="routes-money">€ 0</b>
+            <span id="routes-level">Lv 1 · Stagiair</span>
+          </div>
+        </div>
+        <div id="market-event" class="market-event hidden"></div>
+        <div id="market-strip" class="market-strip" aria-label="Goederenprijzen"></div>
+        <div id="routes-active" class="routes-active hidden"></div>
+        <div id="routes-list" class="routes-list"></div>
+        <p class="routes-note">Rijd of wandel naar de gemarkeerde deur. Bij de leverancier laad je in en bij elke bestemming lever je af. Ritten met meer afleveringen en langere afstanden geven meer geld en XP.</p>
       </div>
     </div>
 
