@@ -25,6 +25,7 @@ import {
   syncDelivery, acceptRoute, loadTruck, deliverCurrent, getActiveTarget,
   abandonRoute, marketDemandLabel, xpForNext, levelTitle
 } from './deliveries.js';
+import { GPS_MODES, GPS_LABELS, buildRoadGraph, findRoadRoute } from './gps.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -39,9 +40,13 @@ const S = WORLD_SCALE;
 const view = { w: window.innerWidth, h: window.innerHeight, dpr: 1 };
 let world = null, floor = null, sprites = null, groundCanvas = null, staticItems = [], minimapBg = null;
 let traffic = null, pedestrianSystem = null, ready = false, pendingStart = false;
-let deliveryCatalog = null, deliveries = null;
+let deliveryCatalog = null, deliveries = null, roadGraph = null;
 let lastFrame = 0;
 const interiorCache = new Map();
+
+const OPTIONS_STORAGE_KEY = 'wegwijs:options';
+const options = { gps: 'arrow' };
+const gpsRouteCache = { key: '', route: null };
 
 const glowCache = {};
 
@@ -519,6 +524,82 @@ function toggleHelp() {
   openModal('modal-help');
   audio.sfx('click');
   audio.setEngine(0, false);
+}
+
+/* ---- Options (GPS mode, persisted locally) ---- */
+
+function loadOptions() {
+  try {
+    const raw = localStorage.getItem(OPTIONS_STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (saved && GPS_MODES.includes(saved.gps)) options.gps = saved.gps;
+  } catch (err) { /* opslag kan geblokkeerd zijn; gebruik de standaardwaarde */ }
+}
+
+function saveOptions() {
+  try {
+    localStorage.setItem(OPTIONS_STORAGE_KEY, JSON.stringify({ gps: options.gps }));
+  } catch (err) { /* negeer geblokkeerde opslag */ }
+}
+
+function syncOptionsUI() {
+  document.querySelectorAll('.gps-choice').forEach((btn) => {
+    const active = btn.getAttribute('data-gps') === options.gps;
+    btn.setAttribute('aria-checked', active ? 'true' : 'false');
+    btn.classList.toggle('selected', active);
+  });
+  const btn = $('btn-options');
+  if (btn) btn.title = `Opties (O) · GPS: ${GPS_LABELS[options.gps]}`;
+  const note = $('gps-preview-note');
+  if (!note) return;
+  const target = deliveries && deliveries.activeRoute ? getActiveTarget(deliveries) : null;
+  if (!target) {
+    note.textContent = 'Kies een bezorgrit om de GPS te gebruiken.';
+  } else if (options.gps === 'none') {
+    note.innerHTML = `GPS staat uit. Je ziet alleen de marker bij <b>${escHtml(target.name)}</b>.`;
+  } else if (options.gps === 'arrow') {
+    note.innerHTML = `Een richtingpijl bij jou wijst naar <b>${escHtml(target.name)}</b>, ook buiten beeld.`;
+  } else {
+    note.innerHTML = `Een lichte lijn volgt de wegen van jou naar <b>${escHtml(target.name)}</b>.`;
+  }
+}
+
+function setGpsMode(mode, opt = {}) {
+  if (!GPS_MODES.includes(mode)) return false;
+  const changed = options.gps !== mode;
+  options.gps = mode;
+  if (opt.save !== false) saveOptions();
+  gpsRouteCache.key = '';
+  gpsRouteCache.route = null;
+  syncOptionsUI();
+  if (changed && !opt.silent && G.state === 'playing' && !G.modalOpen) {
+    toast(`GPS: ${GPS_LABELS[mode]}`, 'teal');
+  }
+  return changed;
+}
+
+function openOptions() {
+  if (G.state !== 'playing' || G.modalOpen) return;
+  if (G.dialogue) closeDialogue();
+  syncOptionsUI();
+  openModal('modal-options');
+  audio.sfx('click');
+  audio.setEngine(0, false);
+  updateContextUI(true);
+}
+
+function closeOptions() {
+  if (G.modalOpen !== 'modal-options') return;
+  closeModal('modal-options');
+  audio.sfx('click');
+  updateContextUI(true);
+}
+
+function toggleOptions() {
+  if (G.modalOpen === 'modal-options') { closeOptions(); return; }
+  if (G.state !== 'playing' || G.modalOpen) return;
+  openOptions();
 }
 
 function focusMapOnActor(zoom = 1.55) {
@@ -2457,6 +2538,158 @@ function drawInteriorLabels(s, I, cx, cy, zoom) {
   g.restore();
 }
 
+function getGpsRoute() {
+  if (!roadGraph || !deliveries || !deliveries.activeRoute) return null;
+  const target = getActiveTarget(deliveries);
+  if (!target) return null;
+  const from = { x: G.actorX, y: G.actorY };
+  const key = [
+    target.buildingId, target.kind,
+    Math.round(from.x), Math.round(from.y),
+    Math.round(target.x), Math.round(target.y)
+  ].join('|');
+  if (gpsRouteCache.key !== key) {
+    gpsRouteCache.key = key;
+    gpsRouteCache.route = findRoadRoute(roadGraph, from, { x: target.x, y: target.y });
+  }
+  return gpsRouteCache.route;
+}
+
+function formatGpsDistance(distance) {
+  if (!Number.isFinite(distance)) return '';
+  if (distance < 1000) return `${Math.max(5, Math.round(distance / 5) * 5)} m`;
+  return `${(distance / 1000).toFixed(1).replace('.', ',')} km`;
+}
+
+function traceGpsPath(g, pts, radius = 18) {
+  if (!pts.length) return;
+  g.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length - 1; i++) {
+    const prev = pts[i - 1], cur = pts[i], next = pts[i + 1];
+    const d1 = Math.hypot(cur.x - prev.x, cur.y - prev.y);
+    const d2 = Math.hypot(next.x - cur.x, next.y - cur.y);
+    const r = Math.min(radius, d1 / 2, d2 / 2);
+    if (r < 0.5) { g.lineTo(cur.x, cur.y); continue; }
+    const ax = cur.x + (prev.x - cur.x) / d1 * r;
+    const ay = cur.y + (prev.y - cur.y) / d1 * r;
+    const bx = cur.x + (next.x - cur.x) / d2 * r;
+    const by = cur.y + (next.y - cur.y) / d2 * r;
+    g.lineTo(ax, ay);
+    g.quadraticCurveTo(cur.x, cur.y, bx, by);
+  }
+  const last = pts[pts.length - 1];
+  g.lineTo(last.x, last.y);
+}
+
+function drawGpsOverlay() {
+  if (!world || !deliveries || !deliveries.activeRoute || !roadGraph) return;
+  if (G.state !== 'playing' || G.modalOpen || G.inside) return;
+  if (options.gps === 'none') return;
+  const target = getActiveTarget(deliveries);
+  if (!target) return;
+
+  const g = ctx;
+  const zoom = G.cam.zoom;
+  const sx = (wx) => (wx - G.cam.x) * zoom + view.w / 2;
+  const sy = (wy) => (wy - G.cam.y) * zoom + view.h / 2;
+  const color = target.product.color;
+  const route = getGpsRoute();
+  const actorX = G.actorX, actorY = G.actorY;
+
+  g.save();
+  g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+
+  if (options.gps === 'line') {
+    if (!route || route.points.length < 2) { g.restore(); return; }
+    const pts = route.points.map(([x, y]) => ({ x: sx(x), y: sy(y) }));
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+
+    // Zachte schaduw zodat de lijn ook op licht asfalt duidelijk blijft.
+    g.beginPath(); traceGpsPath(g, pts);
+    g.strokeStyle = 'rgba(18, 46, 42, .24)';
+    g.lineWidth = 13;
+    g.stroke();
+
+    // Gekleurde gloed + heldere kern: een lichtende routelijn over de weg.
+    g.beginPath(); traceGpsPath(g, pts);
+    g.strokeStyle = color;
+    g.globalAlpha = 0.4;
+    g.lineWidth = 14;
+    g.shadowColor = color;
+    g.shadowBlur = 18;
+    g.stroke();
+
+    g.beginPath(); traceGpsPath(g, pts);
+    g.globalAlpha = 0.97;
+    g.strokeStyle = '#fff9e9';
+    g.lineWidth = 5.4;
+    g.shadowColor = '#ffe6a3';
+    g.shadowBlur = 8;
+    g.stroke();
+
+    g.beginPath(); traceGpsPath(g, pts);
+    g.globalAlpha = 0.9;
+    g.strokeStyle = color;
+    g.lineWidth = 3;
+    g.shadowBlur = 0;
+    g.setLineDash([7, 18]);
+    g.lineDashOffset = -G.animTime * 42;
+    g.stroke();
+    g.setLineDash([]);
+  } else {
+    const px = clamp(sx(actorX), 46, view.w - 46);
+    const pyBase = sy(actorY);
+    const lift = Math.max(64, 72 * zoom);
+    const bob = Math.sin(G.animTime * 2.6) * 2.2;
+    const py = clamp(pyBase - lift + bob, 92, view.h - 132);
+    const angle = Math.atan2(target.y - actorY, target.x - actorX);
+    const pulse = 0.5 + 0.5 * Math.sin(G.animTime * 4);
+    const routeDistance = route ? route.distance : Math.hypot(target.x - actorX, target.y - actorY);
+
+    g.translate(px, py);
+    // zachte halo
+    g.globalAlpha = 0.2 + pulse * 0.08;
+    g.fillStyle = color;
+    g.shadowColor = color;
+    g.shadowBlur = 18;
+    g.beginPath(); g.arc(0, 0, 25 + pulse * 1.8, 0, TAU); g.fill();
+
+    // kompasring
+    g.globalAlpha = 1;
+    g.shadowColor = 'rgba(8, 26, 22, .34)';
+    g.shadowBlur = 9;
+    g.shadowOffsetY = 3;
+    g.fillStyle = '#fff9ea';
+    g.strokeStyle = color;
+    g.lineWidth = 3.2;
+    g.beginPath(); g.arc(0, 0, 17.5, 0, TAU); g.fill(); g.stroke();
+    g.shadowColor = 'transparent';
+    g.shadowBlur = 0;
+    g.shadowOffsetY = 0;
+
+    // richtingpijl naar de bestemming
+    g.save();
+    g.rotate(angle);
+    g.beginPath();
+    g.moveTo(12.5, 0); g.lineTo(-10, -9); g.lineTo(-4.6, 0); g.lineTo(-10, 9);
+    g.closePath();
+    g.fillStyle = '#f2b33d';
+    g.fill();
+    g.strokeStyle = '#70470e';
+    g.lineWidth = 1.8;
+    g.lineJoin = 'round';
+    g.stroke();
+    g.restore();
+
+    // afstand boven de pijl
+    drawPill(g, 0, -32, `${target.product.emoji} ${formatGpsDistance(routeDistance)}`, {
+      size: 10.5, bg: 'rgba(18,44,42,.9)', border: color
+    });
+  }
+  g.restore();
+}
+
 function drawDeliveryBeacon() {
   if (!deliveries || !deliveries.activeRoute || !world) return;
   const t = getActiveTarget(deliveries);
@@ -2652,7 +2885,8 @@ function render() {
     drawNightLights(wx0, wx1, wy0, wy1, zoom, cx, cy, env);
   }
 
-  // ---- labels & prompts ----
+  // ---- GPS, labels & prompts ----
+  drawGpsOverlay();
   drawWorldLabels();
   drawDeliveryBeacon();
 }
@@ -2890,10 +3124,12 @@ function onKeyDown(e) {
   }
   if (k === 'f' || k === 'x') { horn(); return; }
   if (k === 'h') { if (G.state === 'playing') toggleHelp(); return; }
+  if (k === 'o') { toggleOptions(); return; }
   if (k === 'escape') {
     if (G.modalOpen === 'modal-help') closeHelp();
     else if (G.modalOpen === 'modal-map') closeMap();
     else if (G.modalOpen === 'modal-routes') closeRoutes();
+    else if (G.modalOpen === 'modal-options') closeOptions();
     else if (G.dialogue) closeDialogue();
     return;
   }
@@ -2928,6 +3164,7 @@ function bindUI() {
   $('btn-start').addEventListener('click', startGame);
   $('btn-clock').addEventListener('click', advanceClock);
   $('btn-sound').addEventListener('click', toggleSound);
+  $('btn-options').addEventListener('click', toggleOptions);
   $('btn-help').addEventListener('click', toggleHelp);
   $('btn-map').addEventListener('click', toggleMap);
   $('minimap-wrap').addEventListener('click', toggleMap);
@@ -2948,7 +3185,16 @@ function bindUI() {
       if (id === 'modal-help') closeHelp();
       else if (id === 'modal-map') closeMap();
       else if (id === 'modal-routes') closeRoutes();
+      else if (id === 'modal-options') closeOptions();
     });
+  });
+  $('modal-options').addEventListener('click', (e) => {
+    if (e.target === $('modal-options')) { closeOptions(); return; }
+    const choice = e.target.closest('[data-gps]');
+    if (choice) {
+      setGpsMode(choice.getAttribute('data-gps'));
+      audio.sfx('click');
+    }
   });
   $('modal-help').addEventListener('click', (e) => {
     if (e.target === $('modal-help')) closeHelp();
@@ -3108,10 +3354,12 @@ function loop(now) {
 }
 
 async function boot() {
+  loadOptions();
   resize();
   initGlows();
   bindUI();
   G.env = computeEnv();
+  syncOptionsUI();
 
   const loadingEl = $('title-loading');
   // Let the browser paint the title overlay before the heavy lifting starts.
@@ -3122,6 +3370,7 @@ async function boot() {
   world = buildWorld();
   world.solidGrid = buildSolidGrid(world);
   floor = buildFloor(world);
+  roadGraph = buildRoadGraph(world.roads);
   deliveryCatalog = createCatalog(world);
   deliveries = createDeliveryState(deliveryCatalog, G.clock, 11);
   sprites = createTreeSprites();
@@ -3152,6 +3401,7 @@ async function boot() {
   clampCamera(G.cam);
   updateViewBounds();
   drawMinimap();
+  syncOptionsUI();
 
   ready = true;
   if (loadingEl) loadingEl.textContent = 'Klaar voor vertrek!';
@@ -3170,8 +3420,14 @@ async function boot() {
     get deliveries() { return deliveries; },
     get deliveryCatalog() { return deliveryCatalog; },
     get activeTarget() { return deliveries ? getActiveTarget(deliveries) : null; },
+    get roadGraph() { return roadGraph; },
+    get options() { return options; },
+    get gpsRoute() { return getGpsRoute(); },
+    optionsState: options,
+    loadOptions, setGpsMode,
     enterBuilding, exitBuilding, getInteriorFor,
     openRoutes, closeRoutes, takeRoute, abandonActiveRoute,
+    openOptions, closeOptions, toggleOptions,
     renderRoutesPanel, updateDeliveryUI
   };
 
