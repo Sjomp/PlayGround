@@ -69,6 +69,7 @@
             <span id="sound-icon" aria-hidden="true">♪</span>
           </button>
           <button id="btn-map" class="util glass" aria-label="Kaart openen" title="Kaart (K)"><span aria-hidden="true">🗺</span></button>
+          <button id="btn-options" class="util glass" aria-label="Opties openen" title="Opties (O)"><span aria-hidden="true">⚙</span></button>
           <button id="btn-help" class="util glass" aria-label="Hulp en besturing" title="Hulp (H)">?</button>
         </div>
         <button id="minimap-wrap" class="glass" type="button" aria-label="Open de grote kaart" title="Open kaart (K)">
@@ -215,13 +216,66 @@
             </ul>
             <h3><span class="help-ico">⌨️</span> Handig</h3>
             <ul>
-              <li><b>M</b>: geluid aan/uit · <b>T</b>: tijd doorspoelen · <b>R</b>: ritten</li>
+              <li><b>M</b>: geluid aan/uit · <b>T</b>: tijd doorspoelen · <b>R</b>: ritten · <b>O</b>: opties</li>
               <li><b>K</b> of klik op de minikaart: open de grote kaart met zoomen, slepen en markers.</li>
+              <li>Kies bij <b>Opties</b> hoe de GPS je naar de bestemming leidt: geen, een richtingpijl of een lichte routelijn over de wegen.</li>
               <li>Klik op de klok om een paar uur vooruit te spoelen en de lampen aan te zien gaan.</li>
             </ul>
           </div>
         </div>
         <button class="btn-primary modal-ok" data-close="modal-help" type="button">Begrepen</button>
+      </div>
+    </div>
+
+    <!-- ======================= Options modal ======================= -->
+    <div id="modal-options" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="options-title">
+      <div class="modal-card options-card glass-strong">
+        <button class="modal-close" data-close="modal-options" aria-label="Opties sluiten" type="button">×</button>
+        <div class="modal-kicker">Spelinstellingen</div>
+        <h2 id="options-title">Opties</h2>
+        <p class="options-lead">Stel in hoe je onderweg naar je bezorgbestemming wordt geleid.</p>
+        <section class="option-section" aria-labelledby="gps-option-title">
+          <div class="option-section-head">
+            <span class="option-ico" aria-hidden="true">🧭</span>
+            <div>
+              <h3 id="gps-option-title">GPS</h3>
+              <p>Kies hoe de navigatie naar het actieve bezorgadres wordt getoond.</p>
+            </div>
+          </div>
+          <div class="gps-options" role="radiogroup" aria-labelledby="gps-option-title">
+            <button class="gps-choice" type="button" role="radio" aria-checked="false" data-gps="none">
+              <span class="gps-art" aria-hidden="true">
+                <svg viewBox="0 0 72 40" fill="none">
+                  <path d="M7 31 C22 31 25 11 43 11 S57 20 64 15" stroke="rgba(31,60,58,.22)" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 5"/>
+                  <circle cx="64" cy="15" r="4.5" fill="rgba(31,60,58,.26)"/>
+                  <path d="M10 9 L62 33" stroke="rgba(239,106,82,.7)" stroke-width="3" stroke-linecap="round"/>
+                </svg>
+              </span>
+              <span class="gps-copy"><b>Geen</b><small>Alleen de marker bij het doel.</small></span>
+            </button>
+            <button class="gps-choice" type="button" role="radio" aria-checked="true" data-gps="arrow">
+              <span class="gps-art" aria-hidden="true">
+                <svg viewBox="0 0 72 40" fill="none">
+                  <circle cx="36" cy="20" r="13" fill="#fff8e8" stroke="#1f7f7c" stroke-width="2"/>
+                  <path d="M43 10 L27 18 L34 21 L37 28 Z" fill="#f2b33d" stroke="#80530f" stroke-width="1.5" stroke-linejoin="round" transform="rotate(-18 36 20)"/>
+                </svg>
+              </span>
+              <span class="gps-copy"><b>Pijl</b><small>Een pijl bij je wijst naar de bestemming.</small></span>
+            </button>
+            <button class="gps-choice" type="button" role="radio" aria-checked="false" data-gps="line">
+              <span class="gps-art" aria-hidden="true">
+                <svg viewBox="0 0 72 40" fill="none">
+                  <path d="M6 31 C22 31 25 10 44 10 S56 21 65 14" stroke="rgba(255,212,92,.5)" stroke-width="10" stroke-linecap="round"/>
+                  <path d="M6 31 C22 31 25 10 44 10 S56 21 65 14" stroke="#fffdf4" stroke-width="3.2" stroke-linecap="round"/>
+                  <circle cx="65" cy="14" r="4" fill="#ef6a52" stroke="#fffdf4" stroke-width="1.5"/>
+                </svg>
+              </span>
+              <span class="gps-copy"><b>Lijn</b><small>Een lichte route volgt de wegen naar het doel.</small></span>
+            </button>
+          </div>
+          <p id="gps-preview-note" class="options-note" aria-live="polite">Kies een bezorgrit om de GPS te gebruiken.</p>
+        </section>
+        <button class="btn-primary modal-ok" data-close="modal-options" type="button">Klaar</button>
       </div>
     </div>
 
