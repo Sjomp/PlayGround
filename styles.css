@@ -163,16 +163,20 @@ body.playing #hud { opacity: 1; visibility: visible; }
   box-shadow: 0 2px 0 rgba(140, 84, 18, .5);
 }
 
+/* Meldingen staan links onder de spelers-HUD, zodat het speelveld en de
+   personages in het midden van het scherm vrij blijven. */
 #toasts {
-  position: absolute; top: calc(14px + var(--safe-t)); left: 50%; transform: translateX(-50%);
-  display: flex; flex-direction: column; align-items: center; gap: 7px; z-index: 45;
-  pointer-events: none; width: min(440px, 80vw);
+  position: absolute; top: calc(106px + var(--safe-t)); left: calc(14px + var(--safe-l));
+  right: auto; bottom: auto; transform: none;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 7px; z-index: 45;
+  pointer-events: none; width: min(320px, calc(100vw - 28px));
 }
+body.has-route:not(.inside) #toasts { top: calc(300px + var(--safe-t)); }
 .toast {
-  display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
-  padding: 9px 16px; border-radius: 999px;
+  display: inline-flex; align-items: flex-start; gap: 8px; max-width: 100%;
+  padding: 9px 14px; border-radius: 15px;
   background: rgba(255, 250, 240, 0.95); color: var(--ink);
-  font-family: var(--font-ui); font-weight: 600; font-size: 14px; line-height: 1.2; text-align: center;
+  font-family: var(--font-ui); font-weight: 600; font-size: 14px; line-height: 1.35; text-align: left;
   border: 1.5px solid rgba(242, 179, 61, .7);
   box-shadow: 0 8px 22px rgba(8, 34, 30, .26), inset 0 1px 0 #fff;
   animation: toastIn .32s cubic-bezier(.2, 1.4, .4, 1);
@@ -180,8 +184,8 @@ body.playing #hud { opacity: 1; visibility: visible; }
 .toast.gold { background: linear-gradient(180deg, #fff7d6, #ffe7a6); border-color: #f2b33d; }
 .toast.teal { border-color: rgba(47, 143, 140, .6); }
 .toast.out { animation: toastOut .35s ease forwards; }
-@keyframes toastIn { from { opacity: 0; transform: translateY(-12px) scale(.94); } to { opacity: 1; transform: none; } }
-@keyframes toastOut { to { opacity: 0; transform: translateY(-10px) scale(.96); } }
+@keyframes toastIn { from { opacity: 0; transform: translateX(-14px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes toastOut { to { opacity: 0; transform: translateX(-10px) scale(.96); } }
 
 #zone-banner {
   position: absolute; top: calc(86px + var(--safe-t)); left: 50%; transform: translate(-50%, -10px);
@@ -828,12 +832,15 @@ body.playing #title-overlay { opacity: 0; visibility: hidden; pointer-events: no
   .minimap-expand { top: 7px; right: 7px; width: 19px; height: 19px; border-radius: 6px; font-size: 11px; }
 
   #zone-banner { top: calc(206px + var(--safe-t)); font-size: 13.5px; padding: 7px 15px 7px 11px; }
-  #toasts { top: calc(248px + var(--safe-t)); width: min(340px, 84vw); gap: 5px; }
+  #toasts {
+    top: calc(84px + var(--safe-t)); left: calc(10px + var(--safe-l));
+    width: min(280px, calc(100vw - 146px)); gap: 5px;
+  }
   #toasts .toast:nth-last-child(n+3) { display: none; }
-  .toast { font-size: 12.5px; padding: 7px 13px; }
+  .toast { font-size: 12.5px; padding: 7px 11px; }
   /* Binnen is de minikaart verborgen: meldingen staan direct onder de HUD, vrij van de kamer. */
-  body.inside #toasts { top: calc(58px + var(--safe-t)); }
-  body.inside #zone-banner { top: calc(58px + var(--safe-t)); }
+  body.inside #toasts { top: calc(84px + var(--safe-t)); }
+  body.inside #zone-banner { top: calc(84px + var(--safe-t)); }
   /* Met een actieve rit groeit de HUD links: houd banner en meldingen eronder. */
   body.has-route:not(.inside) #zone-banner { top: calc(244px + var(--safe-t)); }
   body.has-route:not(.inside) #toasts { top: calc(286px + var(--safe-t)); }
@@ -981,9 +988,13 @@ body.touch-ui #dialogue { width: min(620px, calc(100vw - 20px)); }
 }
 
 @media (max-width: 365px) and (orientation: portrait) {
-  /* short zone pills widen the card: give banner and toasts a clear strip below it */
+  /* Op heel smalle telefoons valt de zone-pil onder de merknaam: houd
+     meldingen daaronder en wijk met een actieve rit uit onder de routekaart. */
   #zone-banner { top: calc(222px + var(--safe-t)); }
-  #toasts { top: calc(262px + var(--safe-t)); }
+  #toasts { top: calc(114px + var(--safe-t)); }
+  body.inside #toasts { top: calc(114px + var(--safe-t)); }
+  body.has-route:not(.inside) #zone-banner { top: calc(284px + var(--safe-t)); }
+  body.has-route:not(.inside) #toasts { top: calc(326px + var(--safe-t)); }
 }
 
 @media (orientation: portrait) and (max-height: 600px) {
