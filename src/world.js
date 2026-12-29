@@ -624,6 +624,10 @@ export function buildWorldBase() {
   const addRect = (x, y, w, h, tag = '') => { const s = { type: 'rect', x, y, w, h, tag }; world.solids.push(s); return s; };
   const addCircle = (x, y, r, tag = '') => { const s = { type: 'circle', x, y, r, tag }; world.solids.push(s); return s; };
   const addSegment = (x1, y1, x2, y2, r = 5, tag = '') => { const s = { type: 'segment', x1, y1, x2, y2, r, tag }; world.solids.push(s); return s; };
+  // Basiscoördinaten (kaart) en lokale maten (objecten) leven in twee
+  // eenheden: lokaal blijft na scaleWorld gelijk, basis groeit met S mee.
+  // L() rekent een lokale maat om naar basiscoördinaten.
+  const L = (localPx) => localPx / WORLD_SCALE;
 
   // Buildings block movement across their footprint and front facade.
   for (const b of world.buildings) {
@@ -659,7 +663,14 @@ export function buildWorldBase() {
   }
 
   /* ---------------- Buildings: extra markers ---------------- */
-  for (const b of world.buildings) world.reserved.push({ x: b.x - 24, y: b.y - 24, w: b.w + 48, h: b.h + buildingFront + 48 });
+  // Ruimte rondom een pand in basiscoördinaten (de lokale pandmaat gaat
+  // eerst door L(), zodat na scaleWorld een marge van 20 px overblijft).
+  for (const b of world.buildings) {
+    world.reserved.push({
+      x: b.x - L(20), y: b.y - L(20),
+      w: L(b.w + 40), h: L(b.h + buildingFront + 40)
+    });
+  }
 
   /* ---------------- Prop helpers ---------------- */
   const P = (type, x, y, extra = {}) => { const p = { type, x, y, ...extra }; world.props.push(p); return p; };
@@ -974,16 +985,57 @@ export function buildWorldBase() {
     willow: { trunk: 13.5 }, poplar: { trunk: 8 }, fruit: { trunk: 10 }
   };
 
+  // Alle controles hieronder werken in basiscoördinaten; afstanden tot wegen,
+  // paden en vaste objecten worden daarvoor uit lokale beeldmaten omgerekend.
+  function nearRoadBase(x, y, padFinal = 0) {
+    for (const r of world.roads) {
+      if (distToSegment(x, y, r.a[0], r.a[1], r.b[0], r.b[1]) < L(r.w / 2 + padFinal)) return true;
+    }
+    return false;
+  }
+  function pathClearanceBase(x, y) {
+    let best = Infinity;
+    for (const p of world.paths) {
+      const d = (distToPolyline(x, y, p.pts) - L(p.w / 2)) * WORLD_SCALE;
+      if (d < best) best = d;
+    }
+    return best;
+  }
+  function inFieldBase(x, y, marginFinal = 0) {
+    const m = L(marginFinal);
+    for (const f of world.fields) {
+      if (x > f.x - m && x < f.x + f.w + m && y > f.y - m && y < f.y + f.h + m) return true;
+    }
+    return false;
+  }
+  function hitsSolidBase(x, y, rFinal = 0) {
+    const r = L(rFinal);
+    for (const s of world.solids) {
+      if (s.type === 'rect') {
+        const nx = clamp(x, s.x, s.x + L(s.w));
+        const ny = clamp(y, s.y, s.y + L(s.h));
+        if ((x - nx) ** 2 + (y - ny) ** 2 < r * r) return true;
+      } else if (s.type === 'circle') {
+        const rr = r + L(s.r);
+        if ((x - s.x) ** 2 + (y - s.y) ** 2 < rr * rr) return true;
+      } else if (s.type === 'segment') {
+        if (distToSegment(x, y, s.x1, s.y1, s.x2, s.y2) < r + L(s.r || 5)) return true;
+      }
+    }
+    return false;
+  }
+
   function freeSpot(x, y, r, extra = {}) {
-    if (x < 26 + r || x > BASE_W - 26 - r || y < 26 + r || y > BASE_H - 26 - r) return false;
-    if (inWater(world, x, y, r + 12)) return false;
-    if (inPavedArea(x, y, r + 8, world.pavedAreas)) return false;
-    if (nearRoad(world, x, y, r + 8)) return false;
-    if (distToPaths(world, x, y).d < r + 9) return false;
-    if (circleHitsSolid(world, x, y, r + 5)) return false;
+    const rb = L(r);
+    if (x < L(26 + r) || x > BASE_W - L(26 + r) || y < L(26 + r) || y > BASE_H - L(26 + r)) return false;
+    if (inWater(world, x, y, L(r + 12))) return false;
+    if (inPavedArea(x, y, L(r + 8), world.pavedAreas)) return false;
+    if (nearRoadBase(x, y, r + 12)) return false;
+    if (pathClearanceBase(x, y) < r + 8) return false;
+    if (hitsSolidBase(x, y, r + 5)) return false;
     if (!extra.ignoreReserved) {
       for (const z of world.reserved) {
-        if (x > z.x - r && x < z.x + z.w + r && y > z.y - r && y < z.y + z.h + r) return false;
+        if (x > z.x - rb && x < z.x + z.w + rb && y > z.y - rb && y < z.y + z.h + rb) return false;
       }
     }
     if (extra.avoid && extra.avoid(x, y)) return false;
@@ -1083,9 +1135,9 @@ export function buildWorldBase() {
   }
 
   // Bushes (no collision, just soft greenery)
-  function tryBush(x, y, scale, bloom) {
-    if (!freeSpot(x, y, 12 * scale, {})) return false;
-    if (world.bushes.some((b) => dist(b.x, b.y, x, y) < 44)) return false;
+  function tryBush(x, y, scale, bloom, opts = {}) {
+    if (!freeSpot(x, y, 12 * scale, opts)) return false;
+    if (world.bushes.some((b) => dist(b.x, b.y, x, y) < L(46))) return false;
     world.bushes.push({ type: bloom ? 'bushFlower' : 'bush', x, y, scale, variant: Math.floor(rng() * 3), bloomVariant: Math.floor(rng() * 3), seed: rng() * TAU });
     return true;
   }
@@ -1127,18 +1179,18 @@ export function buildWorldBase() {
 
   // Street lamps
   function pushLamp(x, y, opts = {}) {
-    if (x < 28 || x > BASE_W - 28 || y < 28 || y > BASE_H - 28) return false;
-    if (inWater(world, x, y, 14)) return false;
-    if (!opts.allowPaved && inPavedArea(x, y, opts.manual ? 0 : 4, world.pavedAreas)) return false;
-    if (!opts.allowRoad && nearRoad(world, x, y, 3)) return false;
-    if (!opts.allowPath && distToPaths(world, x, y).d < 12) return false;
+    if (x < L(28) || x > BASE_W - L(28) || y < L(28) || y > BASE_H - L(28)) return false;
+    if (inWater(world, x, y, L(14))) return false;
+    if (!opts.allowPaved && inPavedArea(x, y, opts.manual ? 0 : L(4), world.pavedAreas)) return false;
+    if (!opts.allowRoad && nearRoadBase(x, y, 17)) return false;
+    if (!opts.allowPath && pathClearanceBase(x, y) < 10) return false;
     if (!opts.allowField) {
       for (const f of world.fields) {
-        if (x > f.x - 8 && x < f.x + f.w + 8 && y > f.y - 8 && y < f.y + f.h + 8) return false;
+        if (x > f.x - L(8) && x < f.x + f.w + L(8) && y > f.y - L(8) && y < f.y + f.h + L(8)) return false;
       }
     }
-    if (!opts.ignoreSolid && circleHitsSolid(world, x, y, 8)) return false;
-    if (!opts.ignoreSpacing && world.lamps.some((l) => dist(l.x, l.y, x, y) < 78)) return false;
+    if (!opts.ignoreSolid && hitsSolidBase(x, y, opts.manual ? 4 : 8)) return false;
+    if (!opts.ignoreSpacing && world.lamps.some((l) => dist(l.x, l.y, x, y) < L(78))) return false;
     const lamp = { x, y, variant: opts.variant ?? 'classic' };
     world.lamps.push(lamp);
     world.props.push({ type: 'lamp', x, y, variant: lamp.variant });
@@ -1160,12 +1212,14 @@ export function buildWorldBase() {
   pushLamp(214, 1084, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true });
   pushLamp(3292, 760, { manual: true, allowPaved: true, allowPath: true, allowField: true, ignoreSpacing: true });
 
-  // Lamps along the roads, both sides
+  // Lamps along the roads, both sides. De afstand tot de weg en de
+  // onderlinge tussenruimte blijven lokale beeldmaten; de route loopt in
+  // basiscoördinaten en wordt daarna met S meegeschaald.
   for (const r of world.roads) {
-    const side = r.w / 2 + 25;
-    const step = r.ext ? 230 : 205;
-    const start = (r.trimA || 0) + 56;
-    const end = r.len - (r.trimB || 0) - 42;
+    const side = L(r.w / 2 + 22);
+    const step = L(r.ext ? 290 : 240);
+    const start = L((r.trimA || 0) + 72);
+    const end = r.len - L((r.trimB || 0) + 46);
     const nx = -r.uy, ny = r.ux;
     for (const sgn of [-1, 1]) {
       for (let s = start; s <= end; s += step) {
