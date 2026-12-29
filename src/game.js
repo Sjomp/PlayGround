@@ -3747,17 +3747,18 @@ function drawLampFast(g, l, night) {
   const key = (l.variant || 'classic') + ':' + nk;
   let sp = lampSprites.get(key);
   if (!sp) {
+    // Sprite is built around a fixed origin and blitted at each lamp's own
+    // position; baking l.x/l.y into the cache would stack every lamp on one spot.
     const w = LAMP_L + LAMP_R, h = LAMP_T + LAMP_B;
     const c = document.createElement('canvas');
     c.width = Math.ceil(w * SPR_SS); c.height = Math.ceil(h * SPR_SS);
     const sg = c.getContext('2d');
     sg.scale(SPR_SS, SPR_SS);
-    sg.translate(LAMP_L - l.x, LAMP_T - l.y);
-    drawLamp(sg, { x: l.x, y: l.y, variant: l.variant }, 0, nk === 'n' ? 1 : 0);
-    sp = { canvas: c, x: l.x - LAMP_L, y: l.y - LAMP_T, w, h };
+    drawLamp(sg, { x: LAMP_L, y: LAMP_T, variant: l.variant }, 0, nk === 'n' ? 1 : 0);
+    sp = { canvas: c, w, h };
     lampSprites.set(key, sp);
   }
-  g.drawImage(sp.canvas, sp.x, sp.y, sp.w, sp.h);
+  g.drawImage(sp.canvas, l.x - LAMP_L, l.y - LAMP_T, sp.w, sp.h);
 }
 
 const propSprites = new Map();
