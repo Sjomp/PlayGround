@@ -159,6 +159,7 @@
 
         <div class="title-cta">
           <button id="btn-start" type="button"><span class="play-ico" aria-hidden="true"></span><span>Start</span></button>
+          <div id="save-info" class="save-info" hidden></div>
           <div class="title-hint">
             <span class="desktop-hint"><b>WASD</b> lopen · <b>E</b> actie · <b>R</b> ritten · <b>F</b> toeter</span>
             <span class="mobile-hint"><b>Joystick</b> lopen · <b>A</b> actie · aparte truckknoppen</span>
@@ -202,6 +203,7 @@
               <li>Stap bij de truck in met <b>E</b> of <b>A</b> en rij zo ver als je wilt.</li>
               <li>Op de wegen is de truck sneller dan op het gras. Blijf rechts rijden en pas op voor het verkeer.</li>
               <li>Breng een bezoekje aan het Marktplein, de boerderij, het Kersenpark, de haven en de zuidelijke kuststreken.</li>
+              <li>Je voortgang wordt automatisch bewaard. Via <b>Opties</b> → <b>Nieuw spel</b> begin je opnieuw.</li>
             </ul>
             <h3><span class="help-ico">📦</span> Bezorgritten</h3>
             <ul>
@@ -276,7 +278,7 @@
             <span class="option-ico" aria-hidden="true">🎛️</span>
             <div>
               <h3 id="extra-option-title">Spel, geluid en tijd</h3>
-              <p>Zet geluid aan of uit, open de spelgids of laat de tijd sneller gaan.</p>
+              <p>Geluid, spelgids, tijd versnellen of opnieuw beginnen.</p>
             </div>
           </div>
           <div class="option-actions">
@@ -294,6 +296,11 @@
               <span class="oa-ico" aria-hidden="true">⏩</span>
               <span class="oa-copy"><b>Tijd doorspoelen</b><small id="opt-time-desc">Nu 09:30 · +1,5 uur naar 11:00</small></span>
               <span class="oa-pill">+1,5 u</span>
+            </button>
+            <button id="opt-reset" class="option-action" type="button">
+              <span class="oa-ico" aria-hidden="true">🔄</span>
+              <span class="oa-copy"><b>Nieuw spel</b><small>Wis de opgeslagen voortgang en begin opnieuw</small></span>
+              <span class="oa-arrow" aria-hidden="true">›</span>
             </button>
           </div>
         </section>

@@ -53,8 +53,13 @@ let lastFrame = 0;
 const interiorCache = new Map();
 
 const OPTIONS_STORAGE_KEY = 'wegwijs:options';
+const SAVE_STORAGE_KEY = 'wegwijs:save';
+const SAVE_VERSION = 1;
 const options = { gps: 'arrow' };
 const gpsRouteCache = { key: '', route: null };
+let saveLoaded = false;
+let saveDisabled = false;
+let saveTimer = null;
 
 const glowCache = {};
 
@@ -106,6 +111,32 @@ function fitsObbFree(x, y, angle, hl, hw, margin = 0) {
 
 function ownedVehicle(uid) {
   return G.ownedVehicles.find((v) => v.uid === uid) || null;
+}
+
+function nextOwnedUid() {
+  let max = 0;
+  for (const v of G.ownedVehicles) {
+    const m = /^voertuig-(\d+)$/.exec(v.uid);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `voertuig-${max + 1}`;
+}
+
+function freeSpotNearTruck(tr = G.truck) {
+  const cos = Math.cos(tr.angle), sin = Math.sin(tr.angle);
+  const { hl, hw } = truckHalfDims(tr);
+  const ox = hw + 26, oy = hl + 18;
+  const offsets = [
+    [0, ox], [0, -ox], [-oy, 0], [oy, 0],
+    [-hl * 0.5, ox], [-hl * 0.5, -ox], [hl * 0.5, ox], [hl * 0.5, -ox],
+    [-oy * 1.3, 0], [oy * 1.3, 0], [-oy * 1.3, ox], [oy * 1.3, -ox]
+  ];
+  for (const [lx, ly] of offsets) {
+    const wx = tr.x + cos * lx - sin * ly;
+    const wy = tr.y + sin * lx + cos * ly;
+    if (footFree(wx, wy)) return [wx, wy];
+  }
+  return null;
 }
 
 function ownedTrailers() {
@@ -679,13 +710,238 @@ function loadOptions() {
     if (!raw) return;
     const saved = JSON.parse(raw);
     if (saved && GPS_MODES.includes(saved.gps)) options.gps = saved.gps;
+    if (saved && typeof saved.muted === 'boolean') audio.muted = saved.muted;
   } catch (err) { /* opslag kan geblokkeerd zijn; gebruik de standaardwaarde */ }
 }
 
 function saveOptions() {
   try {
-    localStorage.setItem(OPTIONS_STORAGE_KEY, JSON.stringify({ gps: options.gps }));
+    localStorage.setItem(OPTIONS_STORAGE_KEY, JSON.stringify({ gps: options.gps, muted: !!audio.muted }));
   } catch (err) { /* negeer geblokkeerde opslag */ }
+}
+
+/* ---- Spelstand: automatisch bewaren en verder spelen ---- */
+
+function validSavedRoute(r) {
+  if (!r || typeof r !== 'object' || !PRODUCTS[r.productId]) return false;
+  if (!r.supplier || typeof r.supplier !== 'object' || typeof r.supplier.id !== 'string'
+    || !Number.isFinite(r.supplier.x) || !Number.isFinite(r.supplier.y)) return false;
+  if (!Array.isArray(r.drops) || !r.drops.length) return false;
+  for (const d of r.drops) {
+    if (!d || typeof d.buildingId !== 'string' || typeof d.name !== 'string'
+      || !Number.isFinite(d.x) || !Number.isFinite(d.y) || !Number.isFinite(d.qty) || d.qty < 1) return false;
+  }
+  if (r.phase !== 'pickup' && r.phase !== 'deliver') return false;
+  return Number.isFinite(r.cargoVolume) && Number.isFinite(r.capacity)
+    && Number.isFinite(r.rewardMoney) && Number.isFinite(r.rewardXp);
+}
+
+function normalizeSavedRoute(r) {
+  return {
+    ...r,
+    phase: r.phase === 'deliver' ? 'deliver' : 'pickup',
+    cargoLoaded: r.phase === 'deliver' || !!r.cargoLoaded,
+    deliveredCount: Math.max(0, Math.floor(Number(r.deliveredCount) || 0)),
+    dropCount: Array.isArray(r.drops) ? r.drops.length : 0,
+    bonusMoney: Number.isFinite(r.bonusMoney) ? r.bonusMoney : 0,
+    bonusXp: Number.isFinite(r.bonusXp) ? r.bonusXp : 0,
+    drops: r.drops.map((d) => ({
+      ...d,
+      qty: Math.max(1, Math.floor(Number(d.qty) || 1)),
+      done: !!d.done
+    }))
+  };
+}
+
+function validSavedMarket(m) {
+  if (!m || typeof m !== 'object' || !Number.isFinite(m.tick) || !Number.isFinite(m.lastStep)) return false;
+  if (!m.products || typeof m.products !== 'object' || !m.boosts || typeof m.boosts !== 'object') return false;
+  return PRODUCT_ORDER.every((id) => {
+    const p = m.products[id];
+    return p && typeof p === 'object' && Number.isFinite(p.price) && Number.isFinite(p.prevPrice)
+      && Array.isArray(p.history) && p.history.length > 0;
+  });
+}
+
+function scheduleSave(delay = 350) {
+  if (saveDisabled || !ready || G.state !== 'playing') return;
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    saveGame();
+  }, delay);
+}
+
+function saveGame() {
+  if (saveDisabled || !ready || G.state !== 'playing' || !deliveries) return;
+  try {
+    let hero = { x: G.hero.x, y: G.hero.y, angle: G.hero.angle };
+    if (G.inTruck) {
+      const spot = freeSpotNearTruck(G.truck);
+      if (spot) hero = { x: spot[0], y: spot[1], angle: G.truck.angle };
+    }
+    const payload = {
+      v: SAVE_VERSION,
+      savedAt: Date.now(),
+      clock: G.clock,
+      flags: { ...G.flags },
+      hero,
+      activeTruckUid: G.truck.uid,
+      trailerUid: G.trailer ? G.trailer.uid : null,
+      trailerHitchedTo: G.trailer ? G.trailer.hitchedTo : null,
+      vehicles: G.ownedVehicles.map((v) => ({
+        uid: v.uid,
+        modelId: v.modelId,
+        x: v.x,
+        y: v.y,
+        angle: v.angle,
+        color: v.color,
+        paintjob: v.paintjob,
+        rims: v.rims,
+        exhaust: v.exhaust,
+        accessories: { ...(v.accessories || {}) }
+      })),
+      deliveries: {
+        seed: deliveries.seed,
+        money: deliveries.money,
+        xp: deliveries.xp,
+        level: deliveries.level,
+        totalXp: deliveries.totalXp,
+        deliveredCount: deliveries.deliveredCount,
+        completedRoutes: deliveries.completedRoutes,
+        activeRoute: deliveries.activeRoute,
+        board: deliveries.board,
+        boardTick: deliveries.boardTick,
+        nextRouteId: deliveries.nextRouteId,
+        capacity: deliveries.capacity,
+        market: deliveries.market
+      }
+    };
+    localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(payload));
+  } catch (err) { /* opslag kan geblokkeerd of vol zijn; het spel loopt gewoon door */ }
+}
+
+function loadGame() {
+  saveLoaded = false;
+  let raw = null;
+  try { raw = localStorage.getItem(SAVE_STORAGE_KEY); } catch (err) { return false; }
+  if (!raw) return false;
+  let data = null;
+  try { data = JSON.parse(raw); } catch (err) { return false; }
+  if (!data || data.v !== SAVE_VERSION) return false;
+
+  const sd = data.deliveries;
+  if (!sd || typeof sd !== 'object' || !Number.isFinite(sd.money) || !Number.isFinite(sd.xp)
+    || !Number.isFinite(sd.level) || !Number.isFinite(sd.nextRouteId)) return false;
+  if (!validSavedMarket(sd.market)) return false;
+  let activeRoute = null;
+  if (sd.activeRoute) {
+    if (!validSavedRoute(sd.activeRoute)) return false;
+    activeRoute = normalizeSavedRoute(sd.activeRoute);
+  }
+  const board = Array.isArray(sd.board) ? sd.board.filter(validSavedRoute).map(normalizeSavedRoute) : null;
+  if (!board) return false;
+
+  const source = Array.isArray(data.vehicles) ? data.vehicles : [];
+  const owned = [];
+  const seen = new Set();
+  for (const sv of source) {
+    if (!sv || typeof sv.uid !== 'string' || seen.has(sv.uid) || !VEHICLES_BY_ID.has(sv.modelId)) continue;
+    const inst = createVehicleInstance(sv.modelId, {
+      uid: sv.uid,
+      x: Number.isFinite(sv.x) ? sv.x : 0,
+      y: Number.isFinite(sv.y) ? sv.y : 0,
+      angle: Number.isFinite(sv.angle) ? sv.angle : 0,
+      color: typeof sv.color === 'string' ? sv.color : undefined,
+      paintjob: typeof sv.paintjob === 'string' ? sv.paintjob : undefined,
+      rims: typeof sv.rims === 'string' ? sv.rims : undefined,
+      exhaust: typeof sv.exhaust === 'string' ? sv.exhaust : undefined,
+      accessories: sv.accessories
+    });
+    owned.push(inst);
+    seen.add(sv.uid);
+  }
+  if (!owned.length || !owned.some((v) => !v.isTrailer)) return false;
+
+  const active = owned.find((v) => v.uid === data.activeTruckUid && !v.isTrailer)
+    || owned.find((v) => !v.isTrailer);
+  const spawn = { x: 1300 * S, y: 1258 * S, angle: PI };
+  const garage = world.buildings.find((x) => x.id === 'garageZon') || world.buildings.find((x) => x.kind === 'garage');
+  for (const v of owned) {
+    if (Number.isFinite(v.x) && Number.isFinite(v.y) && insideWorld(v.x, v.y, 8)) {
+      if (!Number.isFinite(v.angle)) v.angle = 0;
+      continue;
+    }
+    const spot = v.uid === active.uid ? spawn : findParkSpotNearBuilding(garage, v);
+    v.x = spot.x; v.y = spot.y; v.angle = spot.angle;
+  }
+
+  const trailer = owned.find((v) => v.uid === data.trailerUid && v.isTrailer) || null;
+  const hero = data.hero;
+  const heroOk = hero && Number.isFinite(hero.x) && Number.isFinite(hero.y)
+    && insideWorld(hero.x, hero.y, 6) && footFree(hero.x, hero.y);
+
+  // Pas nadat alle onderdelen geldig zijn gebleken de spelstand overschrijven.
+  G.ownedVehicles = owned;
+  G.truck = active;
+  G.trailer = trailer;
+  if (trailer) {
+    trailer.hitchedTo = null;
+    if (data.trailerHitchedTo === active.uid && canTowTrailer(active, trailer)) {
+      attachTrailer(active, trailer, { silent: true });
+    }
+  }
+  if (heroOk) {
+    G.hero.x = hero.x;
+    G.hero.y = hero.y;
+    G.hero.angle = Number.isFinite(hero.angle) ? hero.angle : 0;
+    G.hero.vx = 0; G.hero.vy = 0; G.hero.moving = false;
+  }
+  if (Number.isFinite(data.clock) && data.clock >= 0) G.clock = data.clock;
+  if (data.flags && typeof data.flags === 'object') {
+    G.flags.enteredTruck = !!data.flags.enteredTruck;
+    G.flags.helpedTruck = !!data.flags.helpedTruck;
+  }
+  Object.assign(deliveries, {
+    seed: Number.isFinite(sd.seed) ? sd.seed : deliveries.seed,
+    money: Math.max(0, sd.money),
+    xp: Math.max(0, sd.xp),
+    level: Math.max(1, Math.floor(sd.level)),
+    totalXp: Math.max(0, Number(sd.totalXp) || 0),
+    deliveredCount: Math.max(0, Math.floor(Number(sd.deliveredCount) || 0)),
+    completedRoutes: Math.max(0, Math.floor(Number(sd.completedRoutes) || 0)),
+    activeRoute,
+    board,
+    boardTick: Number.isFinite(sd.boardTick) ? sd.boardTick : null,
+    nextRouteId: Math.max(1, Math.floor(sd.nextRouteId)),
+    capacity: Math.max(1, Math.floor(Number(sd.capacity) || 1)),
+    market: sd.market
+  });
+  syncDelivery(deliveries, deliveryCatalog, G.clock, activeCapacity());
+  saveLoaded = true;
+  return true;
+}
+
+function resetSavedGame() {
+  if (!window.confirm('Nieuw spel starten? Je opgeslagen geld, voertuigen en ritten worden gewist.')) return;
+  saveDisabled = true;
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  try { localStorage.removeItem(SAVE_STORAGE_KEY); } catch (err) { /* niets op te slaan */ }
+  location.reload();
+}
+
+function updateSaveUI() {
+  const label = $('btn-start')?.querySelector('span:last-child');
+  if (label) label.textContent = saveLoaded ? 'Verder spelen' : 'Start';
+  const info = $('save-info');
+  if (!info) return;
+  if (saveLoaded && deliveries) {
+    info.hidden = false;
+    info.innerHTML = `💾 Opgeslagen voortgang · <b>€ ${deliveries.money}</b> · niveau ${deliveries.level}${deliveries.completedRoutes ? ` · ${deliveries.completedRoutes} rit${deliveries.completedRoutes === 1 ? '' : 'ten'}` : ''}`;
+  } else {
+    info.hidden = true;
+    info.textContent = '';
+  }
 }
 
 function syncClockUI() {
@@ -1053,6 +1309,7 @@ function takeRoute(id) {
   toast(`Rit gekozen: ${r.productName.toLowerCase()} · laad in bij ${r.supplier.name}.`, 'gold');
   updateDeliveryUI(true);
   updateContext();
+  scheduleSave(0);
 }
 
 function abandonActiveRoute() {
@@ -1063,6 +1320,7 @@ function abandonActiveRoute() {
   if (G.modalOpen === 'modal-routes') renderRoutesPanel();
   updateDeliveryUI(true);
   updateContext();
+  scheduleSave(0);
 }
 
 function handleBuildingDelivery(b) {
@@ -1083,6 +1341,7 @@ function handleBuildingDelivery(b) {
     audio.sfx('pickup');
     toast(`📦 ${qtyLabel(res.qty, res.product)} ${res.product.name.toLowerCase()} geladen · breng naar ${next ? next.name : 'de klant'}.`, 'gold');
     updateDeliveryUI(true);
+    scheduleSave(0);
     return { kind: 'pickup', res };
   }
 
@@ -1099,6 +1358,7 @@ function handleBuildingDelivery(b) {
     toast(`✅ Geleverd bij ${res.drop.name}: +€${res.baseMoney} · +${res.baseXp} XP · nog ${res.remaining} adres${res.remaining === 1 ? '' : 'sen'}${next ? ` (${next.name})` : ''}.`, 'gold');
   }
   updateDeliveryUI(true);
+  scheduleSave(0);
   return { kind: 'deliver', res };
 }
 
@@ -1614,7 +1874,7 @@ function buyVehicleModel(modelId) {
     return;
   }
   const b = world.buildings.find((x) => x.id === 'dealerZon') || world.buildings.find((x) => x.kind === 'dealer');
-  const inst = createVehicleInstance(m.id, {});
+  const inst = createVehicleInstance(m.id, { uid: nextOwnedUid() });
   const spot = findParkSpotNearBuilding(b, inst);
   inst.x = spot.x; inst.y = spot.y; inst.angle = spot.angle;
   deliveries.money -= m.price;
@@ -1623,6 +1883,7 @@ function buyVehicleModel(modelId) {
   toast(`${CATEGORY_ICONS[m.category]} ${m.name} gekocht voor € ${m.price}! Staat klaar bij de dealer en in je garage.`, 'gold');
   notifyVehicleChange();
   renderVehicleModal();
+  scheduleSave(0);
 }
 
 function activateRoadVehicle(uid) {
@@ -1670,6 +1931,7 @@ function activateRoadVehicle(uid) {
   toast(`${v.name || getModel(v.modelId).name} is nu je actieve voertuig · ${activeCapacity()} eenh. capaciteit.`, 'gold');
   notifyVehicleChange();
   renderVehicleModal();
+  scheduleSave(0);
 }
 
 function sellOwnedVehicle(uid) {
@@ -1712,6 +1974,7 @@ function sellOwnedVehicle(uid) {
   toast(`${CATEGORY_ICONS[getModel(v.modelId).category]} ${v.name || getModel(v.modelId).name} verkocht voor € ${value}.`, 'gold');
   notifyVehicleChange();
   renderVehicleModal();
+  scheduleSave(0);
 }
 
 function updateTuningDraft(patch) {
@@ -1749,6 +2012,7 @@ function applyTuning() {
   toast(`Tuning toegepast op ${v.name || getModel(v.modelId).name} · -€ ${cost}.`, 'gold');
   notifyVehicleChange();
   renderVehicleModal();
+  scheduleSave(0);
 }
 
 function toggleTrailerHitch(allowModal = false, explicitUid = null) {
@@ -1766,6 +2030,7 @@ function toggleTrailerHitch(allowModal = false, explicitUid = null) {
     audio.sfx('hitch');
     toast('Trailer losgekoppeld en gestald in de garage.', 'teal');
     notifyVehicleChange();
+    scheduleSave(0);
     return true;
   }
   if (!canTow(G.truck)) {
@@ -1799,6 +2064,7 @@ function toggleTrailerHitch(allowModal = false, explicitUid = null) {
   audio.sfx('hitch');
   toast(`${trailer.name || getModel(trailer.modelId).name} gekoppeld · totale capaciteit ${activeCapacity()} eenh.`, 'gold');
   notifyVehicleChange();
+  scheduleSave(0);
   return true;
 }
 
@@ -1806,6 +2072,7 @@ function toggleSound() {
   audio.init();
   audio.setMuted(!audio.muted);
   if (!audio.muted) { audio.resume(); audio.sfx('click'); }
+  saveOptions();
   syncOptionsUI();
   if (!G.modalOpen) toast(audio.muted ? 'Geluid uit' : 'Geluid aan', 'teal');
 }
@@ -1817,6 +2084,7 @@ function advanceClock() {
   audio.sfx('click');
   const env = computeEnv();
   G.env = env;
+  scheduleSave(0);
   if (G.modalOpen === 'modal-options') {
     syncOptionsUI();
     return;
@@ -1845,9 +2113,12 @@ function startGame() {
   updateZone(true);
   updateHud();
   updateDeliveryUI(true);
+  scheduleSave(600);
   setTimeout(() => {
     if (G.state !== 'playing' || G.inTruck) return;
-    toast('Welkom, Bram! Verken de vallei of kies een bezorgrit via Ritten (R).', 'teal');
+    toast(saveLoaded
+      ? 'Welkom terug, Bram! Je opgeslagen voortgang is geladen.'
+      : 'Welkom, Bram! Verken de vallei of kies een bezorgrit via Ritten (R).', 'teal');
   }, 650);
 }
 
@@ -1872,6 +2143,7 @@ function enterTruck() {
     G.flags.enteredTruck = true;
     toast('Je zit achter het stuur. Veel rijplezier!', 'teal');
   }
+  scheduleSave();
   addFloatText(G.truck.x, G.truck.y - 40, 'Vroem!', '#fff6dc');
   refreshEngineProfile();
   audio.setEngineState(0.12, 0.2, true);
@@ -1883,20 +2155,7 @@ function enterTruck() {
 function exitTruck() {
   if (!G.inTruck) return;
   const tr = G.truck;
-  const cos = Math.cos(tr.angle), sin = Math.sin(tr.angle);
-  const { hl, hw } = truckHalfDims(tr);
-  const ox = hw + 26, oy = hl + 18;
-  const offsets = [
-    [0, ox], [0, -ox], [-oy, 0], [oy, 0],
-    [-hl * 0.5, ox], [-hl * 0.5, -ox], [hl * 0.5, ox], [hl * 0.5, -ox],
-    [-oy * 1.3, 0], [oy * 1.3, 0], [-oy * 1.3, ox], [oy * 1.3, -ox]
-  ];
-  let spot = null;
-  for (const [lx, ly] of offsets) {
-    const wx = tr.x + cos * lx - sin * ly;
-    const wy = tr.y + sin * lx + cos * ly;
-    if (footFree(wx, wy)) { spot = [wx, wy]; break; }
-  }
+  const spot = freeSpotNearTruck(tr);
   if (!spot) {
     audio.sfx('deny');
     toast('Geen vrije ruimte om uit te stappen.', 'coral');
@@ -1916,6 +2175,7 @@ function exitTruck() {
   spawnDust(spot[0], spot[1], 0, 0);
   updateContextUI(true);
   updateHud();
+  scheduleSave();
 }
 
 /* ------------------------------------------------------------------ */
@@ -3999,6 +4259,13 @@ function updatePartHist() {
 
 function update(dt) {
   G.animTime += dt;
+  if (ready && G.state === 'playing') {
+    G.saveAccum = (G.saveAccum || 0) + dt;
+    if (G.saveAccum >= 6) {
+      G.saveAccum = 0;
+      saveGame();
+    }
+  }
   if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 1.9);
   if (G.hornCooldown > 0) G.hornCooldown = Math.max(0, G.hornCooldown - dt);
   if (G.trafficHonkCd > 0) G.trafficHonkCd = Math.max(0, G.trafficHonkCd - dt);
@@ -4185,6 +4452,7 @@ function bindUI() {
   $('opt-sound').addEventListener('click', toggleSound);
   $('opt-help').addEventListener('click', toggleHelp);
   $('opt-time').addEventListener('click', advanceClock);
+  $('opt-reset').addEventListener('click', resetSavedGame);
   $('minimap-wrap').addEventListener('click', toggleMap);
   $('btn-routes').addEventListener('click', toggleRoutes);
   $('rh-open-board').addEventListener('click', openRoutes);
@@ -4244,7 +4512,12 @@ function bindUI() {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', clearInputs);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) clearInputs(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    clearInputs();
+    saveGame();
+  });
+  window.addEventListener('pagehide', () => saveGame());
   window.addEventListener('resize', onResize);
   window.addEventListener('orientationchange', () => setTimeout(onResize, 250));
 
@@ -4393,6 +4666,8 @@ async function boot() {
   roadGraph = buildRoadGraph(world.roads);
   deliveryCatalog = createCatalog(world);
   deliveries = createDeliveryState(deliveryCatalog, G.clock, 11, activeCapacity());
+  loadGame();
+  G.env = computeEnv();
   sprites = createTreeSprites();
   for (const n of world.npcs) n.angle = n.facing ?? PI / 2;
   buildMinimapBg();
@@ -4422,6 +4697,7 @@ async function boot() {
   updateViewBounds();
   drawMinimap();
   syncOptionsUI();
+  updateSaveUI();
 
   ready = true;
   if (loadingEl) loadingEl.textContent = 'Klaar voor vertrek!';
@@ -4448,7 +4724,9 @@ async function boot() {
     enterBuilding, exitBuilding, getInteriorFor,
     openRoutes, closeRoutes, takeRoute, abandonActiveRoute,
     openOptions, closeOptions, toggleOptions,
-    renderRoutesPanel, updateDeliveryUI
+    renderRoutesPanel, updateDeliveryUI,
+    saveGame, loadGame, resetSavedGame,
+    get saveLoaded() { return saveLoaded; }
   };
 
   if (pendingStart) {
