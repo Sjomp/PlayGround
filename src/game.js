@@ -519,8 +519,13 @@ function closeHelp() {
 
 function toggleHelp() {
   if (G.modalOpen === 'modal-help') { closeHelp(); return; }
-  if (G.state !== 'playing' || G.modalOpen) return;
+  if (G.state !== 'playing') return;
+  if (G.modalOpen && G.modalOpen !== 'modal-options') return;
   if (G.dialogue) closeDialogue();
+  if (G.modalOpen === 'modal-options') {
+    closeModal('modal-options');
+    updateContextUI(true);
+  }
   openModal('modal-help');
   audio.sfx('click');
   audio.setEngine(0, false);
@@ -543,6 +548,22 @@ function saveOptions() {
   } catch (err) { /* negeer geblokkeerde opslag */ }
 }
 
+function syncClockUI() {
+  const timeStr = formatTime(G.clock);
+  const env = G.env || computeEnv();
+  const icon = env.night > 0.55 ? '🌙' : (env.dusk > 0.32 ? '🌅' : '☀');
+  const timeEl = $('clock-time');
+  if (timeEl) timeEl.textContent = timeStr;
+  const iconEl = $('clock-icon');
+  if (iconEl) iconEl.textContent = icon;
+  const descEl = $('opt-time-desc');
+  if (descEl) {
+    descEl.textContent = env.night > 0.5
+      ? `Nu ${timeStr} · het is donker, de lantaarns branden`
+      : `Nu ${timeStr} · +1,5 uur naar ${formatTime(G.clock + 90)}`;
+  }
+}
+
 function syncOptionsUI() {
   document.querySelectorAll('.gps-choice').forEach((btn) => {
     const active = btn.getAttribute('data-gps') === options.gps;
@@ -551,6 +572,16 @@ function syncOptionsUI() {
   });
   const btn = $('btn-options');
   if (btn) btn.title = `Opties (O) · GPS: ${GPS_LABELS[options.gps]}`;
+  const soundOn = !audio.muted;
+  const soundBtn = $('opt-sound');
+  if (soundBtn) soundBtn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+  const soundIcon = $('opt-sound-icon');
+  if (soundIcon) soundIcon.textContent = soundOn ? '🔊' : '🔇';
+  const soundState = $('opt-sound-state');
+  if (soundState) soundState.textContent = soundOn ? 'Geluid staat aan' : 'Geluid staat uit';
+  const soundPill = $('opt-sound-pill');
+  if (soundPill) soundPill.textContent = soundOn ? 'Aan' : 'Uit';
+  syncClockUI();
   const note = $('gps-preview-note');
   if (!note) return;
   const target = deliveries && deliveries.activeRoute ? getActiveTarget(deliveries) : null;
@@ -957,16 +988,23 @@ function syncDeliveries() {
 function toggleSound() {
   audio.init();
   audio.setMuted(!audio.muted);
-  $('sound-icon').classList.toggle('muted', audio.muted);
   if (!audio.muted) { audio.resume(); audio.sfx('click'); }
-  toast(audio.muted ? 'Geluid uit' : 'Geluid aan', 'teal');
+  syncOptionsUI();
+  if (!G.modalOpen) toast(audio.muted ? 'Geluid uit' : 'Geluid aan', 'teal');
 }
 
 function advanceClock() {
-  if (G.state !== 'playing' || G.modalOpen) return;
+  if (G.state !== 'playing') return;
+  if (G.modalOpen && G.modalOpen !== 'modal-options') return;
   G.clock += 90;
   audio.sfx('click');
   const env = computeEnv();
+  G.env = env;
+  if (G.modalOpen === 'modal-options') {
+    syncOptionsUI();
+    return;
+  }
+  syncClockUI();
   toast(`Tijd versneld · ${formatTime(G.clock)}${env.night > 0.5 ? ' · de lantaarns branden' : ''}`, 'teal');
 }
 
@@ -3162,11 +3200,10 @@ function onResize() {
 
 function bindUI() {
   $('btn-start').addEventListener('click', startGame);
-  $('btn-clock').addEventListener('click', advanceClock);
-  $('btn-sound').addEventListener('click', toggleSound);
   $('btn-options').addEventListener('click', toggleOptions);
-  $('btn-help').addEventListener('click', toggleHelp);
-  $('btn-map').addEventListener('click', toggleMap);
+  $('opt-sound').addEventListener('click', toggleSound);
+  $('opt-help').addEventListener('click', toggleHelp);
+  $('opt-time').addEventListener('click', advanceClock);
   $('minimap-wrap').addEventListener('click', toggleMap);
   $('btn-routes').addEventListener('click', toggleRoutes);
   $('rh-open-board').addEventListener('click', openRoutes);

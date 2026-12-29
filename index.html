@@ -62,15 +62,10 @@
 
       <div id="hud-right">
         <div class="util-row">
-          <button id="btn-clock" class="util glass" aria-label="Tijd doorspoelen" title="Tijd doorspoelen (T)">
+          <div id="clock-display" class="clock-display glass" aria-label="Tijd">
             <span id="clock-icon" aria-hidden="true">☀</span><span id="clock-time">09:30</span>
-          </button>
-          <button id="btn-sound" class="util glass" aria-label="Geluid aan of uit" title="Geluid (M)">
-            <span id="sound-icon" aria-hidden="true">♪</span>
-          </button>
-          <button id="btn-map" class="util glass" aria-label="Kaart openen" title="Kaart (K)"><span aria-hidden="true">🗺</span></button>
+          </div>
           <button id="btn-options" class="util glass" aria-label="Opties openen" title="Opties (O)"><span aria-hidden="true">⚙</span></button>
-          <button id="btn-help" class="util glass" aria-label="Hulp en besturing" title="Hulp (H)">?</button>
         </div>
         <button id="minimap-wrap" class="glass" type="button" aria-label="Open de grote kaart" title="Open kaart (K)">
           <canvas id="minimap" width="220" height="165" aria-label="Minikaart"></canvas>
@@ -216,10 +211,10 @@
             </ul>
             <h3><span class="help-ico">⌨️</span> Handig</h3>
             <ul>
-              <li><b>M</b>: geluid aan/uit · <b>T</b>: tijd doorspoelen · <b>R</b>: ritten · <b>O</b>: opties</li>
-              <li><b>K</b> of klik op de minikaart: open de grote kaart met zoomen, slepen en markers.</li>
+              <li><b>R</b>: ritten · <b>O</b>: opties · <b>K</b> of klik op de minikaart: grote kaart</li>
+              <li>Onder <b>Opties</b> vind je naast de GPS ook geluid, de spelgids en het versnellen van de tijd.</li>
+              <li><b>M</b> zet geluid aan/uit · <b>T</b> spoelt de tijd 1,5 uur vooruit · <b>H</b> opent deze gids.</li>
               <li>Kies bij <b>Opties</b> hoe de GPS je naar de bestemming leidt: geen, een richtingpijl of een lichte routelijn over de wegen.</li>
-              <li>Klik op de klok om een paar uur vooruit te spoelen en de lampen aan te zien gaan.</li>
             </ul>
           </div>
         </div>
@@ -274,6 +269,32 @@
             </button>
           </div>
           <p id="gps-preview-note" class="options-note" aria-live="polite">Kies een bezorgrit om de GPS te gebruiken.</p>
+        </section>
+        <section class="option-section" aria-labelledby="extra-option-title">
+          <div class="option-section-head">
+            <span class="option-ico" aria-hidden="true">🎛️</span>
+            <div>
+              <h3 id="extra-option-title">Spel, geluid en tijd</h3>
+              <p>Zet geluid aan of uit, open de spelgids of laat de tijd sneller gaan.</p>
+            </div>
+          </div>
+          <div class="option-actions">
+            <button id="opt-sound" class="option-action" type="button" aria-pressed="true">
+              <span class="oa-ico" id="opt-sound-icon" aria-hidden="true">🔊</span>
+              <span class="oa-copy"><b>Geluid</b><small id="opt-sound-state">Geluid staat aan</small></span>
+              <span class="oa-pill" id="opt-sound-pill">Aan</span>
+            </button>
+            <button id="opt-help" class="option-action" type="button">
+              <span class="oa-ico" aria-hidden="true">❓</span>
+              <span class="oa-copy"><b>Spelgids</b><small>Besturing, bezorgritten en handige tips</small></span>
+              <span class="oa-arrow" aria-hidden="true">›</span>
+            </button>
+            <button id="opt-time" class="option-action" type="button">
+              <span class="oa-ico" aria-hidden="true">⏩</span>
+              <span class="oa-copy"><b>Tijd doorspoelen</b><small id="opt-time-desc">Nu 09:30 · +1,5 uur naar 11:00</small></span>
+              <span class="oa-pill">+1,5 u</span>
+            </button>
+          </div>
         </section>
         <button class="btn-primary modal-ok" data-close="modal-options" type="button">Klaar</button>
       </div>
