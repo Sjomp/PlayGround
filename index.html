@@ -159,6 +159,7 @@
 
         <div class="title-cta">
           <button id="btn-start" type="button"><span class="play-ico" aria-hidden="true"></span><span>Start</span></button>
+          <div id="save-info" class="save-info" hidden></div>
           <div class="title-hint">
             <span class="desktop-hint"><b>WASD</b> lopen · <b>E</b> actie · <b>R</b> ritten · <b>F</b> toeter</span>
             <span class="mobile-hint"><b>Joystick</b> lopen · <b>A</b> actie · aparte truckknoppen</span>
@@ -190,8 +191,9 @@
             <ul>
               <li><b>W / S</b>: gas en rem · <b>A / D</b>: sturen</li>
               <li><b>Mobiel:</b> aparte knoppen voor sturen, gas en rem</li>
-              <li><b>E</b> of <b>A</b>: uitstappen</li>
+              <li><b>E</b> of <b>A</b>: uitstappen · <b>C</b>: trailer koppelen of losmaken</li>
               <li><b>F</b> of <b>TOET</b>: claxonneren</li>
+              <li>Bij <b>Garage Zonnekracht</b>, <b>AutoPlaza</b> en <b>Inruilplein Zon</b> koop, verkoop, stall en tune je al je voertuigen en trailers.</li>
             </ul>
           </div>
           <div class="help-col">
@@ -201,11 +203,12 @@
               <li>Stap bij de truck in met <b>E</b> of <b>A</b> en rij zo ver als je wilt.</li>
               <li>Op de wegen is de truck sneller dan op het gras. Blijf rechts rijden en pas op voor het verkeer.</li>
               <li>Breng een bezoekje aan het Marktplein, de boerderij, het Kersenpark, de haven en de zuidelijke kuststreken.</li>
+              <li>Je voortgang wordt automatisch bewaard. Via <b>Opties</b> → <b>Nieuw spel</b> begin je opnieuw.</li>
             </ul>
             <h3><span class="help-ico">📦</span> Bezorgritten</h3>
             <ul>
               <li>Open de <b>Bezorgbeurs</b> met <b>R</b> of de knop <b>Ritten</b> en kies een rit met 1 tot 3 afleveringen.</li>
-              <li>Elke rit laadt één product in de truck: meel, bloemen, vis of groenten. De lading past binnen de truck (max. 12 eenheden).</li>
+              <li>Elke rit laadt één product in je actieve voertuig: meel, bloemen, vis of groenten. De lading moet binnen de capaciteit van voertuig + accessoires + gekoppelde trailer passen.</li>
               <li>Loop naar de voordeur van de leverancier en druk op <b>E</b> om in te laden. Breng daarna de lading naar elke bestemming.</li>
               <li>De markt verandert met de tijd en de vraag: bekijk de prijzen en trends in de beurs.</li>
             </ul>
@@ -275,7 +278,7 @@
             <span class="option-ico" aria-hidden="true">🎛️</span>
             <div>
               <h3 id="extra-option-title">Spel, geluid en tijd</h3>
-              <p>Zet geluid aan of uit, open de spelgids of laat de tijd sneller gaan.</p>
+              <p>Geluid, spelgids, tijd versnellen of opnieuw beginnen.</p>
             </div>
           </div>
           <div class="option-actions">
@@ -293,6 +296,11 @@
               <span class="oa-ico" aria-hidden="true">⏩</span>
               <span class="oa-copy"><b>Tijd doorspoelen</b><small id="opt-time-desc">Nu 09:30 · +1,5 uur naar 11:00</small></span>
               <span class="oa-pill">+1,5 u</span>
+            </button>
+            <button id="opt-reset" class="option-action" type="button">
+              <span class="oa-ico" aria-hidden="true">🔄</span>
+              <span class="oa-copy"><b>Nieuw spel</b><small>Wis de opgeslagen voortgang en begin opnieuw</small></span>
+              <span class="oa-arrow" aria-hidden="true">›</span>
             </button>
           </div>
         </section>
@@ -319,6 +327,47 @@
         <div id="routes-active" class="routes-active hidden"></div>
         <div id="routes-list" class="routes-list"></div>
         <p class="routes-note">Rijd of wandel naar de gemarkeerde deur. Bij de leverancier laad je in en bij elke bestemming lever je af. Ritten met meer afleveringen en langere afstanden geven meer geld en XP.</p>
+      </div>
+    </div>
+
+    <!-- ======================= Vehicle showroom modal ======================= -->
+    <div id="modal-vehicles" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="vehicles-title">
+      <div class="modal-card vehicles-card glass-strong">
+        <button class="modal-close" data-close="modal-vehicles" aria-label="Voertuigpunt sluiten" type="button">×</button>
+        <div class="vehicles-head">
+          <div>
+            <div class="modal-kicker" id="vehicles-kicker">AutoPlaza Zonnevallei</div>
+            <h2 id="vehicles-title">Kies je voertuig</h2>
+          </div>
+          <div class="routes-purse" aria-label="Spaargeld">
+            <b id="vehicles-money">€ 0</b>
+            <span id="vehicles-active-label">Actief: Wegwijs Bakwagen 12</span>
+          </div>
+        </div>
+        <div class="v-tabs" role="tablist" aria-label="Voertuigpunt">
+          <button class="v-tab" type="button" role="tab" data-vtab="dealer">🏷️ Dealer</button>
+          <button class="v-tab" type="button" role="tab" data-vtab="garage">🔧 Garage &amp; tuning</button>
+          <button class="v-tab" type="button" role="tab" data-vtab="sales">💰 Inruil &amp; verkoop</button>
+        </div>
+        <div class="v-layout">
+          <aside class="v-preview">
+            <div class="showroom-frame">
+              <canvas id="showroom-canvas" aria-label="3D-showroom van het geselecteerde voertuig"></canvas>
+              <span class="showroom-badge" id="showroom-badge">3D-showroom</span>
+              <span class="showroom-hint">Sleep om te draaien</span>
+            </div>
+            <div class="v-preview-info">
+              <div class="v-preview-title">
+                <span id="v-preview-emoji" aria-hidden="true">🚚</span>
+                <div><h3 id="v-preview-name">Wegwijs Bakwagen 12</h3><small id="v-preview-cat">Bakwagen</small></div>
+              </div>
+              <p id="v-preview-desc"></p>
+              <div id="v-preview-stats" class="sh-stats"></div>
+              <div id="v-preview-cap" class="v-cap-line"></div>
+            </div>
+          </aside>
+          <section id="v-panel" class="v-panel" aria-live="polite"></section>
+        </div>
       </div>
     </div>
 

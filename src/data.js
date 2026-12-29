@@ -107,6 +107,7 @@ export const pavedAreas = [
   { id: 'cafedeck', type: 'deck', x: 1152, y: 880, w: 158, h: 62, r: 10 },
   // Laad-/parkeerbaai direct aan de hoofdweg langs het Marktplein.
   { id: 'truckbay', type: 'asphalt', x: 1150, y: 1234, w: 172, h: 48, r: 9 },
+  { id: 'autoboulevard', type: 'parking', x: 176, y: 1216, w: 466, h: 42, r: 8 },
   { id: 'parkingWest', type: 'parking', x: 70, y: 1224, w: 184, h: 63, r: 8 },
   { id: 'parkingNorth', type: 'parking', x: 1428, y: 94, w: 144, h: 92, r: 10 },
   { id: 'parkingSouth', type: 'parking', x: 1424, y: 2792, w: 168, h: 66, r: 10 },
@@ -169,6 +170,10 @@ export const buildings = [
   { id: 'house3', kind: 'house', name: 'Het Groene Huis', x: 1052, y: 594, w: 115, h: 92, roof: '#5a9160', roof2: '#44754c', wall: '#fbf0db', accent: '#e98a4a', windowGlow: true },
   { id: 'house4', kind: 'house', name: 'Zonnehoek', x: 1230, y: 604, w: 110, h: 90, roof: '#d28a3e', roof2: '#ad6c2b', wall: '#f9ecd4', accent: '#5f9b95', windowGlow: true },
   { id: 'house5', kind: 'house', name: 'Het Kleine Huis', x: 758, y: 832, w: 100, h: 82, roof: '#7a5c9e', roof2: '#604780', wall: '#f8eedf', accent: '#f2b33d', windowGlow: true },
+  // Voertuigdistrict aan de westkant van het Marktplein: garage, dealer en inruilplein.
+  { id: 'garageZon', kind: 'garage', name: 'Garage Zonnekracht', x: 78, y: 1092, w: 196, h: 108, roof: '#3f6f86', roof2: '#2c5367', wall: '#f7eddc', accent: '#f2b33d', roofStyle: 'flat', windowGlow: true, icon: 'wrench', blurb: 'Tuning, onderhoud, showroom en stalling van al je voertuigen.' },
+  { id: 'dealerZon', kind: 'dealer', name: 'AutoPlaza Zonnevallei', x: 312, y: 1082, w: 232, h: 118, roof: '#c9583c', roof2: '#9f412a', wall: '#fff2dd', accent: '#ffd166', roofStyle: 'flat', windowGlow: true, icon: 'car', blurb: 'Nieuwe scooters, motoren, auto\'s, busjes, bakwagens, vrachtwagens, trekkers en trailers.' },
+  { id: 'inruilZon', kind: 'vehicleSales', name: 'Inruilplein Zon', x: 584, y: 1094, w: 154, h: 106, roof: '#2f8f7f', roof2: '#226b60', wall: '#fff2dd', accent: '#ffe08a', roofStyle: 'flat', windowGlow: true, icon: 'tag', blurb: 'Verkoop of ruil je voertuig en trailer in voor een eerlijke prijs.' },
   // Farm
   { id: 'barn', kind: 'barn', name: 'Grote Schuur', x: 2290, y: 720, w: 230, h: 160, roof: '#9c3f35', roof2: '#7c2e28', wall: '#c0483a', accent: '#fff3df', icon: 'barn' },
   { id: 'farmhouse', kind: 'farmhouse', name: 'Boerderij Zonnebloem', x: 1750, y: 750, w: 160, h: 120, roof: '#c96545', roof2: '#a54d33', wall: '#f6ead0', accent: '#4f8a7d', windowGlow: true, smoke: [1876, 760] },
