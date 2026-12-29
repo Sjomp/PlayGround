@@ -26,6 +26,14 @@ import {
   abandonRoute, marketDemandLabel, xpForNext, levelTitle
 } from './deliveries.js';
 import { GPS_MODES, GPS_LABELS, buildRoadGraph, findRoadRoute } from './gps.js';
+import {
+  VEHICLE_MODELS, VEHICLES_BY_ID, getModel, CATEGORY_LABELS, CATEGORY_ICONS,
+  PAINT_COLORS, PAINTJOBS, RIM_OPTIONS, EXHAUST_OPTIONS, ACCESSORIES,
+  createVehicleInstance, getVehicleStats, getVehicleCapacity, getVehicleRatings,
+  canTow, canTowTrailer, customizationCost, applyCustomization, draftFromVehicle,
+  getEngineProfile, getExhaust, isTrailerModel
+} from './vehicles.js';
+import { drawShowroom3D, showroomStatsHtml } from './showroom.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -50,6 +58,135 @@ const gpsRouteCache = { key: '', route: null };
 
 const glowCache = {};
 
+/* ------------------------------------------------------------------ */
+/*  Voertuighelpers                                                    */
+/* ------------------------------------------------------------------ */
+
+const VEHICLE_POINT_KINDS = { garage: 'garage', dealer: 'dealer', vehicleSales: 'sales' };
+const VEHICLE_POINT_LABELS = {
+  garage: { text: 'Garage & tuning', label: 'Garage', sub: 'Openen' },
+  dealer: { text: 'AutoPlaza · dealer', label: 'Dealer', sub: 'Openen' },
+  sales: { text: 'Inruil & verkoop', label: 'Inruil', sub: 'Openen' }
+};
+
+function hitchedTrailer() {
+  if (!G.trailer) return null;
+  return G.trailer.hitchedTo === G.truck.uid ? G.trailer : null;
+}
+
+function activeStats() {
+  return getVehicleStats(G.truck, hitchedTrailer());
+}
+
+function activeCapacity() {
+  return Math.max(1, Math.floor(getVehicleCapacity(G.truck, hitchedTrailer())));
+}
+
+function refreshEngineProfile() {
+  audio.setVehicleProfile(getEngineProfile(G.truck, hitchedTrailer()));
+}
+
+function truckHalfDims(v = G.truck) {
+  return { hl: v.len || 46, hw: v.wid || 21 };
+}
+
+function fitsObbFree(x, y, angle, hl, hw, margin = 0) {
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  const r = Math.max(7, Math.min(hw * 0.9, 22));
+  const count = 4;
+  for (let i = -count; i <= count; i++) {
+    const off = (i / count) * Math.max(0, hl - r);
+    const px = x + cos * off, py = y + sin * off;
+    if (!insideWorld(px, py, r + 2 + margin)) return false;
+    if (circleHitsSolid(world, px, py, r + margin)) return false;
+    if (circleTouchesWater(floor, px, py, r + margin)) return false;
+  }
+  return true;
+}
+
+function ownedVehicle(uid) {
+  return G.ownedVehicles.find((v) => v.uid === uid) || null;
+}
+
+function ownedTrailers() {
+  return G.ownedVehicles.filter((v) => v.isTrailer);
+}
+
+function ownedRoadVehicles() {
+  return G.ownedVehicles.filter((v) => !v.isTrailer);
+}
+
+function attachTrailer(vehicle, trailer, opts = {}) {
+  if (!vehicle || !trailer || !canTowTrailer(vehicle, trailer)) return false;
+  if (trailer.hitchedTo && trailer.hitchedTo !== vehicle.uid) return false;
+  trailer.hitchedTo = vehicle.uid;
+  const hl = vehicle.len || 46;
+  const thl = trailer.len || 40;
+  const hx = vehicle.x - Math.cos(vehicle.angle) * (hl + 6);
+  const hy = vehicle.y - Math.sin(vehicle.angle) * (hl + 6);
+  trailer.angle = vehicle.angle;
+  trailer.x = hx - Math.cos(vehicle.angle) * thl * 0.82;
+  trailer.y = hy - Math.sin(vehicle.angle) * thl * 0.82;
+  trailer.speed = 0;
+  trailer.tx = hx; trailer.ty = hy;
+  G.trailer = trailer;
+  if (!opts.silent) refreshEngineProfile();
+  return true;
+}
+
+function detachTrailer(opts = {}) {
+  if (!G.trailer) return null;
+  const t = G.trailer;
+  if (t.hitchedTo === null) return null;
+  t.hitchedTo = null;
+  t.speed = 0;
+  if (!opts.silent) refreshEngineProfile();
+  return t;
+}
+
+function vehicleResaleValue(v) {
+  const m = getModel(v.modelId);
+  let value = m.price * 0.66;
+  if (v.color !== m.defaultColor) value += 120;
+  if (v.paintjob && v.paintjob !== 'solid') value += 240;
+  if (v.rims && v.rims !== 'stock') value += 120;
+  if (v.exhaust && v.exhaust !== 'stock') value += 160;
+  let accVal = 0;
+  for (const id of Object.keys(v.accessories || {})) {
+    if (v.accessories[id] && ACCESSORIES[id]) accVal += ACCESSORIES[id].price * 0.5;
+  }
+  return Math.round((value + accVal) / 25) * 25;
+}
+
+function findParkSpotNearBuilding(b, v) {
+  if (!b) return { x: G.truck.x, y: G.truck.y, angle: G.truck.angle };
+  const hl = v.len || 40, hw = v.wid || 20;
+  const spots = [
+    [b.x + b.w * 0.5, b.baseY + 72, PI / 2],
+    [b.x + b.w * 0.25, b.baseY + 74, PI / 2],
+    [b.x + b.w * 0.75, b.baseY + 74, PI / 2],
+    [b.x + b.w * 0.5, b.baseY + 104, 0],
+    [b.x + b.w * 0.5, b.baseY + 132, PI]
+  ];
+  for (const [x, y, angle] of spots) {
+    if (fitsObbFree(x, y, angle, hl, hw, 2)) return { x, y, angle };
+  }
+  return { x: b.x + b.w * 0.5, y: b.baseY + 84, angle: PI / 2 };
+}
+
+function notifyVehicleChange() {
+  refreshEngineProfile();
+  if (deliveries) syncDelivery(deliveries, deliveryCatalog, G.clock, activeCapacity());
+  updateDeliveryUI(true);
+  if (G.modalOpen === 'modal-routes') renderRoutesPanel();
+  updateContextUI(true);
+  updateHud();
+}
+
+const starterVehicle = createVehicleInstance('bakwagen-12', {
+  uid: 'voertuig-start', x: 1300 * S, y: 1258 * S, angle: PI
+});
+
 const G = {
   state: 'title',
   animTime: 0,
@@ -63,7 +200,10 @@ const G = {
   // Bram starts on the loading bay beside the truck so pedestrians keep the sidewalk clear.
   hero: { x: 1274 * S, y: 1258 * S, vx: 0, vy: 0, angle: 0, walkPhase: 0, moving: false },
   // Parked in the loading bay directly beside the main road at the Marktplein, facing west.
-  truck: { x: 1300 * S, y: 1258 * S, angle: PI, speed: 0, steer: 0, braking: false, kind: 'hero', color: '#f2b33d', len: 92, wid: 42 },
+  truck: starterVehicle,
+  ownedVehicles: [starterVehicle],
+  trailer: null,
+  vehicleModal: { mode: 'dealer', tab: 'dealer', previewKey: null, selectedUid: 'voertuig-start', previewModelId: 'bakwagen-12', filter: 'all', draft: null, yaw: 0.72, pitch: 0.34, dragging: false, dragX: 0, dragY: 0, lastT: 0 },
   cam: { x: 1080 * S, y: 1020 * S, zoom: 0.8 },
   camTarget: { x: 1080 * S, y: 1020 * S, zoom: 0.8 },
   shake: 0,
@@ -726,6 +866,10 @@ function renderRoutesPanel() {
     }).join('');
   }
 
+  const capNow = activeCapacity();
+  const capInfo = getModel(G.truck.modelId).name + ' · ' + capNow + ' eenh.' + (hitchedTrailer() ? ' (incl. trailer)' : '');
+  if (moneyEl) moneyEl.title = 'Laadcapaciteit: ' + capInfo;
+
   const activeEl = $('routes-active');
   if (activeEl) {
     if (deliveries.activeRoute) {
@@ -755,7 +899,8 @@ function renderRoutesPanel() {
         const totalQty = r.drops.reduce((sum, d) => sum + d.qty, 0);
         const dropsTxt = r.drops.map((d) => `${d.qty} ${d.qty === 1 ? p.unit : p.plural} ${escHtml(d.name)}`).join(' → ');
         const stars = '★'.repeat(r.stars) + '☆'.repeat(Math.max(0, 5 - r.stars));
-        return `<div class="route-card${idx === 0 ? ' featured' : ''}" style="--pc:${p.color}">
+        const tooBig = r.cargoVolume > capNow;
+        return `<div class="route-card${idx === 0 && !tooBig ? ' featured' : ''}" style="--pc:${p.color}${tooBig ? ';opacity:.72' : ''}">
           <div class="rc-head">
             <span class="rc-emoji" aria-hidden="true">${p.emoji}</span>
             <div class="rc-titles">
@@ -766,13 +911,13 @@ function renderRoutesPanel() {
           </div>
           <div class="rc-meta">
             <span>${qtyLabel(totalQty, p)} ${escHtml(r.productName.toLowerCase())}</span>
-            <span>Lading ${r.cargoVolume}/${r.capacity}</span>
+            <span>Lading ${r.cargoVolume}/${Math.min(r.capacity, capNow)}${tooBig ? ' · past niet' : ''}</span>
             <span>${r.km.toFixed(1)} km</span>
             <span>${escHtml(r.difficultyLabel)}</span>
           </div>
           <div class="rc-foot">
             <span class="rc-reward">€ ${r.rewardMoney} · ${r.rewardXp} XP</span>
-            <button class="btn-primary rc-take" type="button" data-take="${escHtml(r.id)}"${busy ? ' disabled' : ''}>Kies rit</button>
+            <button class="btn-primary rc-take" type="button" data-take="${escHtml(r.id)}"${busy || tooBig ? ' disabled' : ''}>${tooBig ? 'Te groot' : 'Kies rit'}</button>
           </div>
         </div>`;
       }).join('');
@@ -867,7 +1012,7 @@ function updateDeliveryUI(force = false) {
 function openRoutes() {
   if (G.state !== 'playing' || G.modalOpen || !deliveries) return;
   if (G.dialogue) closeDialogue();
-  syncDelivery(deliveries, deliveryCatalog, G.clock);
+  syncDelivery(deliveries, deliveryCatalog, G.clock, activeCapacity());
   renderRoutesPanel();
   openModal('modal-routes');
   audio.sfx('click');
@@ -889,10 +1034,16 @@ function toggleRoutes() {
 
 function takeRoute(id) {
   if (!deliveries) return;
-  const res = acceptRoute(deliveries, id);
+  const cap = activeCapacity();
+  const res = acceptRoute(deliveries, id, cap);
   if (!res.ok) {
     audio.sfx('deny');
-    toast('Rond eerst je huidige rit af of annuleer hem.', 'coral');
+    if (res.reason === 'capacity') {
+      const r = deliveries.board.find((x) => x.id === id);
+      toast(`Deze lading (${r ? r.cargoVolume : '?'} eenh.) past niet in ${getModel(G.truck.modelId).name} (${cap} eenh.). Kies een kleiner voertuig of koppel een grotere trailer.`, 'coral');
+    } else {
+      toast('Rond eerst je huidige rit af of annuleer hem.', 'coral');
+    }
     return;
   }
   audio.init();
@@ -920,8 +1071,14 @@ function handleBuildingDelivery(b) {
   if (!target || target.buildingId !== b.id) return null;
 
   if (target.kind === 'pickup') {
-    const res = loadTruck(deliveries);
-    if (!res.ok) return null;
+    const res = loadTruck(deliveries, activeCapacity());
+    if (!res.ok) {
+      if (res.reason === 'capacity') {
+        audio.sfx('deny');
+        toast(`Te grote lading: ${res.needed} eenh. nodig, maar de actieve capaciteit is ${res.capacity} eenh.`, 'coral');
+      }
+      return null;
+    }
     const next = getActiveTarget(deliveries);
     audio.sfx('pickup');
     toast(`📦 ${qtyLabel(res.qty, res.product)} ${res.product.name.toLowerCase()} geladen · breng naar ${next ? next.name : 'de klant'}.`, 'gold');
@@ -969,7 +1126,7 @@ function deliveryNpcPages() {
 
 function syncDeliveries() {
   if (!deliveries || !deliveryCatalog) return;
-  const res = syncDelivery(deliveries, deliveryCatalog, G.clock);
+  const res = syncDelivery(deliveries, deliveryCatalog, G.clock, activeCapacity());
   if (res.marketChanged) {
     const ev = deliveries.market.event;
     const key = ev ? `${ev.title}:${ev.startedAt}` : null;
@@ -983,6 +1140,666 @@ function syncDeliveries() {
     updateDeliveryUI(true);
   }
   if (res.boardChanged && G.modalOpen === 'modal-routes') renderRoutesPanel();
+}
+
+/* ------------------------------------------------------------------ */
+/*  Voertuigpunt: dealer, garage, showroom, tuning & inruil             */
+/* ------------------------------------------------------------------ */
+
+function modalPreviewVehicle() {
+  const vm = G.vehicleModal;
+  if (vm.tab === 'dealer') {
+    const m = getModel(vm.previewModelId);
+    return {
+      uid: 'showroom-preview', modelId: m.id, name: m.name, kind: m.style,
+      category: m.category, style: m.style, isTrailer: m.category === 'trailer',
+      len: m.len, wid: m.wid, mass: m.mass, color: m.defaultColor,
+      paintjob: 'solid', rims: 'stock', exhaust: 'stock', accessories: {},
+      x: 0, y: 0, angle: 0, speed: 0
+    };
+  }
+  const base = ownedVehicle(vm.selectedUid) || G.truck;
+  if (vm.tab === 'garage' && vm.draft) {
+    return {
+      ...base,
+      color: vm.draft.color,
+      paintjob: vm.draft.paintjob,
+      rims: vm.draft.rims,
+      exhaust: vm.draft.exhaust,
+      accessories: { ...(vm.draft.accessories || {}) }
+    };
+  }
+  return base;
+}
+
+function drawVehicleShowroom() {
+  const vm = G.vehicleModal;
+  if (G.modalOpen !== 'modal-vehicles') return;
+  const canvas = $('showroom-canvas');
+  if (!canvas) return;
+  const v = modalPreviewVehicle();
+  drawShowroom3D(canvas, v, { yaw: vm.yaw, pitch: vm.pitch, time: G.animTime });
+}
+
+function updateShowroom(dt) {
+  if (G.modalOpen !== 'modal-vehicles') return;
+  const vm = G.vehicleModal;
+  if (!vm.dragging) vm.yaw += dt * 0.42;
+  drawVehicleShowroom();
+}
+
+function updateVehiclePreview() {
+  const vm = G.vehicleModal;
+  const v = modalPreviewVehicle();
+  const m = getModel(v.modelId);
+  const nameEl = $('v-preview-name'), catEl = $('v-preview-cat'), descEl = $('v-preview-desc');
+  if (nameEl) nameEl.textContent = v.name || m.name;
+  if (catEl) catEl.textContent = `${CATEGORY_LABELS[m.category] || m.category} · ${m.brand || 'Wegwijs'}`;
+  if (descEl) descEl.textContent = m.desc || '';
+  const emojiEl = $('v-preview-emoji');
+  if (emojiEl) emojiEl.textContent = CATEGORY_ICONS[m.category] || '🚗';
+  const trailer = v.uid === G.truck.uid ? hitchedTrailer() : null;
+  const statsEl = $('v-preview-stats');
+  if (statsEl) statsEl.innerHTML = showroomStatsHtml(v, trailer);
+  const capEl = $('v-preview-cap');
+  if (capEl) {
+    const ownCap = getVehicleCapacity(v, null);
+    const cap = getVehicleCapacity(v, trailer);
+    let txt = `Laadcapaciteit: <b>${cap} eenheden</b>`;
+    if (trailer) txt += ` (${ownCap} voertuig + ${cap - ownCap} trailer)`;
+    else if (v.isTrailer) txt += ' · alleen bruikbaar als aanhanger achter een Trekker 500';
+    else if (!m.trailerMax) txt += ' · geen trekhaak';
+    else txt += ` · trekhaak tot ${m.trailerMax} eenh. trailer`;
+    const accCap = cap - (m.capacity || 0) - (trailer ? getVehicleCapacity(trailer, null) : 0);
+    if (accCap > 0) txt += ' · incl. accessoires';
+    capEl.innerHTML = txt;
+  }
+  const badgeEl = $('showroom-badge');
+  if (badgeEl) badgeEl.textContent = vm.tab === 'dealer' ? '3D-showroom · nieuw' : '3D-showroom';
+}
+
+function dealerPanelHtml() {
+  const vm = G.vehicleModal;
+  const cats = ['all', 'scooter', 'motor', 'auto', 'busje', 'bakwagen', 'vrachtwagen', 'trekker', 'trailer'];
+  const filters = cats.map((c) => `<button class="v-filter" type="button" data-vfilter="${c}" aria-pressed="${vm.filter === c}">${c === 'all' ? 'Alles' : (CATEGORY_ICONS[c] + ' ' + CATEGORY_LABELS[c])}</button>`).join('');
+  const list = VEHICLE_MODELS.filter((m) => vm.filter === 'all' || m.category === vm.filter);
+  const cards = list.map((m) => {
+    const owned = G.ownedVehicles.filter((v) => v.modelId === m.id).length;
+    const sel = vm.previewModelId === m.id;
+    const tow = m.trailerMax ? ` · trekhaak ${m.trailerMax}` : '';
+    return `<button class="v-card${sel ? ' selected' : ''}" type="button" data-vselect-model="${m.id}">
+      <span class="v-card-ico" aria-hidden="true">${CATEGORY_ICONS[m.category]}</span>
+      <span class="v-card-copy">
+        <b>${escHtml(m.name)}</b>
+        <small>${CATEGORY_LABELS[m.category]} · ${m.capacity} eenh. · ${Math.round(m.topSpeed)} km/u${tow}</small>
+      </span>
+      <span class="v-card-meta">
+        <span>€ ${m.price}</span>
+        ${owned ? `<span class="owned-pill">${owned}× in bezit</span>` : ''}
+      </span>
+    </button>`;
+  }).join('');
+  const m = getModel(vm.previewModelId);
+  const canAfford = deliveries && deliveries.money >= m.price;
+  const ownedSame = G.ownedVehicles.filter((v) => v.modelId === m.id).length;
+  return `
+    <div class="v-filter-row">${filters}</div>
+    <p class="v-panel-intro">Kies een model en bekijk het draaibaar in de showroom. Accessoires en trailers verhogen later je totale laadcapaciteit.</p>
+    <div class="v-list">${cards}</div>
+    <div class="v-actions">
+      <div class="v-action-copy">
+        <b>${escHtml(m.name)}</b>
+        <small>${ownedSame ? `Al ${ownedSame}× in je garage · ` : ''}${m.category === 'trailer' ? 'Trailer voor Trekker 500' : 'Prijs inclusief standaarduitrusting'}</small>
+      </div>
+      <button class="v-btn" type="button" data-vbuy="${m.id}"${canAfford ? '' : ' disabled'}>${canAfford ? `Koop · € ${m.price}` : `Tekort · € ${m.price}`}</button>
+    </div>`;
+}
+
+function tuningSectionHtml(v) {
+  const vm = G.vehicleModal;
+  const draft = vm.draft;
+  if (!draft) return '';
+  const m = getModel(v.modelId);
+  const colors = PAINT_COLORS.slice();
+  if (!colors.some((c) => c.hex.toLowerCase() === (draft.color || '').toLowerCase())) {
+    colors.unshift({ id: 'current', name: 'Huidige kleur', hex: draft.color || m.defaultColor });
+  }
+  const swatches = colors.map((c) => `<button class="v-swatch" type="button" title="${escHtml(c.name)}" aria-label="${escHtml(c.name)}" data-vcolor="${c.hex}" aria-pressed="${(draft.color || '').toLowerCase() === c.hex.toLowerCase()}" style="background:${c.hex}"></button>`).join('');
+  const paintBtns = PAINTJOBS.map((p) => `<button class="v-opt" type="button" data-vpaintjob="${p.id}" aria-pressed="${draft.paintjob === p.id}" title="${escHtml(p.desc)}"><span class="v-opt-copy">${escHtml(p.name)}</span><small>${p.price ? '€ ' + p.price : 'inbegrepen'}</small></button>`).join('');
+  const rimBtns = RIM_OPTIONS.map((r) => `<button class="v-opt" type="button" data-vrims="${r.id}" aria-pressed="${draft.rims === r.id}"><span class="v-opt-copy">${escHtml(r.name)}</span><small>${r.price ? '€ ' + r.price : 'inbegrepen'}</small></button>`).join('');
+  const exhaustIds = m.exhaustAllowed || [];
+  const exBtns = exhaustIds.length ? EXHAUST_OPTIONS.filter((e) => exhaustIds.includes(e.id)).map((e) => `<button class="v-opt full" type="button" data-vexhaust="${e.id}" aria-pressed="${draft.exhaust === e.id}" title="${escHtml(e.desc)}"><span class="v-opt-copy">${escHtml(e.name)}<small>${escHtml(e.desc)}</small></span><small>${e.price ? '€ ' + e.price : 'inbegrepen'}</small></button>`).join('') : '';
+  const accIds = m.accessoriesAllowed || [];
+  const accBtns = accIds.map((id) => {
+    const a = ACCESSORIES[id];
+    if (!a) return '';
+    const on = !!(draft.accessories && draft.accessories[id]);
+    return `<button class="v-opt full" type="button" data-vacc="${id}" aria-pressed="${on}" title="${escHtml(a.desc)}">
+      <span class="v-opt-copy">${a.icon || '🔧'} ${escHtml(a.name)}<small>${escHtml(a.desc)}</small></span>
+      <small>${on ? 'Aan' : (a.price ? '€ ' + a.price : 'Gratis')}</small>
+    </button>`;
+  }).join('');
+  const cost = customizationCost(v, draft);
+  const canAfford = deliveries && deliveries.money >= cost;
+  return `
+    <div class="v-section">
+      <h4>🎨 Kleur & lakwerk <small>Respray € 350</small></h4>
+      <div class="v-swatch-row">${swatches}</div>
+      <div class="v-opt-grid">${paintBtns}</div>
+    </div>
+    <div class="v-section">
+      <h4>🛞 Velgen & uitlaat <small>Prestaties en geluid</small></h4>
+      <div class="v-opt-grid">${rimBtns}</div>
+      ${exBtns ? `<div class="v-opt-grid">${exBtns}</div>` : ''}
+    </div>
+    ${accBtns ? `<div class="v-section">
+      <h4>🧰 Accessoires <small>Capaciteit telt mee</small></h4>
+      <div class="v-opt-grid">${accBtns}</div>
+    </div>` : ''}
+    <div class="v-actions">
+      <div class="v-action-copy">
+        <b>Tuning voor ${escHtml(v.name || m.name)}</b>
+        <small>${m.category === 'trailer' ? 'Trailers hebben alleen uiterlijke opties.' : 'Uitlaat wijzigt vermogen en motorgeluid; accessoires wijzigen capaciteit en wegligging.'}</small>
+      </div>
+      <button class="v-btn secondary" type="button" data-vreset="1"${cost === 0 ? ' disabled' : ''}>Herstel</button>
+      <button class="v-btn green" type="button" data-vapply="1"${cost > 0 && canAfford ? '' : ' disabled'}>${cost > 0 ? (canAfford ? `Toepassen · € ${cost}` : `Tekort · € ${cost}`) : 'Geen wijzigingen'}</button>
+    </div>`;
+}
+
+function garagePanelHtml() {
+  const vm = G.vehicleModal;
+  const road = ownedRoadVehicles();
+  const cards = road.map((v) => {
+    const m = getModel(v.modelId);
+    const active = v.uid === G.truck.uid;
+    const sel = vm.selectedUid === v.uid;
+    return `<button class="v-card${sel ? ' selected' : ''}${active ? ' active' : ''}" type="button" data-vselect-owned="${v.uid}">
+      <span class="v-card-ico" aria-hidden="true">${CATEGORY_ICONS[m.category]}</span>
+      <span class="v-card-copy">
+        <b>${escHtml(v.name || m.name)}</b>
+        <small>${CATEGORY_LABELS[m.category]} · ${getVehicleCapacity(v, null)} eenh. · ${m.topSpeed} km/u</small>
+      </span>
+      <span class="v-card-meta">${active ? '<span class="owned-pill">Actief</span>' : (v.uid === vm.selectedUid ? '<span>Gekozen</span>' : '<span>Bekijken</span>')}</span>
+    </button>`;
+  }).join('');
+
+  const selected = ownedVehicle(vm.selectedUid) || G.truck;
+  const isActiveSelected = selected.uid === G.truck.uid;
+  const selM = getModel(selected.modelId);
+
+  // Trailersectie
+  const hitched = hitchedTrailer();
+  const trailers = ownedTrailers();
+  let trailerRows = '';
+  if (!trailers.length) {
+    trailerRows = '<div class="v-empty">Nog geen trailers in bezit. Koop een open, gesloten, koel- of diepladertrailer bij de dealer.</div>';
+  } else {
+    trailerRows = trailers.map((t) => {
+      const tm = getModel(t.modelId);
+      const isHitched = t.hitchedTo === G.truck.uid;
+      const compatible = canTowTrailer(G.truck, t);
+      const tuningSelected = vm.selectedUid === t.uid;
+      return `<div class="v-actions">
+        <div class="v-action-copy">
+          <b>${CATEGORY_ICONS.trailer} ${escHtml(t.name || tm.name)}</b>
+          <small>${tm.capacity} eenh. · max ${tm.topSpeed} km/u · ${isHitched ? 'gekoppeld aan ' + escHtml(G.truck.name || getModel(G.truck.modelId).name) : (compatible ? 'kan achter ' + escHtml(G.truck.name || getModel(G.truck.modelId).name) : 'niet koppelbaar aan huidige voertuig')}</small>
+        </div>
+        <div class="v-btn-row">
+          <button class="v-btn secondary" type="button" data-vselect-owned="${t.uid}">${tuningSelected ? 'Gekozen' : 'Tunen'}</button>
+          ${isHitched
+            ? '<button class="v-btn secondary" type="button" data-vhitch="detach">Loskoppelen</button>'
+            : `<button class="v-btn" type="button" data-vhitch="${t.uid}"${compatible ? '' : ' disabled'}>Koppelen</button>`}
+        </div>
+      </div>`;
+    }).join('');
+  }
+  const towNote = canTow(G.truck)
+    ? `<p class="v-note good">Getrokken combinatie: <b>${activeCapacity()} eenheden</b> totaal (${getVehicleCapacity(G.truck, null)} voertuig${hitched ? ' + ' + getVehicleCapacity(hitched, null) + ' trailer' : ''}).</p>`
+    : '<p class="v-note">Je huidige voertuig heeft geen trekhaak. Alleen de <b>Trekker 500</b> kan trailers trekken (tot 46 eenheden).</p>';
+
+  const activateBar = isActiveSelected ? '' : `<div class="v-actions">
+    <div class="v-action-copy">
+      <b>${escHtml(selected.name || selM.name)} activeren</b>
+      <small>${selected.isTrailer ? 'Trailers koppel je hierboven aan een trekker.' : 'Maak dit je actieve voertuig; het neemt de plek van je huidige voertuig in.'}</small>
+    </div>
+    <button class="v-btn" type="button" data-vactivate="${selected.uid}"${selected.isTrailer ? ' disabled' : ''}>Rijd hiermee</button>
+  </div>`;
+
+  return `
+    <p class="v-panel-intro">Al je voertuigen staan veilig gestald. Kies een voertuig om te bekijken, te activeren of te tunen.</p>
+    <div class="v-list">${cards}</div>
+    ${activateBar}
+    <div class="v-section">
+      <h4>🛻 Trailers &amp; koppeling <small>Capaciteit telt cumulatief</small></h4>
+      ${trailerRows}
+      ${towNote}
+    </div>
+    ${tuningSectionHtml(selected)}
+  `;
+}
+
+function salesPanelHtml() {
+  const vm = G.vehicleModal;
+  const hitched = hitchedTrailer();
+  const trailerNeededForRoute = (v) => !!(deliveries && deliveries.activeRoute && hitched && hitched.uid === v.uid && deliveries.activeRoute.cargoVolume > getVehicleCapacity(G.truck, null));
+  const cards = G.ownedVehicles.map((v) => {
+    const m = getModel(v.modelId);
+    const active = v.uid === G.truck.uid;
+    const sel = vm.selectedUid === v.uid;
+    const lastRoad = !v.isTrailer && ownedRoadVehicles().length <= 1;
+    const blocked = lastRoad || (active && deliveries && deliveries.activeRoute) || trailerNeededForRoute(v);
+    return `<button class="v-card${sel ? ' selected' : ''}${active ? ' active' : ''}" type="button" data-vselect-owned="${v.uid}">
+      <span class="v-card-ico" aria-hidden="true">${CATEGORY_ICONS[m.category]}</span>
+      <span class="v-card-copy">
+        <b>${escHtml(v.name || m.name)}</b>
+        <small>${CATEGORY_LABELS[m.category]} · ${getVehicleCapacity(v, null)} eenh.${hitched && hitched.uid === v.uid ? ' · gekoppeld' : ''}</small>
+      </span>
+      <span class="v-card-meta">
+        <span>€ ${vehicleResaleValue(v)}</span>
+        ${active ? '<span class="owned-pill">Actief</span>' : (blocked ? '<span class="warn-pill">Kan niet weg</span>' : '')}
+      </span>
+    </button>`;
+  }).join('');
+  const selected = ownedVehicle(vm.selectedUid) || G.truck;
+  const sm = getModel(selected.modelId);
+  const lastRoad = !selected.isTrailer && ownedRoadVehicles().length <= 1;
+  const activeRouteBlock = selected.uid === G.truck.uid && deliveries && deliveries.activeRoute;
+  const trailerRouteBlock = trailerNeededForRoute(selected);
+  const canSell = !lastRoad && !activeRouteBlock && !trailerRouteBlock;
+  const value = vehicleResaleValue(selected);
+  let note = '';
+  if (lastRoad) note = '<p class="v-note">Dit is je laatste rijdende voertuig. Koop eerst een ander voertuig voordat je het verkoopt.</p>';
+  else if (activeRouteBlock) note = '<p class="v-note">Rond eerst je actieve bezorgrit af voordat je dit voertuig verkoopt.</p>';
+  else if (trailerRouteBlock) note = '<p class="v-note">Deze trailer is nodig voor de lading van je actieve bezorgrit. Rond de rit eerst af of koppel een grotere combinatie.</p>';
+  else note = '<p class="v-note good">Inruilwaarde is circa 66% van de nieuwprijs plus een deel van kleur, lakwerk en accessoires.</p>';
+  return `
+    <p class="v-panel-intro">Verkoop voertuigen of trailers die je niet meer gebruikt. De opbrengst komt direct bij je spaargeld.</p>
+    <div class="v-list">${cards}</div>
+    <div class="v-actions">
+      <div class="v-action-copy">
+        <b>${escHtml(selected.name || sm.name)}</b>
+        <small>Inruilwaarde · ${CATEGORY_LABELS[sm.category]}</small>
+      </div>
+      <button class="v-btn danger" type="button" data-vsell="${selected.uid}"${canSell ? '' : ' disabled'}>Verkoop · € ${value}</button>
+    </div>
+    ${note}`;
+}
+
+function renderVehicleModal() {
+  if (!deliveries) return;
+  const vm = G.vehicleModal;
+  const moneyEl = $('vehicles-money');
+  if (moneyEl) moneyEl.textContent = `€ ${deliveries.money}`;
+  const activeLabel = $('vehicles-active-label');
+  if (activeLabel) {
+    const am = getModel(G.truck.modelId);
+    const ht = hitchedTrailer();
+    activeLabel.textContent = `Actief: ${G.truck.name || am.name} · ${activeCapacity()} eenh.${ht ? ' (met trailer)' : ''}`;
+  }
+  const kicker = $('vehicles-kicker'), title = $('vehicles-title');
+  if (vm.tab === 'dealer') {
+    if (kicker) kicker.textContent = 'AutoPlaza Zonnevallei';
+    if (title) title.textContent = 'Nieuwe voertuigen & trailers';
+  } else if (vm.tab === 'garage') {
+    if (kicker) kicker.textContent = 'Garage Zonnekracht';
+    if (title) title.textContent = 'Garage, stalling & tuning';
+  } else {
+    if (kicker) kicker.textContent = 'Inruilplein Zon';
+    if (title) title.textContent = 'Verkoop & inruil';
+  }
+  document.querySelectorAll('.v-tab').forEach((btn) => {
+    btn.setAttribute('aria-selected', btn.getAttribute('data-vtab') === vm.tab ? 'true' : 'false');
+  });
+  const panel = $('v-panel');
+  if (panel) {
+    if (vm.tab === 'dealer') panel.innerHTML = dealerPanelHtml();
+    else if (vm.tab === 'garage') panel.innerHTML = garagePanelHtml();
+    else panel.innerHTML = salesPanelHtml();
+  }
+  updateVehiclePreview();
+  drawVehicleShowroom();
+}
+
+function ensureModalSelection(tab) {
+  const vm = G.vehicleModal;
+  if (tab === 'dealer') {
+    if (!VEHICLES_BY_ID.has(vm.previewModelId)) vm.previewModelId = VEHICLE_MODELS[0].id;
+  } else {
+    if (!ownedVehicle(vm.selectedUid)) vm.selectedUid = G.truck.uid;
+  }
+  if (tab === 'garage') {
+    const v = ownedVehicle(vm.selectedUid) || G.truck;
+    vm.draft = draftFromVehicle(v);
+  } else {
+    vm.draft = null;
+  }
+}
+
+function openVehiclesModal(tab = 'dealer') {
+  if (G.state !== 'playing') return;
+  if (G.dialogue) closeDialogue();
+  const vm = G.vehicleModal;
+  if (!['dealer', 'garage', 'sales'].includes(tab)) tab = 'dealer';
+  vm.tab = tab;
+  vm.filter = vm.filter || 'all';
+  if (tab === 'dealer' && !VEHICLES_BY_ID.has(vm.previewModelId)) vm.previewModelId = VEHICLE_MODELS[0].id;
+  if (tab !== 'dealer' && !ownedVehicle(vm.selectedUid)) vm.selectedUid = G.truck.uid;
+  ensureModalSelection(tab);
+  renderVehicleModal();
+  openModal('modal-vehicles');
+  audio.sfx('click');
+  updateContextUI(true);
+}
+
+function closeVehiclesModal() {
+  if (G.modalOpen !== 'modal-vehicles') return;
+  G.vehicleModal.dragging = false;
+  closeModal('modal-vehicles');
+  audio.sfx('click');
+  updateContextUI(true);
+}
+
+function bindVehicleModalUI() {
+  const modal = $('modal-vehicles');
+  if (!modal) return;
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) { closeVehiclesModal(); return; }
+    const target = e.target.closest('button');
+    if (!target || target.disabled) return;
+    const attr = (name) => target.getAttribute(name);
+    if (attr('data-vtab')) { setVehicleTab(attr('data-vtab')); return; }
+    if (attr('data-vfilter')) {
+      G.vehicleModal.filter = attr('data-vfilter');
+      renderVehicleModal();
+      audio.sfx('click');
+      return;
+    }
+    if (attr('data-vselect-model')) { selectModalModel(attr('data-vselect-model')); return; }
+    if (attr('data-vselect-owned')) { selectOwnedVehicle(attr('data-vselect-owned')); return; }
+    if (attr('data-vbuy')) {
+      buyVehicleModel(attr('data-vbuy'));
+      return;
+    }
+    if (attr('data-vcolor')) { updateTuningDraft({ color: attr('data-vcolor') }); return; }
+    if (attr('data-vpaintjob')) { updateTuningDraft({ paintjob: attr('data-vpaintjob') }); return; }
+    if (attr('data-vrims')) { updateTuningDraft({ rims: attr('data-vrims') }); return; }
+    if (attr('data-vexhaust')) { updateTuningDraft({ exhaust: attr('data-vexhaust') }); return; }
+    if (attr('data-vacc')) {
+      const id = attr('data-vacc');
+      const draft = G.vehicleModal.draft;
+      if (!draft) return;
+      updateTuningDraft({ accessories: { [id]: !(draft.accessories && draft.accessories[id]) } });
+      return;
+    }
+    if (attr('data-vreset')) {
+      const v = ownedVehicle(G.vehicleModal.selectedUid);
+      if (!v) return;
+      G.vehicleModal.draft = draftFromVehicle(v);
+      renderVehicleModal();
+      audio.sfx('click');
+      return;
+    }
+    if (attr('data-vapply')) { applyTuning(); return; }
+    if (attr('data-vhitch')) {
+      if (toggleTrailerHitch(true, attr('data-vhitch'))) renderVehicleModal();
+      return;
+    }
+    if (attr('data-vactivate')) { activateRoadVehicle(attr('data-vactivate')); return; }
+    if (attr('data-vsell')) { sellOwnedVehicle(attr('data-vsell')); return; }
+  });
+
+  const canvas = $('showroom-canvas');
+  if (!canvas) return;
+  const endDrag = (e) => {
+    const vm = G.vehicleModal;
+    if (!vm.dragging) return;
+    vm.dragging = false;
+    try { canvas.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (G.modalOpen !== 'modal-vehicles') return;
+    e.preventDefault();
+    const vm = G.vehicleModal;
+    vm.dragging = true;
+    vm.dragX = e.clientX;
+    vm.dragY = e.clientY;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const vm = G.vehicleModal;
+    if (!vm.dragging || G.modalOpen !== 'modal-vehicles') return;
+    const dx = e.clientX - vm.dragX, dy = e.clientY - vm.dragY;
+    if (!dx && !dy) return;
+    vm.dragX = e.clientX;
+    vm.dragY = e.clientY;
+    vm.yaw += dx * 0.009;
+    vm.pitch = clamp(vm.pitch + dy * 0.0035, 0.12, 0.72);
+  });
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('lostpointercapture', () => { G.vehicleModal.dragging = false; });
+}
+
+function setVehicleTab(tab) {
+  if (!['dealer', 'garage', 'sales'].includes(tab)) return;
+  const vm = G.vehicleModal;
+  vm.tab = tab;
+  ensureModalSelection(tab);
+  renderVehicleModal();
+  audio.sfx('click');
+}
+
+function selectModalModel(modelId) {
+  if (!VEHICLES_BY_ID.has(modelId)) return;
+  G.vehicleModal.previewModelId = modelId;
+  renderVehicleModal();
+  audio.sfx('click');
+}
+
+function selectOwnedVehicle(uid) {
+  if (!ownedVehicle(uid)) return;
+  const vm = G.vehicleModal;
+  vm.selectedUid = uid;
+  ensureModalSelection(vm.tab);
+  renderVehicleModal();
+  audio.sfx('click');
+}
+
+function buyVehicleModel(modelId) {
+  const m = getModel(modelId);
+  if (!deliveries) return;
+  if (deliveries.money < m.price) {
+    audio.sfx('deny');
+    toast(`Niet genoeg geld voor ${m.name} (€ ${m.price}).`, 'coral');
+    return;
+  }
+  const b = world.buildings.find((x) => x.id === 'dealerZon') || world.buildings.find((x) => x.kind === 'dealer');
+  const inst = createVehicleInstance(m.id, {});
+  const spot = findParkSpotNearBuilding(b, inst);
+  inst.x = spot.x; inst.y = spot.y; inst.angle = spot.angle;
+  deliveries.money -= m.price;
+  G.ownedVehicles.push(inst);
+  audio.sfx('buy');
+  toast(`${CATEGORY_ICONS[m.category]} ${m.name} gekocht voor € ${m.price}! Staat klaar bij de dealer en in je garage.`, 'gold');
+  notifyVehicleChange();
+  renderVehicleModal();
+}
+
+function activateRoadVehicle(uid) {
+  const v = ownedVehicle(uid);
+  if (!v || v.isTrailer || v.uid === G.truck.uid) return;
+  const old = G.truck;
+  const nextTrailer = G.trailer && G.trailer.hitchedTo === old.uid && canTowTrailer(v, G.trailer) ? G.trailer : null;
+  if (deliveries && deliveries.activeRoute && deliveries.activeRoute.cargoVolume > getVehicleCapacity(v, nextTrailer)) {
+    audio.sfx('deny');
+    toast(`Actieve lading (${deliveries.activeRoute.cargoVolume} eenh.) past niet in ${v.name || getModel(v.modelId).name} (${getVehicleCapacity(v, nextTrailer)} eenh.).`, 'coral');
+    return;
+  }
+  const oldPos = { x: old.x, y: old.y, angle: old.angle };
+  const newPos = { x: v.x, y: v.y, angle: v.angle };
+  old.speed = 0; old.braking = false; old.gear = 0; old.rpm = getModel(old.modelId).idleRpm || 0;
+  v.speed = 0; v.braking = false; v.gear = 0; v.rpm = getModel(v.modelId).idleRpm || 0;
+  if (fitsObbFree(oldPos.x, oldPos.y, oldPos.angle, v.len || 40, v.wid || 20, 1)) {
+    v.x = oldPos.x; v.y = oldPos.y; v.angle = oldPos.angle;
+    if (fitsObbFree(newPos.x, newPos.y, newPos.angle, old.len || 40, old.wid || 20, 1)) {
+      old.x = newPos.x; old.y = newPos.y; old.angle = newPos.angle;
+    } else {
+      const park = findParkSpotNearBuilding(world.buildings.find((x) => x.id === 'garageZon'), old);
+      old.x = park.x; old.y = park.y; old.angle = park.angle;
+    }
+  }
+  // Trailer overdragen of loskoppelen.
+  if (G.trailer && G.trailer.hitchedTo === old.uid) {
+    G.trailer.hitchedTo = null;
+    if (nextTrailer) {
+      G.truck = v;
+      attachTrailer(v, nextTrailer, { silent: true });
+    } else {
+      G.truck = v;
+    }
+  } else {
+    G.truck = v;
+  }
+  // Als de speler niet in het voertuig zit en ver weg staat, verplaats hem naar de bestuurdersplek.
+  if (!G.inTruck) {
+    const { hl, hw } = truckHalfDims(v);
+    G.hero.x = v.x - Math.sin(v.angle) * (hw + 24);
+    G.hero.y = v.y + Math.cos(v.angle) * (hw + 24);
+  }
+  audio.sfx('hitch');
+  toast(`${v.name || getModel(v.modelId).name} is nu je actieve voertuig · ${activeCapacity()} eenh. capaciteit.`, 'gold');
+  notifyVehicleChange();
+  renderVehicleModal();
+}
+
+function sellOwnedVehicle(uid) {
+  const v = ownedVehicle(uid);
+  if (!v || !deliveries) return;
+  if (!v.isTrailer && ownedRoadVehicles().length <= 1) {
+    audio.sfx('deny');
+    toast('Je laatste rijdende voertuig kan niet verkocht worden.', 'coral');
+    return;
+  }
+  const active = v.uid === G.truck.uid;
+  if (active && deliveries.activeRoute) {
+    audio.sfx('deny');
+    toast('Rond eerst je actieve bezorgrit af voordat je dit voertuig verkoopt.', 'coral');
+    return;
+  }
+  const hitched = hitchedTrailer();
+  if (hitched && hitched.uid === v.uid && deliveries.activeRoute && deliveries.activeRoute.cargoVolume > getVehicleCapacity(G.truck, null)) {
+    audio.sfx('deny');
+    toast('Deze trailer is nodig voor de lading van je actieve bezorgrit.', 'coral');
+    return;
+  }
+  const value = vehicleResaleValue(v);
+  const oldPos = { x: v.x, y: v.y, angle: v.angle };
+  const nextRoad = active ? ownedRoadVehicles().find((x) => x.uid !== v.uid) : null;
+  if (active && G.trailer && G.trailer.hitchedTo === v.uid) detachTrailer({ silent: true });
+  if (G.trailer && G.trailer.uid === v.uid) G.trailer = null;
+  G.ownedVehicles = G.ownedVehicles.filter((x) => x.uid !== v.uid);
+  deliveries.money += value;
+  if (active && nextRoad) {
+    G.truck = nextRoad;
+    if (fitsObbFree(oldPos.x, oldPos.y, oldPos.angle, nextRoad.len || 40, nextRoad.wid || 20, 1)) {
+      nextRoad.x = oldPos.x; nextRoad.y = oldPos.y; nextRoad.angle = oldPos.angle;
+    }
+    nextRoad.speed = 0; nextRoad.braking = false; nextRoad.gear = 0;
+  }
+  if (!ownedVehicle(G.vehicleModal.selectedUid)) G.vehicleModal.selectedUid = G.truck.uid;
+  ensureModalSelection(G.vehicleModal.tab);
+  audio.sfx('sell');
+  toast(`${CATEGORY_ICONS[getModel(v.modelId).category]} ${v.name || getModel(v.modelId).name} verkocht voor € ${value}.`, 'gold');
+  notifyVehicleChange();
+  renderVehicleModal();
+}
+
+function updateTuningDraft(patch) {
+  const vm = G.vehicleModal;
+  if (!vm.draft) return;
+  if (patch.accessories) vm.draft.accessories = { ...vm.draft.accessories, ...patch.accessories };
+  const { accessories, ...rest } = patch;
+  Object.assign(vm.draft, rest);
+  renderVehicleModal();
+  audio.sfx('click');
+}
+
+function applyTuning() {
+  const vm = G.vehicleModal;
+  const v = ownedVehicle(vm.selectedUid);
+  if (!v || !vm.draft || !deliveries) return;
+  const cost = customizationCost(v, vm.draft);
+  if (cost <= 0) return;
+  if (deliveries.money < cost) {
+    audio.sfx('deny');
+    toast(`Niet genoeg geld voor deze tuning (€ ${cost}).`, 'coral');
+    return;
+  }
+  const preview = { ...v, ...vm.draft, accessories: { ...(vm.draft.accessories || {}) } };
+  const trailer = v.uid === G.truck.uid ? hitchedTrailer() : null;
+  if (v.uid === G.truck.uid && deliveries.activeRoute && deliveries.activeRoute.cargoVolume > getVehicleCapacity(preview, trailer)) {
+    audio.sfx('deny');
+    toast('Deze aanpassing verlaagt de capaciteit onder de actieve lading. Lever eerst af of kies een grotere trailer.', 'coral');
+    return;
+  }
+  deliveries.money -= cost;
+  applyCustomization(v, vm.draft);
+  vm.draft = draftFromVehicle(v);
+  audio.sfx('buy');
+  toast(`Tuning toegepast op ${v.name || getModel(v.modelId).name} · -€ ${cost}.`, 'gold');
+  notifyVehicleChange();
+  renderVehicleModal();
+}
+
+function toggleTrailerHitch(allowModal = false, explicitUid = null) {
+  if (G.state !== 'playing' || G.inside) return false;
+  if (G.modalOpen && !allowModal) return false;
+  const active = hitchedTrailer();
+  if (explicitUid === 'detach' || (!explicitUid && active)) {
+    if (!active) return false;
+    if (deliveries && deliveries.activeRoute && deliveries.activeRoute.cargoVolume > getVehicleCapacity(G.truck, null)) {
+      audio.sfx('deny');
+      toast('Loskoppelen kan niet: de actieve lading past niet meer in het voertuig zonder trailer.', 'coral');
+      return false;
+    }
+    detachTrailer();
+    audio.sfx('hitch');
+    toast('Trailer losgekoppeld en gestald in de garage.', 'teal');
+    notifyVehicleChange();
+    return true;
+  }
+  if (!canTow(G.truck)) {
+    audio.sfx('deny');
+    toast(`${getModel(G.truck.modelId).name} heeft geen trekhaak. Gebruik een Trekker 500 voor trailers.`, 'coral');
+    return false;
+  }
+  const trailers = ownedTrailers();
+  let trailer = explicitUid ? ownedVehicle(explicitUid) : trailers.find((t) => canTowTrailer(G.truck, t));
+  if (!trailer || !trailer.isTrailer) {
+    audio.sfx('deny');
+    if (!trailers.length) toast('Je hebt nog geen trailer. Koop er een bij AutoPlaza Zonnevallei.', 'coral');
+    else toast('Geen passende trailer voor deze trekker (maximaal 46 eenheden).', 'coral');
+    return false;
+  }
+  if (!canTowTrailer(G.truck, trailer)) {
+    audio.sfx('deny');
+    toast(`${trailer.name || getModel(trailer.modelId).name} kan niet achter ${G.truck.name || getModel(G.truck.modelId).name}.`, 'coral');
+    return false;
+  }
+  if (deliveries && deliveries.activeRoute && deliveries.activeRoute.cargoVolume > getVehicleCapacity(G.truck, trailer)) {
+    audio.sfx('deny');
+    toast('Deze trailer is te klein voor de actieve lading.', 'coral');
+    return false;
+  }
+  // Eventueel een oudere trailer eerst loskoppelen.
+  if (G.trailer && G.trailer.hitchedTo === G.truck.uid && G.trailer.uid !== trailer.uid) {
+    G.trailer.hitchedTo = null;
+  }
+  attachTrailer(G.truck, trailer);
+  audio.sfx('hitch');
+  toast(`${trailer.name || getModel(trailer.modelId).name} gekoppeld · totale capaciteit ${activeCapacity()} eenh.`, 'gold');
+  notifyVehicleChange();
+  return true;
 }
 
 function toggleSound() {
@@ -1056,7 +1873,8 @@ function enterTruck() {
     toast('Je zit achter het stuur. Veel rijplezier!', 'teal');
   }
   addFloatText(G.truck.x, G.truck.y - 40, 'Vroem!', '#fff6dc');
-  audio.setEngine(0.15, true);
+  refreshEngineProfile();
+  audio.setEngineState(0.12, 0.2, true);
   G.engineTimer = 0;
   updateContextUI(true);
   updateHud();
@@ -1066,10 +1884,12 @@ function exitTruck() {
   if (!G.inTruck) return;
   const tr = G.truck;
   const cos = Math.cos(tr.angle), sin = Math.sin(tr.angle);
+  const { hl, hw } = truckHalfDims(tr);
+  const ox = hw + 26, oy = hl + 18;
   const offsets = [
-    [0, 47], [0, -47], [-63, 0], [63, 0],
-    [-44, 50], [-44, -50], [48, 50], [48, -50],
-    [-86, 0], [86, 0], [-86, 44], [86, -44]
+    [0, ox], [0, -ox], [-oy, 0], [oy, 0],
+    [-hl * 0.5, ox], [-hl * 0.5, -ox], [hl * 0.5, ox], [hl * 0.5, -ox],
+    [-oy * 1.3, 0], [oy * 1.3, 0], [-oy * 1.3, ox], [oy * 1.3, -ox]
   ];
   let spot = null;
   for (const [lx, ly] of offsets) {
@@ -1123,6 +1943,7 @@ function getInteriorFor(b) {
 
 function enterBuilding(b) {
   if (G.inTruck || G.inside) return;
+  if (VEHICLE_POINT_KINDS[b.kind]) { openVehiclesModal(VEHICLE_POINT_KINDS[b.kind]); return; }
   const I = getInteriorFor(b);
   G.inside = {
     buildingId: b.id,
@@ -1213,8 +2034,11 @@ function doAction() {
     enterTruck();
   } else if (c.type === 'exit') {
     exitTruck();
+  } else if (c.type === 'vehiclePoint') {
+    openVehiclesModal(G.modalOpen ? G.vehicleModal.tab : c.pointKind);
   } else if (c.type === 'building') {
-    enterBuilding(c.building);
+    if (VEHICLE_POINT_KINDS[c.building.kind]) openVehiclesModal(VEHICLE_POINT_KINDS[c.building.kind]);
+    else enterBuilding(c.building);
   } else if (c.type === 'exitBuilding') {
     exitBuilding();
   }
@@ -1256,15 +2080,38 @@ function footFree(x, y) {
   if (!insideWorld(x, y, 14)) return false;
   if (circleTouchesWater(floor, x, y, 10)) return false;
   if (circleHitsSolid(world, x, y, 10)) return false;
-  if (obbDist(x, y, G.truck.x, G.truck.y, G.truck.angle, 46, 21) <= 11.5) return false;
+  const { hl, hw } = truckHalfDims(G.truck);
+  if (obbDist(x, y, G.truck.x, G.truck.y, G.truck.angle, hl, hw) <= 11.5) return false;
+  if (G.trailer) {
+    const td = truckHalfDims(G.trailer);
+    if (obbDist(x, y, G.trailer.x, G.trailer.y, G.trailer.angle, td.hl, td.hw) <= 10.5) return false;
+  }
   return true;
 }
 
-function truckFits(x, y, angle) {
+function truckFits(x, y, angle, vehicle = G.truck) {
+  const hl = (vehicle && vehicle.len) || 46;
+  const hw = (vehicle && vehicle.wid) || 21;
   const cos = Math.cos(angle), sin = Math.sin(angle);
-  for (const [off, r] of [[0, 20], [22, 16], [-22, 16], [34, 12], [-34, 12]]) {
+  const r = Math.max(7, Math.min(21, hw * 0.88));
+  const offsets = [-hl * 0.72, -hl * 0.3, 0, hl * 0.3, hl * 0.72];
+  for (const off of offsets) {
     const px = x + cos * off, py = y + sin * off;
     if (!insideWorld(px, py, r + 3)) return false;
+    if (circleHitsSolid(world, px, py, r)) return false;
+    if (circleTouchesWater(floor, px, py, r)) return false;
+  }
+  return true;
+}
+
+function trailerFits(x, y, angle, trailer) {
+  const tl = trailer.len || 40;
+  const tw = trailer.wid || 20;
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  const r = Math.max(8, Math.min(22, tw * 0.88));
+  for (const off of [-tl * 0.7, -tl * 0.25, tl * 0.25, tl * 0.7]) {
+    const px = x + cos * off, py = y + sin * off;
+    if (!insideWorld(px, py, r + 2)) return false;
     if (circleHitsSolid(world, px, py, r)) return false;
     if (circleTouchesWater(floor, px, py, r)) return false;
   }
@@ -1301,21 +2148,72 @@ function updateFoot(dt, ix, iy) {
   G.actorY = h.y;
 }
 
+function updateTrailerPhysics(dt) {
+  const tl = G.trailer;
+  if (!tl || tl.hitchedTo !== G.truck.uid) return;
+  const tr = G.truck;
+  const hl = tr.len || 46;
+  const thl = tl.len || 40;
+  const thw = tl.wid || 20;
+  const hx = tr.x - Math.cos(tr.angle) * (hl + 6);
+  const hy = tr.y - Math.sin(tr.angle) * (hl + 6);
+  // Het draaipunt van de trailer (de as) blijft zoveel mogelijk staan; de dissel
+  // trekt de trailer mee achter de trekhaak. Zo ontstaat realistisch naloopgedrag.
+  const axleX = tl.x - Math.cos(tl.angle) * thl * 0.35;
+  const axleY = tl.y - Math.sin(tl.angle) * thl * 0.35;
+  let want = Math.atan2(hy - axleY, hx - axleX);
+  if (!Number.isFinite(want)) want = tr.angle;
+  let diff = wrapAngle(want - tr.angle);
+  const maxSwivel = 1.22;
+  if (diff > maxSwivel) diff = maxSwivel;
+  if (diff < -maxSwivel) diff = -maxSwivel;
+  const targetAngle = tr.angle + diff;
+  const k = 1 - Math.exp(-dt * 16);
+  const newAngle = wrapAngle(tl.angle + wrapAngle(targetAngle - tl.angle) * k);
+  const ncx = hx - Math.cos(newAngle) * thl * 0.82;
+  const ncy = hy - Math.sin(newAngle) * thl * 0.82;
+  const speed = Math.abs(tr.speed);
+  if (speed < 8 || trailerFits(ncx, ncy, newAngle, tl)) {
+    tl.angle = newAngle;
+    tl.x = ncx;
+    tl.y = ncy;
+  } else {
+    // Trailer loopt vast tegen een rand of gebouw: rem de combinatie af.
+    tr.speed *= Math.max(0.55, 1 - dt * 7);
+    G.shake = Math.max(G.shake, clamp(speed / 900, 0.08, 0.28));
+    if (speed > 70 && Math.random() < dt * 12) {
+      spawnDust(ncx - Math.cos(newAngle) * thl * 0.8, ncy - Math.sin(newAngle) * thl * 0.8, 0, 0, '206,194,168');
+    }
+  }
+  tl.speed = tr.speed * 0.97;
+  tl.braking = tr.braking;
+  tl.steer = tr.steer * 0.4;
+  tl.rpm = 0;
+}
+
 function updateTruck(dt, throttle, steer) {
   const tr = G.truck;
+  const stats = activeStats();
+  const model = stats.model;
   const onPaved = floor.sample(tr.x, tr.y).paved;
-  const maxF = onPaved ? 332 : 192;
-  const maxR = onPaved ? 138 : 108;
-  const accel = onPaved ? 260 : 205;
-  const brake = 580;
-  const drag = onPaved ? 52 : 135;
+  const offroad = stats.offroad ?? 0.5;
+  const maxF = stats.topSpeedPx * (onPaved ? 1 : clamp(0.56 + offroad * 0.42, 0.58, 0.94));
+  const reverseRatio = model.reverse ?? 0.34;
+  const maxR = Math.max(28, maxF * reverseRatio);
+  const accel = stats.accel * (onPaved ? 1.75 : 1.38);
+  const brake = stats.brake * (onPaved ? 1.12 : 0.95);
+  const drag = onPaved ? (36 + stats.mass * 0.0024) : (92 + stats.mass * 0.008);
+  const shiftLock = tr.shifting > 0;
+  if (tr.shifting > 0) tr.shifting = Math.max(0, tr.shifting - dt);
+  tr.steer = steer;
+  tr.handbrake = false;
 
   if (throttle > 0.04) {
     if (tr.speed < -2) tr.speed = Math.min(0, tr.speed + brake * throttle * dt);
-    else tr.speed = Math.min(maxF, tr.speed + accel * throttle * dt * (1 - 0.4 * clamp(tr.speed / maxF, 0, 1)));
+    else if (!shiftLock) tr.speed = Math.min(maxF, tr.speed + accel * throttle * dt * (1 - 0.44 * clamp(tr.speed / maxF, 0, 1)));
   } else if (throttle < -0.04) {
     if (tr.speed > 2) tr.speed = Math.max(0, tr.speed + brake * throttle * dt);
-    else tr.speed = Math.max(-maxR, tr.speed + accel * 0.8 * throttle * dt);
+    else tr.speed = Math.max(-maxR, tr.speed + accel * 0.74 * throttle * dt);
   } else {
     const d = drag * dt;
     if (Math.abs(tr.speed) <= d) tr.speed = 0;
@@ -1324,16 +2222,46 @@ function updateTruck(dt, throttle, steer) {
   if (tr.speed > maxF) tr.speed = Math.max(maxF, tr.speed - brake * dt);
   if (tr.speed < -maxR) tr.speed = Math.min(-maxR, tr.speed + brake * dt);
 
+  tr.throttle = throttle;
   tr.braking = (throttle < -0.05 && tr.speed > 4) || (Math.abs(throttle) <= 0.05 && Math.abs(tr.speed) > 12) || (throttle > 0.05 && tr.speed < -4);
+  tr.hardBrake = tr.braking && Math.abs(tr.speed) > maxF * 0.45;
 
-  const sp = Math.abs(tr.speed);
+  // Transmissie & toeren voor HUD en geluid.
+  const absSpeed = Math.abs(tr.speed);
+  const speedRatio = clamp(absSpeed / Math.max(1, stats.topSpeedPx), 0, 1);
+  const gears = Math.max(1, stats.gears || 1);
+  let gear = 0;
+  if (tr.speed < -3) gear = -1;
+  else if (absSpeed > 3) gear = gears <= 1 ? 1 : clamp(Math.floor(speedRatio * gears) + 1, 1, gears);
+  const prevGear = tr.gear || 0;
+  if (gear > 0 && prevGear > 0 && gear > prevGear && tr.shifting <= 0) {
+    tr.shifting = stats.model.shiftTime || 0.18;
+    audio.sfx('shift');
+    if (stats.exhaust.crackle > 0.3 && throttle < 0.25 && stats.exhaust.crackle > Math.random() * 0.55) {
+      audio.sfx('backfire');
+    }
+  }
+  tr.gear = gear;
+  const gearFrac = gears > 1 && gear > 0 ? clamp(speedRatio * gears - (gear - 1), 0, 1) : speedRatio;
+  const idle = stats.model.idleRpm || 0;
+  const red = Math.max(idle + 300, stats.model.redlineRpm || 6000);
+  const revRatio = gears > 1 ? clamp(gearFrac * 0.84 + speedRatio * 0.16, 0, 1) : speedRatio;
+  const targetRpm = red > 0 ? idle + (red - idle) * clamp(revRatio * (throttle > 0.04 ? 1 : 0.72) + (throttle > 0.04 ? 0.12 : 0), 0, 1) : 0;
+  tr.rpm += (targetRpm - tr.rpm) * (1 - Math.exp(-dt * 9));
+  tr.gearRatio = speedRatio;
+
+  const sp = absSpeed;
   if (Math.abs(steer) > 0.03 && sp > 3) {
-    const grip = clamp(sp / 92, 0, 1);
-    const hiDamp = 1 - 0.3 * clamp((sp - 110) / (maxF - 110), 0, 1);
-    const turn = 2.45 * Math.pow(grip, 0.68) * hiDamp * Math.sign(tr.speed);
+    const grip = clamp(sp / (68 + stats.grip * 34), 0, 1);
+    const hiDamp = 1 - 0.28 * clamp((sp - 110) / Math.max(20, maxF - 110), 0, 1);
+    const gripFactor = clamp(0.72 + stats.grip * 0.34, 0.75, 1.12);
+    const turn = stats.turn * gripFactor * Math.pow(grip, 0.68) * hiDamp * Math.sign(tr.speed) * (onPaved ? 1 : 0.86);
     const newAngle = tr.angle + steer * turn * dt;
     if (truckFits(tr.x, tr.y, newAngle)) tr.angle = newAngle;
     else tr.speed *= 0.94;
+    tr.skid = clamp((sp / Math.max(1, maxF)) * (stats.grip < 0.8 ? 0.6 : 0.25), 0, 1);
+  } else {
+    tr.skid *= Math.max(0, 1 - dt * 6);
   }
 
   const step = tr.speed * dt;
@@ -1357,6 +2285,12 @@ function updateTruck(dt, throttle, steer) {
       if (Math.abs(tr.speed) < 14) tr.speed = 0;
     }
   }
+  // Rollen op onverhard terrein voor lichte voertuigen.
+  if (!onPaved && sp > 40 && Math.random() < dt * (model.category === 'scooter' || model.category === 'motor' ? 20 : 9)) {
+    spawnDust(tr.x - Math.cos(tr.angle) * (tr.len || 40) * 0.7, tr.y - Math.sin(tr.angle) * (tr.len || 40) * 0.7,
+      -Math.cos(tr.angle) * 16, -Math.sin(tr.angle) * 16, '196,178,140');
+  }
+  updateTrailerPhysics(dt);
   G.actorX = tr.x;
   G.actorY = tr.y;
 }
@@ -1365,16 +2299,26 @@ function checkTrafficCollision(dt) {
   if (G.crashCd > 0) G.crashCd = Math.max(0, G.crashCd - dt);
   if (!G.inTruck || !traffic) return;
   const tr = G.truck;
+  const { hl, hw } = truckHalfDims(tr);
+  const crashR = Math.max(24, Math.min(46, (hl + hw) * 0.62));
+  const bodies = [{ x: tr.x, y: tr.y, r: crashR }];
+  if (G.trailer) {
+    const td = truckHalfDims(G.trailer);
+    bodies.push({ x: G.trailer.x, y: G.trailer.y, r: Math.max(24, Math.min(46, (td.hl + td.hw) * 0.62)) });
+  }
   for (const v of traffic.vehicles) {
-    if (Math.abs(v.x - tr.x) > 86 || Math.abs(v.y - tr.y) > 86) continue;
-    const d = Math.hypot(v.x - tr.x, v.y - tr.y);
-    if (d < 44 && G.crashCd <= 0 && Math.abs(tr.speed) > 40) {
+    if (Math.abs(v.x - tr.x) > 140 || Math.abs(v.y - tr.y) > 140) continue;
+    let hitBody = null;
+    for (const body of bodies) {
+      if (Math.hypot(v.x - body.x, v.y - body.y) < body.r + 6) { hitBody = body; break; }
+    }
+    if (hitBody && G.crashCd <= 0 && Math.abs(tr.speed) > 40) {
       G.crashCd = 0.7;
       tr.speed = -tr.speed * 0.34;
       G.shake = Math.max(G.shake, 0.42);
       audio.sfx('thud');
-      spawnSparkles((tr.x + v.x) / 2, (tr.y + v.y) / 2, 9, '#ffe3a8');
-      addFloatText(tr.x, tr.y - 42, 'Bots!', '#ffdcc2');
+      spawnSparkles((hitBody.x + v.x) / 2, (hitBody.y + v.y) / 2, 9, '#ffe3a8');
+      addFloatText(hitBody.x, hitBody.y - 42, 'Bots!', '#ffdcc2');
       break;
     }
   }
@@ -1424,10 +2368,12 @@ function computeContext() {
       if (!best || score < best.score) best = { type: 'sign', sign: s, score, text: 'Lees het bord', label: 'Lees', sub: 'Lezen' };
     }
   }
-  const dTruck = obbDist(h.x, h.y, G.truck.x, G.truck.y, G.truck.angle, 46, 21);
+  const dims = truckHalfDims(G.truck);
+  const dTruck = obbDist(h.x, h.y, G.truck.x, G.truck.y, G.truck.angle, dims.hl, dims.hw);
   if (dTruck < 48) {
     const score = 0.3 + Math.max(0, dTruck) / 190;
-    if (!best || score < best.score) best = { type: 'truck', score, text: 'Stap in de truck', label: 'Instap', sub: 'Instappen' };
+    const model = getModel(G.truck.modelId);
+    if (!best || score < best.score) best = { type: 'truck', score, text: `Stap in · ${model.name}`, label: 'Instap', sub: 'Instappen' };
   }
   const activeTarget = deliveries && deliveries.activeRoute ? getActiveTarget(deliveries) : null;
   for (const b of world.buildings) {
@@ -1437,9 +2383,13 @@ function computeContext() {
     const range = 58;
     if (d < range) {
       const isTarget = activeTarget && activeTarget.buildingId === b.id;
+      const pointKind = VEHICLE_POINT_KINDS[b.kind];
       const score = d / range + (isTarget ? -0.45 : 0.14);
       if (!best || score < best.score) {
-        if (isTarget) {
+        if (!isTarget && pointKind) {
+          const info = VEHICLE_POINT_LABELS[pointKind];
+          best = { type: 'vehiclePoint', pointKind, building: b, score, text: `${info.text} · ${b.name}`, label: info.label, sub: info.sub };
+        } else if (isTarget) {
           const pickup = activeTarget.kind === 'pickup';
           best = {
             type: 'building', building: b, score,
@@ -1538,9 +2488,12 @@ function updateHud() {
   // vehicle meter
   if (G.inTruck) {
     const tr = G.truck;
+    const st = activeStats();
     const kmh = Math.round(Math.abs(tr.speed) * 0.24);
-    const gear = tr.speed < -4 ? 'R' : (Math.abs(tr.speed) < 4 ? 'P' : (Math.abs(tr.speed) < 95 ? '1' : (Math.abs(tr.speed) < 195 ? '2' : '3')));
-    const fill = Math.round(clamp(Math.abs(tr.speed) / (tr.speed >= 0 ? 332 : 138), 0, 1) * 100);
+    const driveGear = tr.gear > 0 ? String(tr.gear) : ((tr.speed || 0) > 20 ? 'D' : (tr.speed < -4 ? 'R' : 'P'));
+    const gear = tr.speed < -4 ? 'R' : (Math.abs(tr.speed) < 4 ? 'P' : (st.gears <= 1 ? 'D' : driveGear));
+    const maxPx = Math.max(1, st.topSpeedPx);
+    const fill = Math.round(clamp(Math.abs(tr.speed) / (tr.speed >= 0 ? maxPx : maxPx * (st.model.reverse || 0.34)), 0, 1) * 100);
     if (hc.gear !== gear) { hc.gear = gear; $('drive-gear').textContent = gear; }
     if (hc.kmh !== kmh) { hc.kmh = kmh; $('drive-speed').textContent = `${kmh} km/u`; }
     if (hc.fill !== fill) { hc.fill = fill; $('drive-meter-fill').style.width = fill + '%'; }
@@ -1612,39 +2565,52 @@ function updateEffects(dt, throttle = 0) {
     fx.firefly = 0.2;
   }
 
-  // truck exhaust & off-road dust
+  // truck exhaust & off-road dust (voertuigafhankelijk)
   if (G.state === 'playing' && G.inTruck) {
     const tr = G.truck;
+    const st = activeStats();
+    const model = st.model;
     const sp = Math.abs(tr.speed);
-    const sr = clamp(sp / 332, 0, 1);
+    const sr = clamp(sp / Math.max(1, st.topSpeedPx), 0, 1);
+    const hl = tr.len || 46;
     fx.exhaust -= dt;
     if (fx.exhaust <= 0) {
-      fx.exhaust = 0.09 + (1 - sr) * 0.2;
+      fx.exhaust = 0.09 + (1 - sr) * 0.2 + (model.category === 'scooter' ? 0.08 : 0);
       if (sp > 3 || Math.abs(throttle) > 0.1) {
-        const rx = tr.x - Math.cos(tr.angle) * 44, ry = tr.y - Math.sin(tr.angle) * 44;
+        const rx = tr.x - Math.cos(tr.angle) * (hl + 2), ry = tr.y - Math.sin(tr.angle) * (hl + 2);
         spawnSmoke(rx, ry + 6, {
-          size: 2.6 + sr * 1.6, grow: 7, life: 0.55 + sr * 0.25, alpha: 0.24,
-          color: '228,226,220', vx: -Math.cos(tr.angle) * 12, vy: -Math.sin(tr.angle) * 12 - 5
+          size: 2.6 + sr * 1.6 + (st.exhaust.volume - 1) * 1.2, grow: 7, life: 0.55 + sr * 0.25, alpha: 0.18 + (st.exhaust.crackle * 0.08),
+          color: model.engineType && model.engineType.startsWith('diesel') ? '72,74,76' : '228,226,220',
+          vx: -Math.cos(tr.angle) * 12, vy: -Math.sin(tr.angle) * 12 - 5
         });
       }
     }
     if (sp > 70 && !floor.sample(tr.x, tr.y).paved) {
       if (Math.random() < dt * 30) {
-        spawnDust(tr.x - Math.cos(tr.angle) * 34, tr.y - Math.sin(tr.angle) * 34,
+        spawnDust(tr.x - Math.cos(tr.angle) * hl * 0.75, tr.y - Math.sin(tr.angle) * hl * 0.75,
           -Math.cos(tr.angle) * 22, -Math.sin(tr.angle) * 22, '198,180,140');
       }
     }
     if (tr.braking && sp > 60 && Math.random() < dt * 18) {
-      spawnDust(tr.x + Math.cos(tr.angle) * Math.sign(tr.speed) * 36, tr.y + Math.sin(tr.angle) * Math.sign(tr.speed) * 36, 0, 0, '220,216,206');
+      spawnDust(tr.x + Math.cos(tr.angle) * Math.sign(tr.speed) * hl * 0.78, tr.y + Math.sin(tr.angle) * Math.sign(tr.speed) * hl * 0.78, 0, 0, '220,216,206');
+    }
+    if (G.trailer && tr.braking && Math.random() < dt * 10) {
+      const tl = G.trailer;
+      spawnDust(tl.x - Math.cos(tl.angle) * (tl.len || 40) * 0.6, tl.y - Math.sin(tl.angle) * (tl.len || 40) * 0.6, 0, 0, '214,208,194');
     }
   }
 
-  // audio engine loop
+  // audio engine loop met voertuigprofiel (toeren, cilinders, uitlaat)
   G.engineTimer -= dt;
   if (G.engineTimer <= 0) {
-    G.engineTimer = 0.1;
+    G.engineTimer = 0.05;
     const active = G.state === 'playing' && G.inTruck && !G.modalOpen;
-    audio.setEngine(active ? clamp(Math.abs(G.truck.speed) / 332, 0, 1) : 0, active);
+    const st = activeStats();
+    const tr = G.truck;
+    const idle = st.model.idleRpm || 0;
+    const red = Math.max(idle + 300, st.model.redlineRpm || 6000);
+    const rpmRatio = red > 0 ? clamp((tr.rpm - idle) / (red - idle), 0, 1) : clamp(Math.abs(tr.speed) / Math.max(1, st.topSpeedPx), 0, 1);
+    audio.setEngineState(active ? rpmRatio : 0, clamp(Math.abs(tr.throttle || 0), 0, 1), active);
   }
 }
 
@@ -2310,7 +3276,12 @@ function drawNightLights(wx0, wx1, wy0, wy1, zoom, cx, cy, env) {
     drawGlow(glowCache.cool, v.x + Math.cos(v.angle) * (len + 6), v.y + Math.sin(v.angle) * (len + 6), 52, 0.75 * strength);
   };
   if (night > 0.06) {
-    if (G.inTruck) addHeadlights(G.truck, 48, night);
+    if (G.inTruck) addHeadlights(G.truck, (G.truck.len || 46) + 2, night);
+    if (hitchedTrailer() && G.trailer.x > wx0 - 120 && G.trailer.x < wx1 + 120 && G.trailer.y > wy0 - 120 && G.trailer.y < wy1 + 120) {
+      const tx = G.trailer.x - Math.cos(G.trailer.angle) * ((G.trailer.len || 40) + 4);
+      const ty = G.trailer.y - Math.sin(G.trailer.angle) * ((G.trailer.len || 40) + 4);
+      drawGlow(glowCache.red, tx, ty, 34, (G.trailer.braking ? 0.6 : 0.26) * night);
+    }
     if (traffic) {
       for (const v of traffic.vehicles) {
         if (v.x < wx0 - 260 || v.x > wx1 + 260 || v.y < wy0 - 260 || v.y > wy1 + 260) continue;
@@ -2442,8 +3413,8 @@ function drawWorldLabels() {
   if (G.state === 'playing' && !G.modalOpen) {
     if (!G.inTruck) {
       const tr = G.truck;
-      const halfL = (tr.len || 92) / 2;
-      const halfW = (tr.wid || 42) / 2;
+      const halfL = tr.len || 46;
+      const halfW = tr.wid || 21;
       const halfH = Math.abs(Math.sin(tr.angle)) * halfL + Math.abs(Math.cos(tr.angle)) * halfW;
       const tipY = sy(tr.y) - (halfH + 2) * zoom;
       drawOwnedVehicleSign(g, sx(tr.x), tipY, G.animTime);
@@ -2867,6 +3838,9 @@ function render() {
   if (tr.x > wx0 - 100 && tr.x < wx1 + 100 && tr.y > wy0 - 100 && tr.y < wy1 + 100) {
     items.push({ kind: 'truck', ref: tr, sortY: tr.y + 10 });
   }
+  if (G.trailer && G.trailer.x > wx0 - 120 && G.trailer.x < wx1 + 120 && G.trailer.y > wy0 - 120 && G.trailer.y < wy1 + 120) {
+    items.push({ kind: 'trailer', ref: G.trailer, sortY: G.trailer.y + 8 });
+  }
   if (!G.inTruck) {
     items.push({ kind: 'hero', ref: G.hero, sortY: G.hero.y + 8 });
   }
@@ -2894,6 +3868,7 @@ function render() {
         break;
       case 'animal': drawAnimal(ctx, r, t); break;
       case 'truck':
+      case 'trailer':
       case 'traffic': drawVehicle(ctx, r, t); break;
       case 'hero':
         drawPerson(ctx, r.x, r.y, r.angle, {
@@ -2989,7 +3964,7 @@ function updatePlayCamera() {
   const z = basePlayZoom();
   if (G.inTruck) {
     const tr = G.truck;
-    const sr = clamp(Math.abs(tr.speed) / 332, 0, 1);
+    const sr = clamp(Math.abs(tr.speed) / Math.max(1, activeStats().topSpeedPx), 0, 1);
     const lead = 26 + tr.speed * 0.15;
     G.camTarget.x = tr.x + Math.cos(tr.angle) * lead;
     G.camTarget.y = tr.y + Math.sin(tr.angle) * lead;
@@ -3117,6 +4092,7 @@ function update(dt) {
     drawMinimap();
     }
   } else {
+    if (G.modalOpen === 'modal-vehicles') updateShowroom(dt);
     updateContextUI(false);
     smoothCamera(dt, 3.5);
     // slow particles down but keep the world alive behind modals
@@ -3160,6 +4136,10 @@ function onKeyDown(e) {
     if (G.state === 'playing' && !G.modalOpen) doAction();
     return;
   }
+  if (k === 'c') {
+    if (G.state === 'playing' && !G.modalOpen && !G.dialogue) toggleTrailerHitch();
+    return;
+  }
   if (k === 'f' || k === 'x') { horn(); return; }
   if (k === 'h') { if (G.state === 'playing') toggleHelp(); return; }
   if (k === 'o') { toggleOptions(); return; }
@@ -3168,6 +4148,7 @@ function onKeyDown(e) {
     else if (G.modalOpen === 'modal-map') closeMap();
     else if (G.modalOpen === 'modal-routes') closeRoutes();
     else if (G.modalOpen === 'modal-options') closeOptions();
+    else if (G.modalOpen === 'modal-vehicles') closeVehiclesModal();
     else if (G.dialogue) closeDialogue();
     return;
   }
@@ -3223,8 +4204,10 @@ function bindUI() {
       else if (id === 'modal-map') closeMap();
       else if (id === 'modal-routes') closeRoutes();
       else if (id === 'modal-options') closeOptions();
+      else if (id === 'modal-vehicles') closeVehiclesModal();
     });
   });
+  bindVehicleModalUI();
   $('modal-options').addEventListener('click', (e) => {
     if (e.target === $('modal-options')) { closeOptions(); return; }
     const choice = e.target.closest('[data-gps]');
@@ -3409,7 +4392,7 @@ async function boot() {
   floor = buildFloor(world);
   roadGraph = buildRoadGraph(world.roads);
   deliveryCatalog = createCatalog(world);
-  deliveries = createDeliveryState(deliveryCatalog, G.clock, 11);
+  deliveries = createDeliveryState(deliveryCatalog, G.clock, 11, activeCapacity());
   sprites = createTreeSprites();
   for (const n of world.npcs) n.angle = n.facing ?? PI / 2;
   buildMinimapBg();

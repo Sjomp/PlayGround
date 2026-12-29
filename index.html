@@ -190,8 +190,9 @@
             <ul>
               <li><b>W / S</b>: gas en rem · <b>A / D</b>: sturen</li>
               <li><b>Mobiel:</b> aparte knoppen voor sturen, gas en rem</li>
-              <li><b>E</b> of <b>A</b>: uitstappen</li>
+              <li><b>E</b> of <b>A</b>: uitstappen · <b>C</b>: trailer koppelen of losmaken</li>
               <li><b>F</b> of <b>TOET</b>: claxonneren</li>
+              <li>Bij <b>Garage Zonnekracht</b>, <b>AutoPlaza</b> en <b>Inruilplein Zon</b> koop, verkoop, stall en tune je al je voertuigen en trailers.</li>
             </ul>
           </div>
           <div class="help-col">
@@ -205,7 +206,7 @@
             <h3><span class="help-ico">📦</span> Bezorgritten</h3>
             <ul>
               <li>Open de <b>Bezorgbeurs</b> met <b>R</b> of de knop <b>Ritten</b> en kies een rit met 1 tot 3 afleveringen.</li>
-              <li>Elke rit laadt één product in de truck: meel, bloemen, vis of groenten. De lading past binnen de truck (max. 12 eenheden).</li>
+              <li>Elke rit laadt één product in je actieve voertuig: meel, bloemen, vis of groenten. De lading moet binnen de capaciteit van voertuig + accessoires + gekoppelde trailer passen.</li>
               <li>Loop naar de voordeur van de leverancier en druk op <b>E</b> om in te laden. Breng daarna de lading naar elke bestemming.</li>
               <li>De markt verandert met de tijd en de vraag: bekijk de prijzen en trends in de beurs.</li>
             </ul>
@@ -319,6 +320,47 @@
         <div id="routes-active" class="routes-active hidden"></div>
         <div id="routes-list" class="routes-list"></div>
         <p class="routes-note">Rijd of wandel naar de gemarkeerde deur. Bij de leverancier laad je in en bij elke bestemming lever je af. Ritten met meer afleveringen en langere afstanden geven meer geld en XP.</p>
+      </div>
+    </div>
+
+    <!-- ======================= Vehicle showroom modal ======================= -->
+    <div id="modal-vehicles" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="vehicles-title">
+      <div class="modal-card vehicles-card glass-strong">
+        <button class="modal-close" data-close="modal-vehicles" aria-label="Voertuigpunt sluiten" type="button">×</button>
+        <div class="vehicles-head">
+          <div>
+            <div class="modal-kicker" id="vehicles-kicker">AutoPlaza Zonnevallei</div>
+            <h2 id="vehicles-title">Kies je voertuig</h2>
+          </div>
+          <div class="routes-purse" aria-label="Spaargeld">
+            <b id="vehicles-money">€ 0</b>
+            <span id="vehicles-active-label">Actief: Wegwijs Bakwagen 12</span>
+          </div>
+        </div>
+        <div class="v-tabs" role="tablist" aria-label="Voertuigpunt">
+          <button class="v-tab" type="button" role="tab" data-vtab="dealer">🏷️ Dealer</button>
+          <button class="v-tab" type="button" role="tab" data-vtab="garage">🔧 Garage &amp; tuning</button>
+          <button class="v-tab" type="button" role="tab" data-vtab="sales">💰 Inruil &amp; verkoop</button>
+        </div>
+        <div class="v-layout">
+          <aside class="v-preview">
+            <div class="showroom-frame">
+              <canvas id="showroom-canvas" aria-label="3D-showroom van het geselecteerde voertuig"></canvas>
+              <span class="showroom-badge" id="showroom-badge">3D-showroom</span>
+              <span class="showroom-hint">Sleep om te draaien</span>
+            </div>
+            <div class="v-preview-info">
+              <div class="v-preview-title">
+                <span id="v-preview-emoji" aria-hidden="true">🚚</span>
+                <div><h3 id="v-preview-name">Wegwijs Bakwagen 12</h3><small id="v-preview-cat">Bakwagen</small></div>
+              </div>
+              <p id="v-preview-desc"></p>
+              <div id="v-preview-stats" class="sh-stats"></div>
+              <div id="v-preview-cap" class="v-cap-line"></div>
+            </div>
+          </aside>
+          <section id="v-panel" class="v-panel" aria-live="polite"></section>
+        </div>
       </div>
     </div>
 

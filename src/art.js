@@ -1,6 +1,7 @@
 import {
   TAU, PI, clamp, lerp, rgba, roundRectPath, ellipse, fillEllipse, pick, mulberry32
 } from './utils.js';
+import { getModel, getPaintScheme } from './vehicles.js';
 
 /* ------------------------------------------------------------------ */
 /*  Shared helpers                                                     */
@@ -89,6 +90,18 @@ function drawIcon(g, kind, x, y, r, color = '#fff4dc', accent = '#8a4a2a') {
   } else if (kind === 'barn') {
     g.beginPath(); g.moveTo(-r, r * 0.8); g.lineTo(-r, -r * 0.25); g.lineTo(0, -r); g.lineTo(r, -r * 0.25); g.lineTo(r, r * 0.8); g.closePath(); g.stroke();
     g.strokeRect(-r * 0.42, r * 0.1, r * 0.84, r * 0.7);
+  } else if (kind === 'car') {
+    roundRectPath(g, -r, -r * 0.18, r * 1.8, r * 0.72, r * 0.18); g.stroke();
+    g.beginPath(); g.moveTo(-r * 0.45, -r * 0.18); g.lineTo(-r * 0.18, -r * 0.66); g.lineTo(r * 0.62, -r * 0.66); g.lineTo(r * 0.86, -r * 0.18); g.stroke();
+    fillCircleSimple(g, -r * 0.5, r * 0.55, r * 0.2, color);
+    fillCircleSimple(g, r * 0.5, r * 0.55, r * 0.2, color);
+  } else if (kind === 'wrench') {
+    g.beginPath(); g.moveTo(-r * 0.72, r * 0.72); g.lineTo(r * 0.28, -r * 0.28); g.stroke();
+    g.beginPath(); g.arc(r * 0.45, -r * 0.45, r * 0.36, PI * 0.15, PI * 1.35); g.stroke();
+    fillCircleSimple(g, -r * 0.72, r * 0.72, r * 0.16, color);
+  } else if (kind === 'tag') {
+    g.beginPath(); g.moveTo(-r * 0.82, -r * 0.28); g.lineTo(-r * 0.25, -r * 0.82); g.lineTo(r * 0.85, -r * 0.82); g.lineTo(r * 0.85, r * 0.35); g.lineTo(r * 0.3, r * 0.86); g.closePath(); g.stroke();
+    fillCircleSimple(g, r * 0.28, -r * 0.3, r * 0.13, color);
   }
   g.restore();
 }
@@ -775,7 +788,407 @@ export function vehicleSpec(kind) {
   return VEHICLE_SPECS[kind] || VEHICLE_SPECS.car;
 }
 
+function drawOwnedWheel(g, x, y, r, rimColor, spokes = 5) {
+  fillCircleSimple(g, x, y, r, '#20262b');
+  fillCircleSimple(g, x, y, r * 0.58, rimColor || '#9aa5ad');
+  fillCircleSimple(g, x, y, r * 0.22, '#2b3237');
+  g.save();
+  g.strokeStyle = 'rgba(30,38,42,.55)';
+  g.lineWidth = Math.max(0.8, r * 0.12);
+  for (let i = 0; i < spokes; i++) {
+    const a = (i / spokes) * TAU;
+    g.beginPath();
+    g.moveTo(x + Math.cos(a) * r * 0.2, y + Math.sin(a) * r * 0.2);
+    g.lineTo(x + Math.cos(a) * r * 0.56, y + Math.sin(a) * r * 0.56);
+    g.stroke();
+  }
+  g.restore();
+}
+
+function drawOwnedVehicle(g, v, time) {
+  const m = getModel(v.modelId);
+  const sc = getPaintScheme(v);
+  const style = m.style;
+  const L = v.len || m.len || 40;
+  const W = v.wid || m.wid || 20;
+  const acc = v.accessories || {};
+  const braking = !!v.braking;
+  const rim = sc.rim;
+  const spokes = sc.rimSpokes || 5;
+  const wheelR = W * (style === 'scooter' ? 0.34 : style === 'motor' || style === 'sportbike' ? 0.34 : style === 'trailer' ? 0.32 : 0.28);
+  const wheelW = Math.max(3, W * 0.2);
+
+  g.save();
+  g.translate(v.x, v.y);
+  // schaduw
+  g.save();
+  g.rotate(v.angle);
+  g.fillStyle = 'rgba(15,32,28,.26)';
+  roundRectPath(g, -L - 3, -W + 2, L * 2 + 8, W * 2 + 3, 9);
+  g.fill();
+  g.restore();
+  g.rotate(v.angle);
+
+  const wheel = (wx, wy, r = wheelR) => {
+    g.save();
+    g.translate(wx, wy);
+    g.rotate(PI / 2);
+    // canvas cirkel blijft cirkel; tekenen op assen
+    g.restore();
+    drawOwnedWheel(g, wx, wy, r, rim, spokes);
+  };
+
+  if (style === 'trailer') {
+    const kind = m.trailerKind || 'open';
+    const axles = kind === 'lowboy' ? [-L * 0.44, -L * 0.16, L * 0.12] : [-L * 0.36, -L * 0.06];
+    for (const az of axles) {
+      for (const sy of [-W * 0.86, W * 0.86]) {
+        g.fillStyle = '#23292e';
+        roundRectPath(g, az - 6, sy - wheelW / 2, 12, wheelW, 2.5); g.fill();
+      }
+    }
+    // dissel / koppeling vooraan
+    g.fillStyle = '#3a4247';
+    roundRectPath(g, L * 0.72, -W * 0.14, L * 0.34, W * 0.28, 3); g.fill();
+    fillCircleSimple(g, L * 1.03, 0, W * 0.16, '#262d31');
+    if (kind === 'open' || kind === 'lowboy') {
+      g.fillStyle = kind === 'lowboy' ? sc.base : '#946f49';
+      roundRectPath(g, -L, -W, L * 1.72, W * 2, 4); g.fill();
+      g.strokeStyle = 'rgba(40,28,18,.5)'; g.lineWidth = 2; g.stroke();
+      // houten/vloer latten
+      g.strokeStyle = 'rgba(255,238,205,.18)'; g.lineWidth = 1.2;
+      for (let x = -L + 6; x < L * 0.68; x += 7) {
+        g.beginPath(); g.moveTo(x, -W + 3); g.lineTo(x, W - 3); g.stroke();
+      }
+      // zijwanden
+      g.fillStyle = shadeHex(sc.base, -0.16);
+      g.fillRect(-L, -W, L * 1.72, 2.8);
+      g.fillRect(-L, W - 2.8, L * 1.72, 2.8);
+      // achterklep
+      g.fillRect(-L, -W, 3, W * 2);
+    } else {
+      const col = sc.base;
+      const grad = g.createLinearGradient(0, -W, 0, W);
+      grad.addColorStop(0, shadeHex(col, 0.18));
+      grad.addColorStop(0.45, col);
+      grad.addColorStop(1, shadeHex(col, -0.2));
+      g.fillStyle = grad;
+      roundRectPath(g, -L, -W, L * 1.78, W * 2, 4); g.fill();
+      g.strokeStyle = 'rgba(30,36,38,.45)'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = sc.secondary || '#2f8f8c';
+      g.fillRect(-L + 6, -W + 2, L * 1.66, 2.6);
+      g.fillRect(-L + 6, W - 4.6, L * 1.66, 2.6);
+      if (kind === 'reefer') {
+        g.fillStyle = '#cbd5da';
+        roundRectPath(g, L * 0.56, -W * 0.55, W * 0.55, W * 1.1, 3); g.fill();
+        g.strokeStyle = 'rgba(50,60,64,.4)'; g.lineWidth = 1.2; g.stroke();
+      }
+      // dakribbels
+      g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 1.2;
+      for (let x = -L + 10; x < L * 0.68; x += 9) {
+        g.beginPath(); g.moveTo(x, -W + 5); g.lineTo(x, W - 5); g.stroke();
+      }
+    }
+    if (acc.sparewheel) {
+      drawOwnedWheel(g, -L + 6, 0, W * 0.3, rim, spokes);
+    }
+    // reflecterende achterlichten
+    for (const sy of [-W + 3, W - 3]) {
+      fillEllipse(g, -L + 1, sy, 1.6, 2.4, braking ? '#ff5a48' : '#b83a32');
+    }
+    return;
+  }
+
+  if (style === 'scooter') {
+    wheel(L * 0.66, 0); wheel(-L * 0.66, 0);
+    // achterbody
+    g.fillStyle = sc.base;
+    roundRectPath(g, -L * 0.72, -W * 0.48, L * 1.06, W * 0.96, W * 0.34); g.fill();
+    g.strokeStyle = 'rgba(20,30,32,.35)'; g.lineWidth = 1.4; g.stroke();
+    // treeplank
+    g.fillStyle = '#2e3438';
+    roundRectPath(g, -L * 0.2, -W * 0.32, L * 0.75, W * 0.64, 3); g.fill();
+    // frontschild
+    g.fillStyle = sc.baseLight || shadeHex(sc.base, 0.16);
+    roundRectPath(g, L * 0.45, -W * 0.62, L * 0.2, W * 1.24, 4); g.fill();
+    g.fillStyle = '#26333a';
+    roundRectPath(g, L * 0.5, -W * 0.7, L * 0.07, W * 1.4, 2); g.fill();
+    // zadel
+    g.fillStyle = '#282d31';
+    roundRectPath(g, -L * 0.55, -W * 0.34, L * 0.48, W * 0.68, 4); g.fill();
+    // koplamp
+    fillEllipse(g, L * 0.63, 0, 2.4, 3.1, '#fff2b0');
+    if (acc.rearBox) {
+      g.fillStyle = shadeHex(sc.base, -0.18);
+      roundRectPath(g, -L * 0.95, -W * 0.45, L * 0.36, W * 0.9, 3); g.fill();
+      g.strokeStyle = sc.accent || '#ffd45c'; g.lineWidth = 1.2; g.stroke();
+    }
+  } else if (style === 'motor' || style === 'sportbike') {
+    const sport = style === 'sportbike';
+    wheel(L * 0.64, 0, W * 0.36); wheel(-L * 0.62, 0, W * 0.38);
+    const grad = g.createLinearGradient(0, -W * 0.7, 0, W * 0.7);
+    grad.addColorStop(0, shadeHex(sc.base, 0.2));
+    grad.addColorStop(0.5, sc.base);
+    grad.addColorStop(1, shadeHex(sc.base, -0.22));
+    g.fillStyle = grad;
+    roundRectPath(g, -L * 0.6, -W * 0.48, L * 1.18, W * 0.96, W * 0.34); g.fill();
+    g.strokeStyle = 'rgba(20,28,30,.4)'; g.lineWidth = 1.5; g.stroke();
+    // tank
+    g.fillStyle = sport ? sc.secondary || sc.base : sc.baseLight || shadeHex(sc.base, 0.16);
+    roundRectPath(g, L * 0.02, -W * 0.42, L * 0.32, W * 0.84, 5); g.fill();
+    // zadel
+    g.fillStyle = '#24292d';
+    roundRectPath(g, -L * 0.48, -W * 0.28, L * 0.5, W * 0.56, 4); g.fill();
+    // stuur
+    g.fillStyle = '#2b3236';
+    roundRectPath(g, L * 0.34, -W * 0.86, 3.5, W * 1.72, 2); g.fill();
+    // ruitje / kuip
+    g.fillStyle = sc.glass;
+    roundRectPath(g, L * 0.46, -W * 0.36, L * 0.16, W * 0.72, 4); g.fill();
+    // koplamp
+    fillEllipse(g, L * 0.58, 0, 2.6, 2.2, '#fff2b0');
+    // uitlaat
+    g.fillStyle = '#c7d0d6';
+    roundRectPath(g, -L * 0.82, W * 0.3, L * 0.4, 3, 1.5); g.fill();
+    if (acc.rearBox) {
+      g.fillStyle = shadeHex(sc.base, -0.2);
+      roundRectPath(g, -L * 0.95, -W * 0.44, L * 0.26, W * 0.88, 3); g.fill();
+      g.strokeStyle = sc.accent || '#ffd45c'; g.lineWidth = 1.2; g.stroke();
+    }
+    if (acc.saddlebags) {
+      g.fillStyle = '#6b4a2f';
+      roundRectPath(g, -L * 0.68, -W * 0.62, L * 0.4, W * 0.22, 3); g.fill();
+      roundRectPath(g, -L * 0.68, W * 0.4, L * 0.4, W * 0.22, 3); g.fill();
+    }
+    if (acc.windshield) {
+      g.fillStyle = 'rgba(127,181,207,.55)';
+      roundRectPath(g, L * 0.42, -W * 0.48, L * 0.1, W * 0.96, 3); g.fill();
+    }
+  } else if (style === 'tractor') {
+    wheel(L * 0.58, -W * 0.82, W * 0.34); wheel(L * 0.58, W * 0.82, W * 0.34);
+    wheel(-L * 0.42, -W * 0.84, W * 0.48); wheel(-L * 0.42, W * 0.84, W * 0.48);
+    // chassis
+    g.fillStyle = '#3e464b';
+    roundRectPath(g, -L * 0.72, -W * 0.42, L * 1.5, W * 0.84, 4); g.fill();
+    // motorkap
+    g.fillStyle = sc.base;
+    roundRectPath(g, L * 0.14, -W * 0.52, L * 0.78, W * 1.04, 6); g.fill();
+    g.strokeStyle = 'rgba(20,30,32,.4)'; g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = '#2b3238';
+    roundRectPath(g, L * 0.86, -W * 0.44, 3.5, W * 0.88, 2); g.fill();
+    // cabine
+    g.fillStyle = sc.baseLight || shadeHex(sc.base, 0.14);
+    roundRectPath(g, -L * 0.56, -W * 0.66, L * 0.68, W * 1.32, 6); g.fill();
+    g.strokeStyle = 'rgba(20,30,32,.42)'; g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = sc.glass;
+    roundRectPath(g, -L * 0.5, -W * 0.54, L * 0.24, W * 1.08, 3); g.fill();
+    g.fillStyle = 'rgba(180,225,240,.3)';
+    roundRectPath(g, -L * 0.48, -W * 0.48, 2.5, W * 0.96, 1); g.fill();
+    // uitlaatpijp
+    fillCircleSimple(g, L * 0.28, -W * 0.56, 2.6, '#4a5257');
+    // zadelkoppeling
+    fillCircleSimple(g, -L * 0.62, 0, W * 0.2, '#5a6268');
+    fillCircleSimple(g, -L * 0.62, 0, W * 0.09, '#252c30');
+    fillEllipse(g, L * 0.9, 0, 2.4, 3.2, '#fff2b0');
+  } else {
+    // relativeer auto, sport, busje, bakwagen en vrachtwagen
+    const isVan = style === 'van';
+    const isBox = style === 'boxtruck';
+    const isTruck = style === 'truck';
+    const isSport = style === 'sport';
+    const axles = isTruck ? [L * 0.62, -L * 0.28, -L * 0.62] : (isBox || isVan ? [L * 0.6, -L * 0.58] : [L * 0.58, -L * 0.58]);
+    for (const az of axles) {
+      for (const sy of [-W * 0.88, W * 0.88]) {
+        g.save();
+        g.translate(az, sy);
+        g.fillStyle = '#22282d';
+        const ww = isTruck ? 15 : 12;
+        roundRectPath(g, -ww / 2, -wheelW / 2, ww, wheelW, 2.5); g.fill();
+        g.fillStyle = rim;
+        roundRectPath(g, -ww / 4, -wheelW / 4, ww / 2, wheelW / 2, 1); g.fill();
+        g.restore();
+      }
+    }
+    const grad = g.createLinearGradient(0, -W, 0, W);
+    grad.addColorStop(0, shadeHex(sc.base, 0.18));
+    grad.addColorStop(0.45, sc.base);
+    grad.addColorStop(1, shadeHex(sc.base, -0.22));
+    g.fillStyle = grad;
+    roundRectPath(g, -L, -W, L * 2, W * 2, Math.min(9, W * 0.42)); g.fill();
+    g.strokeStyle = 'rgba(20,28,30,.4)'; g.lineWidth = 1.8; g.stroke();
+
+    const lightColor = sc.glass;
+    const lightGlass = sc.glassLight;
+    if (isVan || isBox || isTruck) {
+      // laadbak / carrosserie
+      const boxFront = isVan ? L * 0.48 : L * 0.36;
+      const boxBack = -L;
+      const boxCol = isVan ? shadeHex(sc.base, 0.08) : (sc.secondary || sc.baseLight);
+      const boxGrad = g.createLinearGradient(0, -W, 0, W);
+      boxGrad.addColorStop(0, shadeHex(boxCol, 0.18));
+      boxGrad.addColorStop(0.5, boxCol);
+      boxGrad.addColorStop(1, shadeHex(boxCol, -0.18));
+      g.fillStyle = boxGrad;
+      roundRectPath(g, boxBack, -W, boxFront - boxBack, W * 2, isVan ? 7 : 5); g.fill();
+      g.strokeStyle = 'rgba(20,28,30,.42)'; g.lineWidth = 1.7; g.stroke();
+      if (isBox || isTruck) {
+        g.fillStyle = sc.accent || '#fff2c9';
+        roundRectPath(g, -L * 0.3, -W * 0.34, L * 0.72, W * 0.68, 3); g.fill();
+        g.strokeStyle = 'rgba(60,40,20,.3)'; g.lineWidth = 1.2; g.stroke();
+        // dakribbels
+        g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 1.2;
+        for (let rx = -L + 9; rx < boxFront - 6; rx += 9) {
+          g.beginPath(); g.moveTo(rx, -W + 4); g.lineTo(rx, W - 4); g.stroke();
+        }
+      }
+      // cabine
+      const cabBack = isVan ? L * 0.38 : L * 0.28;
+      const cabFront = L;
+      const cabGrad = g.createLinearGradient(0, -W + 1, 0, W - 1);
+      cabGrad.addColorStop(0, sc.baseLight || shadeHex(sc.base, 0.22));
+      cabGrad.addColorStop(0.6, shadeHex(sc.base, 0.08));
+      cabGrad.addColorStop(1, sc.baseDark || shadeHex(sc.base, -0.2));
+      g.fillStyle = cabGrad;
+      roundRectPath(g, cabBack, -W + 1, cabFront - cabBack, W * 2 - 2, 6); g.fill();
+      g.strokeStyle = 'rgba(20,28,30,.45)'; g.lineWidth = 1.7; g.stroke();
+      // voorruit
+      g.fillStyle = lightColor;
+      roundRectPath(g, cabFront - L * 0.15, -W + 4, Math.max(4, L * 0.08), W * 2 - 8, 2.5); g.fill();
+      g.fillStyle = lightGlass;
+      roundRectPath(g, cabFront - L * 0.14, -W + 5.2, 2, W * 2 - 10.4, 1); g.fill();
+      // zijramen
+      g.fillStyle = lightColor;
+      for (const sy of [-W + 2.6, W - 5.2]) {
+        roundRectPath(g, cabBack + 4, sy, Math.max(6, (cabFront - cabBack) * 0.42), 2.6, 1.2); g.fill();
+      }
+      // koplampen
+      for (const sy of [-W + 4, W - 4]) fillEllipse(g, cabFront - 1.5, sy, 2.2, 3, '#fff2b0');
+      if (isBox || isTruck) {
+        // daklichtbalk
+        g.fillStyle = '#f2b33d';
+        roundRectPath(g, cabFront - L * 0.24, -W * 0.4, 3.5, W * 0.8, 2); g.fill();
+      }
+      // achterlichten
+      for (const sy of [-W + 4, W - 4]) {
+        roundRectPath(g, boxBack - 1, sy - 1.5, 2.2, 3, 1);
+        g.fillStyle = braking ? '#ff5a4a' : '#c94a3d'; g.fill();
+      }
+    } else {
+      // personenauto / sport
+      const cabBack = -L * (isSport ? 0.42 : 0.5);
+      const cabFront = L * (isSport ? 0.28 : 0.34);
+      // motorkap / koffer
+      g.fillStyle = shadeHex(sc.base, 0.12);
+      roundRectPath(g, L * 0.22, -W + 3, L * 0.72, W * 2 - 6, 4); g.fill();
+      g.strokeStyle = 'rgba(20,30,34,.18)'; g.lineWidth = 1.2; g.stroke();
+      // cabine
+      g.fillStyle = sc.roof || shadeHex(sc.base, 0.08);
+      roundRectPath(g, cabBack, -W + 2.2, cabFront - cabBack, W * 2 - 4.4, 5.5); g.fill();
+      g.strokeStyle = 'rgba(20,30,34,.32)'; g.lineWidth = 1.4; g.stroke();
+      // ramen rondom
+      g.fillStyle = lightColor;
+      roundRectPath(g, cabFront - 1.5, -W + 3.5, 5, W * 2 - 7, 2); g.fill();
+      roundRectPath(g, cabBack - 3.5, -W + 4, 4, W * 2 - 8, 1.8); g.fill();
+      for (const sy of [-W + 2.4, W - 5]) {
+        roundRectPath(g, cabBack + 3, sy, (cabFront - cabBack) * 0.72, 2.5, 1.1); g.fill();
+      }
+      g.fillStyle = lightGlass;
+      roundRectPath(g, cabFront, -W + 4.6, 1.4, W * 2 - 9.2, 0.8); g.fill();
+      // koplampen
+      for (const sy of [-W + 4.1, W - 4.1]) fillEllipse(g, L - 2, sy, 2.1, 2.7, '#fff2b0');
+      // achterlichten
+      for (const sy of [-W + 4.1, W - 4.1]) {
+        roundRectPath(g, -L + 0.4, sy - 1.6, 2.2, 3.2, 1);
+        g.fillStyle = braking ? '#ff5a48' : '#b83a32'; g.fill();
+      }
+    }
+
+    // Paintjob-details
+    if (v.paintjob === 'stripe' || v.paintjob === 'rally') {
+      const col = v.paintjob === 'rally' ? '#fff8ea' : (sc.secondary || '#fff8ea');
+      g.fillStyle = col;
+      g.fillRect(-L + 5, -W * 0.18, L * 2 - 12, W * 0.12);
+      g.fillRect(-L + 5, W * 0.06, L * 2 - 12, W * 0.12);
+    } else if (v.paintjob === 'pinstripe') {
+      g.strokeStyle = sc.accent || '#ffd45c'; g.lineWidth = 1.6;
+      for (const sy of [-W + 2, W - 2]) {
+        g.beginPath(); g.moveTo(-L + 4, sy); g.lineTo(L - 4, sy); g.stroke();
+      }
+    } else if (v.paintjob === 'twotone') {
+      g.fillStyle = sc.secondary || '#f7f1e4';
+      roundRectPath(g, L * 0.2, -W + 2, L * 0.72, W * 2 - 4, 4); g.fill();
+    } else if (v.paintjob === 'delivery') {
+      g.fillStyle = sc.secondary || '#2f8f8c';
+      g.fillRect(-L + 3, -W + 1.5, L * 2 - 6, 2.6);
+      g.fillRect(-L + 3, W - 4.1, L * 2 - 6, 2.6);
+    } else if (v.paintjob === 'camo') {
+      g.save();
+      roundRectPath(g, -L, -W, L * 2, W * 2, 8); g.clip();
+      g.fillStyle = sc.secondary || '#466b3c';
+      fillEllipse(g, -L * 0.35, -W * 0.2, L * 0.22, W * 0.42, sc.secondary || '#466b3c');
+      fillEllipse(g, L * 0.25, W * 0.3, L * 0.2, W * 0.36, sc.accent || '#b8a56a');
+      fillEllipse(g, -L * 0.05, -W * 0.55, L * 0.16, W * 0.28, sc.roof || '#3a5234');
+      g.restore();
+    }
+    // Accessoires
+    if (acc.roofrack) {
+      g.strokeStyle = '#41494e'; g.lineWidth = 2;
+      roundRectPath(g, -L * 0.45, -W * 0.66, L * 0.8, W * 1.32, 3); g.stroke();
+      g.fillStyle = sc.secondary || '#d9b77a';
+      roundRectPath(g, -L * 0.3, -W * 0.42, L * 0.5, W * 0.84, 3); g.fill();
+    }
+    if (acc.spoiler) {
+      g.fillStyle = shadeHex(sc.base, -0.26);
+      roundRectPath(g, -L - 1, -W * 0.86, 5, W * 1.72, 2); g.fill();
+    }
+    if (acc.bullbar) {
+      g.strokeStyle = '#4b5257'; g.lineWidth = 3;
+      roundRectPath(g, L - 1, -W * 0.78, 4, W * 1.56, 2); g.stroke();
+    }
+    if (acc.lightbar) {
+      g.fillStyle = '#2f363b';
+      roundRectPath(g, L * 0.48, -W * 0.48, 3, W * 0.96, 1.5); g.fill();
+      g.fillStyle = '#fff6c8';
+      for (let i = -2; i <= 2; i++) fillCircleSimple(g, L * 0.48 + 1.5, i * W * 0.16, 1.1, '#fff6c8');
+    }
+    if (acc.sidepipes) {
+      g.fillStyle = '#dbe3e8';
+      g.fillRect(-L * 0.55, -W - 1.4, L * 0.78, 2.2);
+      g.fillRect(-L * 0.55, W - 0.8, L * 0.78, 2.2);
+    }
+    if (acc.sparewheel) {
+      drawOwnedWheel(g, -L - 1.4, 0, W * 0.3, rim, spokes);
+    }
+  }
+
+  // Neon-ondergloed
+  if (acc.neon) {
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.strokeStyle = 'rgba(61,245,255,.65)';
+    g.lineWidth = 3;
+    g.shadowColor = '#3df5ff';
+    g.shadowBlur = 12;
+    roundRectPath(g, -L + 3, -W + 1, L * 2 - 6, W * 2 - 2, 7);
+    g.stroke();
+    g.restore();
+  }
+  // Rem- en achteruitlichtgloed
+  if (braking) {
+    g.fillStyle = 'rgba(255,86,64,.22)';
+    g.beginPath(); g.ellipse(-L - 4, 0, 6, W * 0.78, 0, 0, TAU); g.fill();
+  }
+  // Koplampgloed bij schemer (teken altijd heel subtiel)
+  g.fillStyle = 'rgba(255,240,170,.08)';
+  g.beginPath(); g.ellipse(L + 5, 0, 7, W * 0.7, 0, 0, TAU); g.fill();
+  g.restore();
+}
+
 export function drawVehicle(g, v, time = 0) {
+  if (v && v.style && v.style !== 'hero' && v.modelId) {
+    drawOwnedVehicle(g, v, time);
+    return;
+  }
   const spec = vehicleSpec(v.kind);
   const L = spec.L, W = spec.W;
   const isHero = v.kind === 'hero';

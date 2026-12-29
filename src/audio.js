@@ -30,9 +30,15 @@ export class GameAudio {
     this.nextNoteTime = 0;
     this.started = false;
     this.engineOsc = null;
+    this.engineOsc2 = null;
     this.engineGain = null;
+    this.engineGain2 = null;
     this.engineFilter = null;
+    this.engineSubGain = null;
+    this.turboOsc = null;
+    this.turboGain = null;
     this.engineTarget = 0;
+    this.profile = null;
   }
 
   init() {
@@ -65,6 +71,25 @@ export class GameAudio {
     this.engineFilter.connect(this.engineGain);
     this.engineGain.connect(this.master);
     this.engineOsc.start();
+
+    // Tweede stem voor cilinder/boxer/twin-karakter en een aparte turbostem.
+    this.engineOsc2 = ctx.createOscillator();
+    this.engineOsc2.type = 'triangle';
+    this.engineOsc2.frequency.value = 82;
+    this.engineGain2 = ctx.createGain();
+    this.engineGain2.gain.value = 0;
+    this.engineOsc2.connect(this.engineGain2);
+    this.engineGain2.connect(this.master);
+    this.engineOsc2.start();
+
+    this.turboOsc = ctx.createOscillator();
+    this.turboOsc.type = 'sine';
+    this.turboOsc.frequency.value = 900;
+    this.turboGain = ctx.createGain();
+    this.turboGain.gain.value = 0;
+    this.turboOsc.connect(this.turboGain);
+    this.turboGain.connect(this.master);
+    this.turboOsc.start();
   }
 
   resume() {
@@ -205,17 +230,78 @@ export class GameAudio {
       this.tone(180, t + 0.1, 0.16, 0.15, 'square');
     } else if (name === 'start') {
       [392, 523, 659, 784].forEach((n, i) => this.tone(n, t + i * 0.12, 0.42, 0.2, 'triangle'));
+    } else if (name === 'shift') {
+      this.noise(t, 0.045, 0.05, 900, 2400);
+      this.tone(150, t, 0.06, 0.06, 'square', 105);
+    } else if (name === 'backfire') {
+      this.noise(t, 0.11, 0.15, 180, 700);
+      this.tone(86, t, 0.13, 0.15, 'sawtooth', 48);
+    } else if (name === 'buy') {
+      this.tone(659, t, 0.12, 0.16, 'triangle');
+      this.tone(880, t + 0.09, 0.18, 0.16, 'triangle');
+      this.tone(1175, t + 0.18, 0.26, 0.14, 'triangle');
+    } else if (name === 'sell') {
+      this.tone(784, t, 0.12, 0.14, 'triangle');
+      this.tone(587, t + 0.1, 0.18, 0.14, 'triangle');
+    } else if (name === 'hitch') {
+      this.tone(190, t, 0.12, 0.2, 'square', 120);
+      this.noise(t, 0.08, 0.1, 300, 900);
     }
   }
 
-  setEngine(ratio, active) {
-    if (!this.ctx) return;
-    const target = active ? 0.035 + 0.075 * Math.min(1, ratio) : 0;
-    const t = this.ctx.currentTime;
-    this.engineGain.gain.setTargetAtTime(target, t, 0.12);
-    this.engineOsc.frequency.setTargetAtTime(48 + 90 * Math.min(1, ratio), t, 0.15);
-    this.engineFilter.frequency.setTargetAtTime(160 + 420 * Math.min(1, ratio), t, 0.2);
+  setVehicleProfile(profile) {
+    this.profile = profile || null;
   }
+
+  setEngine(ratio, active) {
+    this.setEngineState(ratio, 0.35, active);
+  }
+
+  setEngineState(ratio, load = 0.4, active = true) {
+    if (!this.ctx) return;
+    const p = this.profile;
+    const r = Math.max(0, Math.min(1, ratio || 0));
+    const t = this.ctx.currentTime;
+    if (!p || !p.cylinders) {
+      // Elektrisch/trailer/onbekend: zachte basis brom.
+      const target = active ? 0.025 + 0.06 * r : 0;
+      this.engineGain.gain.setTargetAtTime(target, t, 0.12);
+      this.engineOsc.frequency.setTargetAtTime(48 + 90 * r, t, 0.15);
+      this.engineFilter.frequency.setTargetAtTime(160 + 420 * r, t, 0.2);
+      this.engineGain2.gain.setTargetAtTime(0, t, 0.1);
+      this.turboGain.gain.setTargetAtTime(0, t, 0.1);
+      return;
+    }
+    const idle = p.idleRpm || 900;
+    const red = Math.max(idle + 400, p.redlineRpm || 6000);
+    const rpm = idle + (red - idle) * r;
+    const cyl = Math.max(1, p.cylinders);
+    // Basisfrequentie: motor-toeren omgerekend naar een hoorbare brom.
+    const base = Math.max(24, (rpm / 60) * (cyl / 2) * (p.twoStroke ? 1.25 : 1) * (p.note || 1));
+    const wave = ['sine', 'square', 'sawtooth', 'triangle'].includes(p.wave) ? p.wave : 'sawtooth';
+    if (this.engineOsc.type !== wave) this.engineOsc.type = wave;
+    const vol = (p.volume || 1);
+    const target = active ? (0.022 + 0.062 * r + 0.02 * load) * vol : 0;
+    this.engineGain.gain.setTargetAtTime(target, t, 0.08);
+    this.engineOsc.frequency.setTargetAtTime(base, t, 0.06);
+    const cutoff = Math.max(120, Math.min(5200, (p.filter || 1) * (260 + rpm * 0.32)));
+    this.engineFilter.frequency.setTargetAtTime(cutoff, t, 0.09);
+    // Tweede stem: hogere harmonische / boxer-onregelmaat / V-twin roffel.
+    const h2 = p.boxer ? 1.5 : (p.engineType === 'twin' ? 0.5 : (p.diesel ? 0.5 : 2));
+    this.engineOsc2.frequency.setTargetAtTime(base * h2 * (1 + (r - 0.5) * 0.02), t, 0.08);
+    this.engineGain2.gain.setTargetAtTime(active ? target * (p.boxer ? 0.42 : 0.28) : 0, t, 0.1);
+    // Turbo fluit bij toeren en gas.
+    if (this.turboGain) {
+      const tur = active ? (p.turbo || 0) * (0.015 + 0.05 * r * (0.5 + load)) : 0;
+      this.turboGain.gain.setTargetAtTime(tur, t, 0.12);
+      this.turboOsc.frequency.setTargetAtTime(700 + r * 1900 + (p.note || 1) * 140, t, 0.12);
+    }
+    // Aanhangerbelasting dempt iets en verlaagt de toon licht.
+    if (p.mass > 5000) {
+      this.engineGain.gain.setTargetAtTime(target * 0.86, t, 0.15);
+    }
+  }
+
 
   setMuted(m) {
     this.muted = m;

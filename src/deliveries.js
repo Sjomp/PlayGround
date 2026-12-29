@@ -285,15 +285,20 @@ function pickDestinations(catalog, productId, supplier, count, rng) {
   return chosen;
 }
 
-function buildRoute(state, catalog, productId, requestedDrops) {
+function buildRoute(state, catalog, productId, requestedDrops, capacity = TRUCK_CAPACITY) {
   const idNum = state.nextRouteId++;
+  const cap = Math.max(1, Math.floor(Number(capacity) || TRUCK_CAPACITY));
   const rng = mulberry32(
     (state.seed * 7919 + idNum * 104729 + state.market.tick * 131 + state.level * 17) >>> 0
   );
   const product = PRODUCTS[productId];
   const supplier = pickSupplier(catalog, productId, rng);
   if (!supplier) return null;
-  const picked = pickDestinations(catalog, productId, supplier, Math.max(1, Math.min(3, requestedDrops)), rng);
+  // Elke aflevering heeft minstens één eenheid nodig; grotere ladingen dan
+  // het voertuig aankan worden dus nooit gegenereerd of geaccepteerd.
+  const maxDropsByCapacity = Math.floor(cap / (product.weight * product.minQty));
+  if (maxDropsByCapacity < 1) return null;
+  const picked = pickDestinations(catalog, productId, supplier, Math.max(1, Math.min(3, requestedDrops, maxDropsByCapacity)), rng);
   if (!picked.length) return null;
 
   const dropCount = picked.length;
@@ -302,7 +307,7 @@ function buildRoute(state, catalog, productId, requestedDrops) {
   const rawDrops = [];
   for (let i = 0; i < dropCount; i++) {
     const remaining = dropCount - i - 1;
-    const maxByCapacity = Math.floor((TRUCK_CAPACITY - usedVolume - remaining * weight) / weight);
+    const maxByCapacity = Math.floor((cap - usedVolume - remaining * weight) / weight);
     const maxQty = Math.max(product.minQty, Math.min(
       product.maxQty + (dropCount === 1 ? 2 : 0),
       maxByCapacity
@@ -343,7 +348,7 @@ function buildRoute(state, catalog, productId, requestedDrops) {
   }
 
   const difficulty = clamp(
-    1 + totalDistance / 7000 + (dropCount - 1) * 0.55 + usedVolume / (TRUCK_CAPACITY * 3),
+    1 + totalDistance / 7000 + (dropCount - 1) * 0.55 + usedVolume / (cap * 3),
     1, 5
   );
   const stars = clamp(Math.round(difficulty), 1, 5);
@@ -376,7 +381,7 @@ function buildRoute(state, catalog, productId, requestedDrops) {
     drops: ordered,
     dropCount,
     cargoVolume: usedVolume,
-    capacity: TRUCK_CAPACITY,
+    capacity: cap,
     totalDistance,
     km: totalDistance / 1000,
     difficulty: Math.round(difficulty * 10) / 10,
@@ -393,33 +398,46 @@ function buildRoute(state, catalog, productId, requestedDrops) {
   };
 }
 
-export function refreshBoard(state, catalog) {
+export function refreshBoard(state, catalog, capacity = state.capacity || TRUCK_CAPACITY) {
   state.board = [];
+  const cap = Math.max(1, Math.floor(Number(capacity) || TRUCK_CAPACITY));
+  state.capacity = cap;
   if (!catalog || !catalog.buildings.length) {
     state.boardTick = state.market.tick;
     return state.board;
   }
-  // Altijd minstens één rit per product; de eerste vier laten 1, 2 en 3
-  // bezorgingen zien, de extra ritten variëren in omvang.
+  // Altijd een mix van kleine en grote ritten. De extra ritten zijn bewust
+  // klein zodat ook scooters en motoren werk op maat kunnen vinden.
   const baseCounts = [2, 3, 1, 2];
   for (let i = 0; i < PRODUCT_ORDER.length; i++) {
     const productId = PRODUCT_ORDER[i];
-    const base = buildRoute(state, catalog, productId, baseCounts[i]);
+    const base = buildRoute(state, catalog, productId, baseCounts[i], cap);
     if (base) state.board.push(base);
   }
+  // Kleine rit(en) voor lichte voertuigen.
+  const smallCap = Math.max(2, Math.min(cap, 4));
   for (let k = 0; k < 2; k++) {
     const rng = mulberry32((state.seed * 3571 + state.nextRouteId * 97 + state.market.tick * 53 + k * 19) >>> 0);
     const roll = rng();
-    const dropCount = roll < 0.22 ? 1 : (roll < 0.62 ? 2 : 3);
+    const dropCount = roll < 0.3 ? 1 : (roll < 0.72 ? 2 : 3);
     const productId = PRODUCT_ORDER[(state.market.tick + k + 1) % PRODUCT_ORDER.length];
-    const extra = buildRoute(state, catalog, productId, dropCount);
+    const extra = buildRoute(state, catalog, productId, dropCount, smallCap);
     if (extra) state.board.push(extra);
   }
+  // Als de capaciteit zo klein is dat er nog geen rit past, voeg een
+  // passende lichte rit toe (bijv. één bos bloemen of één kist groenten).
+  if (!state.board.some((r) => r.cargoVolume <= cap)) {
+    for (const productId of ['bloemen', 'groenten']) {
+      const tiny = buildRoute(state, catalog, productId, 1, Math.max(1, cap));
+      if (tiny) { state.board.push(tiny); break; }
+    }
+  }
+  state.board.sort((a, b) => a.cargoVolume - b.cargoVolume || a.id.localeCompare(b.id));
   state.boardTick = state.market.tick;
   return state.board;
 }
 
-export function createDeliveryState(catalog, clockMin = 9 * 60 + 30, seed = 11) {
+export function createDeliveryState(catalog, clockMin = 9 * 60 + 30, seed = 11, capacity = TRUCK_CAPACITY) {
   const state = {
     seed,
     money: 0,
@@ -432,22 +450,29 @@ export function createDeliveryState(catalog, clockMin = 9 * 60 + 30, seed = 11) 
     board: [],
     boardTick: null,
     nextRouteId: 1,
+    capacity: Math.max(1, Math.floor(Number(capacity) || TRUCK_CAPACITY)),
     market: buildMarket(clockMin, seed)
   };
-  refreshBoard(state, catalog);
+  refreshBoard(state, catalog, state.capacity);
   return state;
 }
 
-export function syncDelivery(state, catalog, clockMin) {
+export function syncDelivery(state, catalog, clockMin, capacity = state.capacity || TRUCK_CAPACITY) {
   if (!state) return { marketChanged: false, boardChanged: false };
+  const cap = Math.max(1, Math.floor(Number(capacity) || TRUCK_CAPACITY));
   const marketChanged = advanceMarket(state.market, clockMin);
   let boardChanged = false;
   if (!state.board || !state.board.length) {
-    refreshBoard(state, catalog);
+    refreshBoard(state, catalog, cap);
     boardChanged = true;
-  } else if (!state.activeRoute && state.market.tick - state.boardTick >= 2) {
-    refreshBoard(state, catalog);
+  } else if (!state.activeRoute && (state.market.tick - state.boardTick >= 2 || state.capacity !== cap)) {
+    refreshBoard(state, catalog, cap);
     boardChanged = true;
+  } else if (state.capacity !== cap) {
+    state.capacity = cap;
+  }
+  if (state.activeRoute && state.activeRoute.cargoVolume <= cap) {
+    state.activeRoute.capacity = cap;
   }
   return { marketChanged, boardChanged };
 }
@@ -490,10 +515,12 @@ function registerSale(state, productId, qty) {
   }
 }
 
-export function acceptRoute(state, routeId) {
+export function acceptRoute(state, routeId, capacity = state.capacity || TRUCK_CAPACITY) {
   if (state.activeRoute) return { ok: false, reason: 'active' };
   const idx = state.board.findIndex((r) => r.id === routeId);
   if (idx < 0) return { ok: false, reason: 'missing' };
+  const cap = Math.max(1, Math.floor(Number(capacity) || TRUCK_CAPACITY));
+  if (state.board[idx].cargoVolume > cap) return { ok: false, reason: 'capacity' };
   const route = clone(state.board[idx]);
   route.phase = 'pickup';
   route.cargoLoaded = false;
@@ -504,9 +531,11 @@ export function acceptRoute(state, routeId) {
   return { ok: true, route };
 }
 
-export function loadTruck(state) {
+export function loadTruck(state, capacity = TRUCK_CAPACITY) {
   const route = state.activeRoute;
   if (!route || route.phase !== 'pickup') return { ok: false, reason: 'not-pickup' };
+  const cap = Math.max(1, Math.floor(Number(capacity) || TRUCK_CAPACITY));
+  if (route.cargoVolume > cap) return { ok: false, reason: 'capacity', capacity: cap, needed: route.cargoVolume };
   route.phase = 'deliver';
   route.cargoLoaded = true;
   const qty = route.drops.reduce((sum, d) => sum + d.qty, 0);
@@ -580,7 +609,7 @@ export function deliverCurrent(state, catalog) {
   if (finished) {
     state.completedRoutes += 1;
     state.activeRoute = null;
-    if (catalog) refreshBoard(state, catalog);
+    if (catalog) refreshBoard(state, catalog, state.capacity);
   }
   return {
     ok: true,
@@ -606,6 +635,6 @@ export function abandonRoute(state, catalog) {
   if (!state.activeRoute) return { ok: false };
   const route = state.activeRoute;
   state.activeRoute = null;
-  if (catalog) refreshBoard(state, catalog);
+  if (catalog) refreshBoard(state, catalog, state.capacity);
   return { ok: true, route };
 }
