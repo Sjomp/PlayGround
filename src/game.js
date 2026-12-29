@@ -237,6 +237,7 @@ const G = {
   vehicleModal: { mode: 'dealer', tab: 'dealer', previewKey: null, selectedUid: 'voertuig-start', previewModelId: 'bakwagen-12', filter: 'all', draft: null, yaw: 0.72, pitch: 0.34, dragging: false, dragX: 0, dragY: 0, lastT: 0 },
   cam: { x: 1080 * S, y: 1020 * S, zoom: 0.8 },
   camTarget: { x: 1080 * S, y: 1020 * S, zoom: 0.8 },
+  speedZoom: 0,
   shake: 0,
   zoneId: null,
   actorX: 1300 * S, actorY: 1214 * S,
@@ -4221,20 +4222,27 @@ function updateAttractCamera(dt) {
   clampCamera(G.camTarget);
 }
 
-function updatePlayCamera() {
+function updatePlayCamera(dt = 0) {
   const z = basePlayZoom();
+  let targetSpeedZoom = 0;
   if (G.inTruck) {
     const tr = G.truck;
     const sr = clamp(Math.abs(tr.speed) / Math.max(1, activeStats().topSpeedPx), 0, 1);
+    // Pas bij hogere snelheden langzaam uitzoomen zodat je meer van de wereld ziet.
+    // Op desktop maximaal 20% verder uitgezoomd, op touch 15% om alles leesbaar te houden.
+    const maxOut = isTouchLayout ? 0.15 : 0.20;
+    targetSpeedZoom = smoothstep(0.08, 0.95, sr) * maxOut;
     const lead = 26 + tr.speed * 0.15;
     G.camTarget.x = tr.x + Math.cos(tr.angle) * lead;
     G.camTarget.y = tr.y + Math.sin(tr.angle) * lead;
-    G.camTarget.zoom = z * (1 - 0.06 * sr);
   } else {
     G.camTarget.x = G.hero.x + G.hero.vx * 0.16;
     G.camTarget.y = G.hero.y + G.hero.vy * 0.16;
-    G.camTarget.zoom = z;
   }
+  // De zoom-overgang krijgt een eigen, rustiger tempo dan het volgen van de camera.
+  const kz = dt > 0 ? 1 - Math.exp(-dt * 1.5) : 0;
+  G.speedZoom += (targetSpeedZoom - G.speedZoom) * kz;
+  G.camTarget.zoom = z * (1 - G.speedZoom);
   clampCamera(G.camTarget);
 }
 
@@ -4352,7 +4360,7 @@ function update(dt) {
 
     updateContext();
     updateHud();
-    updatePlayCamera();
+    updatePlayCamera(dt);
     smoothCamera(dt, 5.2);
     updateViewBounds();
     updateEffects(dt, truckThrottle);
