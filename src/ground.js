@@ -905,26 +905,31 @@ function drawRoads(g, world, rng) {
   g.lineCap = 'round';
   g.lineJoin = 'round';
 
-  // Outer kerbs / gravel shoulders
-  for (const r of world.roads) {
-    const p0 = r.a, p1 = r.b;
-    if (r.sidewalk) {
-      g.strokeStyle = '#ad9f8c'; g.lineWidth = r.w + 38;
-      g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke();
-      g.strokeStyle = '#d9d1c2'; g.lineWidth = r.w + 30;
-      g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke();
-    } else {
-      g.strokeStyle = '#9f8f6f'; g.lineWidth = r.w + 32;
-      g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke();
-      g.strokeStyle = '#cdbc96'; g.lineWidth = r.w + 24;
-      g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke();
-    }
+  const strokeRoad = (r, width, style) => {
+    g.strokeStyle = style;
+    g.lineWidth = width;
+    g.beginPath();
+    g.moveTo(r.a[0], r.a[1]);
+    g.lineTo(r.b[0], r.b[1]);
+    g.stroke();
+  };
+
+  // Layer the network instead of painting complete roads one after another:
+  // outer rims first (narrowest first, so a wider road wins at junctions),
+  // then gravel shoulders, then paved sidewalks, and finally all asphalt.
+  // This keeps round road ends from poking through a crossing sidewalk.
+  const byWidth = [...world.roads].sort((a, b) => a.w - b.w);
+  for (const r of byWidth) {
+    strokeRoad(r, r.w + (r.sidewalk ? 38 : 32), r.sidewalk ? '#ad9f8c' : '#9f8f6f');
   }
-  // Asphalt
   for (const r of world.roads) {
-    g.strokeStyle = '#59616b';
-    g.lineWidth = r.w;
-    g.beginPath(); g.moveTo(r.a[0], r.a[1]); g.lineTo(r.b[0], r.b[1]); g.stroke();
+    if (!r.sidewalk) strokeRoad(r, r.w + 24, '#cdbc96');
+  }
+  for (const r of world.roads) {
+    if (r.sidewalk) strokeRoad(r, r.w + 30, '#d9d1c2');
+  }
+  for (const r of world.roads) {
+    strokeRoad(r, r.w, '#59616b');
   }
   // Sidewalk paver joints
   g.save();
@@ -1044,8 +1049,10 @@ function drawRoads(g, world, rng) {
 /*  Paved areas                                                        */
 /* ------------------------------------------------------------------ */
 
-function drawPaved(g, world, rng) {
+function drawPaved(g, world, rng, layer = 'base') {
   for (const a of world.pavedAreas) {
+    if (layer === 'base' && a.type === 'asphalt') continue; // laadbaaien snijden na de wegen in de stoep
+    if (layer === 'after' && a.type !== 'asphalt') continue;
     g.save();
     roundRectPath(g, a.x, a.y, a.w, a.h, a.r);
     g.clip();
@@ -1146,20 +1153,60 @@ function drawPaved(g, world, rng) {
         fillEllipse(g, x, y, 6 + rng() * 12, 3 + rng() * 4, rng() < 0.5 ? 'rgba(30,38,46,.12)' : 'rgba(235,240,240,.06)', rng() * 3);
       }
       if (a.type === 'parking') {
-        g.strokeStyle = 'rgba(247,240,224,.66)';
-        g.lineWidth = 2.4;
+        // Markeer de parkeervakken op ware grootte (wereld-px), ongeacht de
+        // schaal van het plein: nette vakken van ~54 px breed en één of twee
+        // rijen rond een middengang, met één blauw P-bord per parkeerplaats.
+        const wide = a.w >= a.h;
+        const longLen = wide ? a.w : a.h;
+        const shortLen = wide ? a.h : a.w;
+        const edge = 9;
+        const signZone = 38;
+        const stallStep = 54;
+        const twoRows = shortLen >= 156;
+        const depth = twoRows
+          ? clamp((shortLen - 12 - 58) / 2, 46, 62)
+          : clamp(shortLen - edge - 46, 42, 68);
+        const aisle = twoRows ? shortLen - 2 * (edge + depth) : shortLen - edge - depth;
+        const usable = Math.max(80, longLen - 2 * edge - signZone);
+        const slots = Math.max(2, Math.round(usable / stallStep));
+        const spacing = usable / slots;
+        const ox = wide ? a.x + edge : a.x;
+        const oy = wide ? a.y : a.y + edge;
+
+        g.strokeStyle = 'rgba(247,240,224,.62)';
+        g.lineWidth = 2.2;
         g.lineCap = 'butt';
-        if (a.w > a.h) {
-          for (let xx = a.x + 20; xx <= a.x + a.w - 16; xx += 27) {
-            g.beginPath(); g.moveTo(xx, a.y + 10); g.lineTo(xx, a.y + a.h - 10); g.stroke();
-          }
-          g.fillStyle = 'rgba(93,176,210,.36)';
-          roundRectPath(g, a.x + a.w - 46, a.y + 10, 36, 38, 5); g.fill();
-        } else {
-          for (let yy = a.y + 14; yy <= a.y + a.h - 10; yy += 25) {
-            g.beginPath(); g.moveTo(a.x + 12, yy); g.lineTo(a.x + a.w - 12, yy); g.stroke();
+        for (let i = 0; i <= slots; i++) {
+          const t = i * spacing;
+          if (wide) {
+            const x = ox + t;
+            g.beginPath(); g.moveTo(x, a.y + edge); g.lineTo(x, a.y + edge + depth); g.stroke();
+            if (twoRows) {
+              g.beginPath(); g.moveTo(x, a.y + a.h - edge - depth); g.lineTo(x, a.y + a.h - edge); g.stroke();
+            }
+          } else {
+            const y = oy + t;
+            g.beginPath(); g.moveTo(a.x + edge, y); g.lineTo(a.x + edge + depth, y); g.stroke();
+            if (twoRows) {
+              g.beginPath(); g.moveTo(a.x + a.w - edge - depth, y); g.lineTo(a.x + a.w - edge, y); g.stroke();
+            }
           }
         }
+        // Eén blauw parkeerbord in de vrije strook aan het uiteinde.
+        const signX = wide ? a.x + a.w - edge - signZone / 2 : a.x + edge + depth + aisle / 2;
+        const signY = wide ? a.y + (twoRows ? a.h / 2 : edge + depth + aisle / 2) : a.y + a.h - edge - signZone / 2;
+        g.fillStyle = '#2878ad';
+        roundRectPath(g, signX - 15, signY - 15, 30, 30, 6); g.fill();
+        g.strokeStyle = 'rgba(255,255,255,.8)';
+        g.lineWidth = 1.6;
+        roundRectPath(g, signX - 15, signY - 15, 30, 30, 6); g.stroke();
+        g.fillStyle = '#fffaf0';
+        g.font = 'bold 21px system-ui, -apple-system, "Segoe UI", sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('P', signX, signY + 1);
+        g.textAlign = 'start';
+        g.textBaseline = 'alphabetic';
       }
     }
     g.restore();
@@ -1172,8 +1219,15 @@ function drawPaved(g, world, rng) {
     } else if (a.type === 'asphalt' || a.type === 'parking') {
       roundRectPath(g, a.x + 1.5, a.y + 1.5, a.w - 3, a.h - 3, a.r);
       g.strokeStyle = 'rgba(34,40,47,.45)'; g.lineWidth = 3; g.stroke();
-      roundRectPath(g, a.x + 5, a.y + 5, a.w - 10, a.h - 10, Math.max(2, a.r - 4));
-      g.strokeStyle = 'rgba(246,240,224,.45)'; g.lineWidth = 2; g.setLineDash([12, 8]); g.stroke(); g.setLineDash([]);
+      if (a.type === 'asphalt') {
+        // Laadbaai: alleen een dunne rand langs de bovenzijde, zodat de
+        // inrit naar de rijbaan open en vloeiend blijft.
+        g.strokeStyle = 'rgba(246,240,224,.42)'; g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(a.x + 9, a.y + 2);
+        g.lineTo(a.x + a.w - 9, a.y + 2);
+        g.stroke();
+      }
     } else if (a.type === 'deck') {
       roundRectPath(g, a.x + 1.5, a.y + 1.5, a.w - 3, a.h - 3, a.r);
       g.strokeStyle = 'rgba(95,60,32,.45)'; g.lineWidth = 3; g.stroke();
@@ -1331,8 +1385,11 @@ function paintGround(g, world, floor) {
   drawFields(g, world);
   drawWater(g, world, rng);
   drawPaths(g, world, rng);
-  drawRoads(g, world, rng);
+  // Paved areas first, roads on top: plazas and parkings sluiten zo naadloos
+  // aan op de stoep/kerb zonder dat tegels of randen over het asfalt lopen.
   drawPaved(g, world, rng);
+  drawRoads(g, world, rng);
+  drawPaved(g, world, rng, 'after');
   drawFences(g, world);
   drawGroundScatter(g, world, floor, rng);
 }
@@ -1351,7 +1408,7 @@ class MultiGradient {
 // canvas te hoeven aanmaken.
 function createMultiContext(ctxs) {
   const multi = {};
-  for (const prop of ['fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin']) {
+  for (const prop of ['fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'font', 'textAlign', 'textBaseline']) {
     Object.defineProperty(multi, prop, {
       get() { return undefined; },
       set(value) {
@@ -1365,7 +1422,7 @@ function createMultiContext(ctxs) {
   }
   for (const name of [
     'beginPath', 'closePath', 'moveTo', 'lineTo', 'quadraticCurveTo', 'arc', 'ellipse', 'rect',
-    'clip', 'fill', 'stroke', 'fillRect', 'save', 'restore',
+    'clip', 'fill', 'stroke', 'fillRect', 'fillText', 'save', 'restore',
     'translate', 'rotate', 'scale', 'setLineDash'
   ]) {
     multi[name] = (...args) => { for (const c of ctxs) c[name](...args); };

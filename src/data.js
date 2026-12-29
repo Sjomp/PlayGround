@@ -103,14 +103,18 @@ export const pierDefs = [
 export const pavedAreas = [
   // De zuidrand loopt door tot de hoofdweg, zodat het Marktplein naadloos op de stoep/weg aansluit.
   { id: 'plaza', type: 'plaza', x: 900, y: 938, w: 545, h: 344, r: 18 },
-  { id: 'bakerycourt', type: 'plaza', x: 742, y: 1080, w: 166, h: 122, r: 14 },
-  { id: 'cafedeck', type: 'deck', x: 1152, y: 880, w: 158, h: 62, r: 10 },
+  { id: 'bakerycourt', type: 'plaza', x: 742, y: 1080, w: 158, h: 122, r: 14 },
+  { id: 'cafedeck', type: 'deck', x: 1152, y: 880, w: 158, h: 58, r: 10 },
   // Laad-/parkeerbaai direct aan de hoofdweg langs het Marktplein.
   { id: 'truckbay', type: 'asphalt', x: 1150, y: 1234, w: 172, h: 48, r: 9 },
-  { id: 'autoboulevard', type: 'parking', x: 176, y: 1216, w: 466, h: 42, r: 8 },
-  { id: 'parkingWest', type: 'parking', x: 70, y: 1224, w: 184, h: 63, r: 8 },
-  { id: 'parkingNorth', type: 'parking', x: 1428, y: 94, w: 144, h: 92, r: 10 },
-  { id: 'parkingSouth', type: 'parking', x: 1424, y: 2792, w: 168, h: 66, r: 10 },
+  // Drie losse, nette parkeerplaatsen op de autoboulevard: elk vóór een
+  // eigen pand, direct aansluitend op de toegangspaden en zonder overlap.
+  { id: 'garageParking', type: 'parking', x: 45, y: 1216, w: 133, h: 66, r: 10 },
+  { id: 'autoboulevard', type: 'parking', x: 285, y: 1216, w: 133, h: 66, r: 10 },
+  { id: 'inruilParking', type: 'parking', x: 544, y: 1216, w: 133, h: 66, r: 10 },
+  // Parkeerplaatsen naast de weg in plaats van dwars over de rijbaan.
+  { id: 'parkingNorth', type: 'parking', x: 1516, y: 98, w: 80, h: 86, r: 10 },
+  { id: 'parkingSouth', type: 'parking', x: 1519, y: 2814, w: 88, h: 62, r: 10 },
   { id: 'harborQuay', type: 'quay', x: 3055, y: 838, w: 296, h: 398, r: 14 },
   { id: 'theePad', type: 'plaza', x: 2696, y: 1686, w: 148, h: 78, r: 12 },
   ...expansionPaved,

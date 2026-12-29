@@ -58,7 +58,7 @@ export const expansionWater = [
 export const expansionPaved = [
   { id: 'heuvelplein', type: 'plaza', x: 1012, y: 356, w: 114, h: 86, r: 12, motif: [1069, 419] },
   { id: 'dorpsplein', type: 'plaza', x: 398, y: 2950, w: 140, h: 94, r: 14, motif: [468, 3003] },
-  { id: 'stadhuisplein', type: 'plaza', x: 4040, y: 1970, w: 250, h: 375, r: 16, motif: [4165, 2157] },
+  { id: 'stadhuisplein', type: 'plaza', x: 4040, y: 1970, w: 260, h: 390, r: 16, motif: [4165, 2157] },
   { id: 'strandpromenade', type: 'plaza', x: 4020, y: 2800, w: 465, h: 125, r: 14 },
   { id: 'duinpark', type: 'plaza', x: 4386, y: 2132, w: 54, h: 64, r: 12, motif: [4413, 2164] }
 ];
