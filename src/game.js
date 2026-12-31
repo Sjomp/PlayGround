@@ -3154,22 +3154,40 @@ function buildMinimapBg() {
   minimapBg = c;
 }
 
+const MINIMAP_LOCAL_ZOOM = 2.5;
+
 function drawMinimap() {
   const mc = $('minimap');
   if (!mc) return;
   const g = mc.getContext('2d');
   const W = mc.width, H = mc.height;
   g.clearRect(0, 0, W, H);
-  if (minimapBg) g.drawImage(minimapBg, 0, 0, W, H);
-  const sx = W / WORLD_W, sy = H / WORLD_H;
+  const baseSx = W / WORLD_W, baseSy = H / WORLD_H;
+  // De vaste minikaart is ingezoomd rond de speler en zoomt bij snelheid
+  // hetzelfde beetje uit als de camera; de grote kaart blijft volledig.
+  const zoom = MINIMAP_LOCAL_ZOOM * (1 - G.speedZoom);
+  const viewW = WORLD_W / zoom, viewH = WORLD_H / zoom;
+  const cx = viewW >= WORLD_W ? WORLD_W / 2 : clamp(G.actorX, viewW / 2, WORLD_W - viewW / 2);
+  const cy = viewH >= WORLD_H ? WORLD_H / 2 : clamp(G.actorY, viewH / 2, WORLD_H - viewH / 2);
+  const scaleX = baseSx * zoom, scaleY = baseSy * zoom;
+  const sx = (wx) => W / 2 + (wx - cx) * scaleX;
+  const sy = (wy) => H / 2 + (wy - cy) * scaleY;
 
   // view frame
   g.save();
   g.beginPath(); g.rect(0, 0, W, H); g.clip();
-  const vx0 = (G.cam.x - view.w / 2 / G.cam.zoom) * sx;
-  const vy0 = (G.cam.y - view.h / 2 / G.cam.zoom) * sy;
-  const vw = (view.w / G.cam.zoom) * sx;
-  const vh = (view.h / G.cam.zoom) * sy;
+  if (minimapBg) {
+    g.save();
+    g.translate(W / 2, H / 2);
+    g.scale(zoom, zoom);
+    g.translate(-cx * baseSx, -cy * baseSy);
+    g.drawImage(minimapBg, 0, 0, W, H);
+    g.restore();
+  }
+  const vx0 = sx(G.cam.x - view.w / 2 / G.cam.zoom);
+  const vy0 = sy(G.cam.y - view.h / 2 / G.cam.zoom);
+  const vw = (view.w / G.cam.zoom) * scaleX;
+  const vh = (view.h / G.cam.zoom) * scaleY;
   g.strokeStyle = 'rgba(255,255,255,.5)';
   g.lineWidth = 1.2;
   g.strokeRect(vx0, vy0, vw, vh);
@@ -3180,7 +3198,7 @@ function drawMinimap() {
       g.fillStyle = v.color || '#fff6e6';
       g.strokeStyle = 'rgba(36,48,54,.7)';
       g.lineWidth = 0.9;
-      g.beginPath(); g.arc(v.x * sx, v.y * sy, 2, 0, TAU); g.fill(); g.stroke();
+      g.beginPath(); g.arc(sx(v.x), sy(v.y), 2, 0, TAU); g.fill(); g.stroke();
     }
   }
 
@@ -3189,12 +3207,12 @@ function drawMinimap() {
     g.fillStyle = '#f2b33d';
     g.strokeStyle = '#6a420c';
     g.lineWidth = 1;
-    g.beginPath(); g.arc(G.truck.x * sx, G.truck.y * sy, 2.8, 0, TAU); g.fill(); g.stroke();
+    g.beginPath(); g.arc(sx(G.truck.x), sy(G.truck.y), 2.8, 0, TAU); g.fill(); g.stroke();
   }
 
   // Brandstofstations op de minikaart.
   for (const st of world.stations || []) {
-    const x = st.pump.x * sx, y = st.pump.y * sy;
+    const x = sx(st.pump.x), y = sy(st.pump.y);
     g.save();
     g.fillStyle = '#ffd45c';
     g.strokeStyle = '#3c2f16';
@@ -3209,7 +3227,7 @@ function drawMinimap() {
   if (deliveries && deliveries.activeRoute) {
     const t = getActiveTarget(deliveries);
     if (t) {
-      const tx = t.x * sx, ty = t.y * sy;
+      const tx = sx(t.x), ty = sy(t.y);
       const pulse = 0.5 + 0.5 * Math.sin(G.animTime * 4);
       g.save();
       g.strokeStyle = t.product.color;
@@ -3231,7 +3249,7 @@ function drawMinimap() {
   // actor arrow
   const ang = G.inTruck ? G.truck.angle : G.hero.angle;
   g.save();
-  g.translate(G.actorX * sx, G.actorY * sy);
+  g.translate(sx(G.actorX), sy(G.actorY));
   g.rotate(ang);
   g.fillStyle = G.inTruck ? '#ffd45c' : '#ef6a52';
   g.strokeStyle = '#ffffff';
