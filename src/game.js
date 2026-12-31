@@ -31,8 +31,10 @@ import {
   PAINT_COLORS, PAINTJOBS, RIM_OPTIONS, EXHAUST_OPTIONS, ACCESSORIES,
   createVehicleInstance, getVehicleStats, getVehicleCapacity, getVehicleRatings,
   canTow, canTowTrailer, customizationCost, applyCustomization, draftFromVehicle,
-  getEngineProfile, getExhaust, isTrailerModel
+  getEngineProfile, getExhaust, isTrailerModel,
+  getFuelCapacity, getFuelPer100Km, normalizeVehicleFuel
 } from './vehicles.js';
+import { findNearestStationService, STATION_TRUCK_RANGE } from './stations.js';
 import { drawShowroom3D, showroomStatsHtml } from './showroom.js';
 
 const $ = (id) => document.getElementById(id);
@@ -85,6 +87,47 @@ function activeStats() {
 
 function activeCapacity() {
   return Math.max(1, Math.floor(getVehicleCapacity(G.truck, hitchedTrailer())));
+}
+
+function activeFuel() {
+  const cap = getFuelCapacity(G.truck);
+  if (cap <= 0) return { cap: 0, value: 0, frac: 0 };
+  let value = Number(G.truck.fuel);
+  if (!Number.isFinite(value)) value = cap;
+  value = clamp(value, 0, cap);
+  G.truck.fuel = value;
+  return { cap, value, frac: value / cap };
+}
+
+function refuelTruckStation(station) {
+  if (!station || !G.truck || G.inTruck) return;
+  const cap = getFuelCapacity(G.truck);
+  const model = getModel(G.truck.modelId);
+  if (cap <= 0) {
+    toast(`${model.name} gebruikt geen brandstof.`, 'teal');
+    return;
+  }
+  const dist = Math.hypot(G.truck.x - station.pump.x, G.truck.y - station.pump.y);
+  if (dist > STATION_TRUCK_RANGE) {
+    audio.sfx('deny');
+    toast(`Parkeer ${model.name} naast de pomp van ${station.name} om te tanken.`, 'coral');
+    return;
+  }
+  const before = clamp(Number.isFinite(G.truck.fuel) ? G.truck.fuel : 0, 0, cap);
+  if (before >= cap - 0.05) {
+    G.truck.fuel = cap;
+    audio.sfx('click');
+    toast(`⛽ De tank van ${model.name} is al vol (${cap.toFixed(0)} L).`, 'teal');
+    return;
+  }
+  const added = cap - before;
+  G.truck.fuel = cap;
+  delete G.truck._fuelLowWarn;
+  delete G.truck._fuelEmptyWarn;
+  audio.sfx('buy');
+  toast(`⛽ Volgetankt bij ${station.name} · +${added.toFixed(1)} L (${cap.toFixed(0)} L vol).`, 'teal');
+  addFloatText(G.truck.x, G.truck.y - 48, 'VOLGETANKT', '#bff2c4');
+  scheduleSave(0);
 }
 
 function refreshEngineProfile() {
@@ -192,13 +235,23 @@ function vehicleResaleValue(v) {
 function findParkSpotNearBuilding(b, v) {
   if (!b) return { x: G.truck.x, y: G.truck.y, angle: G.truck.angle };
   const hl = v.len || 40, hw = v.wid || 20;
-  const spots = [
+  // De verplaatste dealer en het inruilplein hebben een parkeerstrook vóór
+  // de deur; de garage houdt zijn bestaande parkeerplekken achter de deur.
+  const spots = [];
+  if (b.kind === 'dealer' || b.kind === 'vehicleSales') {
+    spots.push(
+      [b.x + b.w * 0.32, b.baseY + 47, 0],
+      [b.x + b.w * 0.68, b.baseY + 47, 0],
+      [b.x + b.w * 0.5, b.baseY + 47, 0]
+    );
+  }
+  spots.push(
     [b.x + b.w * 0.5, b.baseY + 72, PI / 2],
     [b.x + b.w * 0.25, b.baseY + 74, PI / 2],
     [b.x + b.w * 0.75, b.baseY + 74, PI / 2],
     [b.x + b.w * 0.5, b.baseY + 104, 0],
     [b.x + b.w * 0.5, b.baseY + 132, PI]
-  ];
+  );
   for (const [x, y, angle] of spots) {
     if (fitsObbFree(x, y, angle, hl, hw, 2)) return { x, y, angle };
   }
@@ -215,7 +268,8 @@ function notifyVehicleChange() {
 }
 
 const starterVehicle = createVehicleInstance('bakwagen-12', {
-  uid: 'voertuig-start', x: 1300 * S, y: 1258 * S, angle: PI
+  uid: 'voertuig-start', x: 1300 * S, y: 1258 * S, angle: PI,
+  fuel: getFuelCapacity('bakwagen-12') * 0.82
 });
 
 const G = {
@@ -319,7 +373,8 @@ const PROP_SORT_OFFSET = {
   fountain: 18, table: 10, bench: 6, flowerbed: 3, stall: 10, planter: 8, windmill: 14,
   haybale: 5, scarecrow: 4, crate: 6, gazebo: -34, tent: 12, campfire: 4, camper: 10,
   mushrooms: 2, lighthouse: 18, sign: 4, beachset: 6, cart: 8, farmstand: 8, telescope: 4,
-  rock: 8, bin: 5, hydrant: 4, barrel: 6, rope: 2, buoy: 2, woodpile: 6, picnicbasket: 4
+  rock: 8, bin: 5, hydrant: 4, barrel: 6, rope: 2, buoy: 2, woodpile: 6, picnicbasket: 4,
+  fuelpump: 8, fuelKiosk: 20, fuelSign: 6
 };
 
 function addStatic(kind, ref, sortY, x, y, x0, y0, x1, y1, extra = {}) {
@@ -800,6 +855,7 @@ function saveGame() {
         paintjob: v.paintjob,
         rims: v.rims,
         exhaust: v.exhaust,
+        fuel: Number.isFinite(v.fuel) ? v.fuel : undefined,
         accessories: { ...(v.accessories || {}) }
       })),
       deliveries: {
@@ -857,8 +913,10 @@ function loadGame() {
       paintjob: typeof sv.paintjob === 'string' ? sv.paintjob : undefined,
       rims: typeof sv.rims === 'string' ? sv.rims : undefined,
       exhaust: typeof sv.exhaust === 'string' ? sv.exhaust : undefined,
+      fuel: sv.fuel,
       accessories: sv.accessories
     });
+    normalizeVehicleFuel(inst, sv.fuel);
     owned.push(inst);
     seen.add(sv.uid);
   }
@@ -2295,6 +2353,16 @@ function doAction() {
     enterTruck();
   } else if (c.type === 'exit') {
     exitTruck();
+  } else if (c.type === 'fuel') {
+    if (c.truckNear) {
+      refuelTruckStation(c.station);
+    } else {
+      const st = c.station;
+      openDialogue(st.name, 'Tankstation', [
+        `Welkom bij ${st.name} van ${st.brand}.`,
+        `Parkeer je voertuig naast de pomp en tank bij via de pomp of de ${st.kioskName}. De tank is daarna weer vol.`
+      ], 'T');
+    }
   } else if (c.type === 'vehiclePoint') {
     openVehiclesModal(G.modalOpen ? G.vehicleModal.tab : c.pointKind);
   } else if (c.type === 'building') {
@@ -2456,6 +2524,18 @@ function updateTruck(dt, throttle, steer) {
   const tr = G.truck;
   const stats = activeStats();
   const model = stats.model;
+  const fuelCap = getFuelCapacity(model);
+  if (fuelCap > 0 && !Number.isFinite(tr.fuel)) tr.fuel = fuelCap;
+  const fuelLeft = fuelCap > 0 ? Math.max(0, tr.fuel) : Infinity;
+  const hasFuel = fuelLeft > 0;
+  if (!hasFuel && Math.abs(throttle) > 0.1 && !tr._fuelEmptyWarn) {
+    tr._fuelEmptyWarn = true;
+    audio.sfx('deny');
+    toast(`⛽ De tank van ${model.name} is leeg! Tank bij een pomp of tankwinkel.`, 'coral');
+  }
+  // Zonder brandstof kan de motor niet aanduwen; remmen blijft wel werken.
+  const cmdThrottle = hasFuel ? throttle : (tr.speed > 2 && throttle < -0.04 ? throttle : 0);
+  const oldX = tr.x, oldY = tr.y;
   const onPaved = floor.sample(tr.x, tr.y).paved;
   const offroad = stats.offroad ?? 0.5;
   const maxF = stats.topSpeedPx * (onPaved ? 1 : clamp(0.56 + offroad * 0.42, 0.58, 0.94));
@@ -2469,12 +2549,12 @@ function updateTruck(dt, throttle, steer) {
   tr.steer = steer;
   tr.handbrake = false;
 
-  if (throttle > 0.04) {
-    if (tr.speed < -2) tr.speed = Math.min(0, tr.speed + brake * throttle * dt);
-    else if (!shiftLock) tr.speed = Math.min(maxF, tr.speed + accel * throttle * dt * (1 - 0.44 * clamp(tr.speed / maxF, 0, 1)));
-  } else if (throttle < -0.04) {
-    if (tr.speed > 2) tr.speed = Math.max(0, tr.speed + brake * throttle * dt);
-    else tr.speed = Math.max(-maxR, tr.speed + accel * 0.74 * throttle * dt);
+  if (cmdThrottle > 0.04) {
+    if (tr.speed < -2) tr.speed = Math.min(0, tr.speed + brake * cmdThrottle * dt);
+    else if (!shiftLock) tr.speed = Math.min(maxF, tr.speed + accel * cmdThrottle * dt * (1 - 0.44 * clamp(tr.speed / maxF, 0, 1)));
+  } else if (cmdThrottle < -0.04) {
+    if (tr.speed > 2) tr.speed = Math.max(0, tr.speed + brake * cmdThrottle * dt);
+    else tr.speed = Math.max(-maxR, tr.speed + accel * 0.74 * cmdThrottle * dt);
   } else {
     const d = drag * dt;
     if (Math.abs(tr.speed) <= d) tr.speed = 0;
@@ -2483,8 +2563,8 @@ function updateTruck(dt, throttle, steer) {
   if (tr.speed > maxF) tr.speed = Math.max(maxF, tr.speed - brake * dt);
   if (tr.speed < -maxR) tr.speed = Math.min(-maxR, tr.speed + brake * dt);
 
-  tr.throttle = throttle;
-  tr.braking = (throttle < -0.05 && tr.speed > 4) || (Math.abs(throttle) <= 0.05 && Math.abs(tr.speed) > 12) || (throttle > 0.05 && tr.speed < -4);
+  tr.throttle = cmdThrottle;
+  tr.braking = (cmdThrottle < -0.05 && tr.speed > 4) || (Math.abs(cmdThrottle) <= 0.05 && Math.abs(tr.speed) > 12) || (cmdThrottle > 0.05 && tr.speed < -4);
   tr.hardBrake = tr.braking && Math.abs(tr.speed) > maxF * 0.45;
 
   // Transmissie & toeren voor HUD en geluid.
@@ -2498,7 +2578,7 @@ function updateTruck(dt, throttle, steer) {
   if (gear > 0 && prevGear > 0 && gear > prevGear && tr.shifting <= 0) {
     tr.shifting = stats.model.shiftTime || 0.18;
     audio.sfx('shift');
-    if (stats.exhaust.crackle > 0.3 && throttle < 0.25 && stats.exhaust.crackle > Math.random() * 0.55) {
+    if (stats.exhaust.crackle > 0.3 && cmdThrottle < 0.25 && stats.exhaust.crackle > Math.random() * 0.55) {
       audio.sfx('backfire');
     }
   }
@@ -2507,7 +2587,7 @@ function updateTruck(dt, throttle, steer) {
   const idle = stats.model.idleRpm || 0;
   const red = Math.max(idle + 300, stats.model.redlineRpm || 6000);
   const revRatio = gears > 1 ? clamp(gearFrac * 0.84 + speedRatio * 0.16, 0, 1) : speedRatio;
-  const targetRpm = red > 0 ? idle + (red - idle) * clamp(revRatio * (throttle > 0.04 ? 1 : 0.72) + (throttle > 0.04 ? 0.12 : 0), 0, 1) : 0;
+  const targetRpm = red > 0 ? idle + (red - idle) * clamp(revRatio * (cmdThrottle > 0.04 ? 1 : 0.72) + (cmdThrottle > 0.04 ? 0.12 : 0), 0, 1) : 0;
   tr.rpm += (targetRpm - tr.rpm) * (1 - Math.exp(-dt * 9));
   tr.gearRatio = speedRatio;
 
@@ -2550,6 +2630,32 @@ function updateTruck(dt, throttle, steer) {
   if (!onPaved && sp > 40 && Math.random() < dt * (model.category === 'scooter' || model.category === 'motor' ? 20 : 9)) {
     spawnDust(tr.x - Math.cos(tr.angle) * (tr.len || 40) * 0.7, tr.y - Math.sin(tr.angle) * (tr.len || 40) * 0.7,
       -Math.cos(tr.angle) * 16, -Math.sin(tr.angle) * 16, '196,178,140');
+  }
+  // Brandstofverbruik op basis van werkelijk afgelegde afstand, met extra
+  // verbruik bij gas geven, onverhard rijden en een aangekoppelde trailer.
+  if (fuelCap > 0) {
+    const moved = Math.hypot(tr.x - oldX, tr.y - oldY);
+    if (moved > 0.001 && tr.fuel > 0) {
+      const km = moved * 0.24 / 3600;
+      const base = km * getFuelPer100Km(model) * 55 / 100;
+      const throttleFactor = 0.58 + 0.62 * clamp(Math.max(0, cmdThrottle), 0, 1);
+      const offroadFactor = onPaved ? 1 : 1.45;
+      const trailerFactor = hitchedTrailer() ? 1.4 : 1;
+      tr.fuel = Math.max(0, tr.fuel - base * throttleFactor * offroadFactor * trailerFactor);
+    }
+    const frac = tr.fuel / fuelCap;
+    if (frac > 0.25) delete tr._fuelLowWarn;
+    if (tr.fuel <= 0) {
+      if (!tr._fuelEmptyWarn) {
+        tr._fuelEmptyWarn = true;
+        audio.sfx('deny');
+        toast(`⛽ Tank leeg! ${model.name} staat stil. Tank bij een pomp of tankwinkel.`, 'coral');
+      }
+    } else if (frac <= 0.2 && !tr._fuelLowWarn) {
+      tr._fuelLowWarn = true;
+      audio.sfx('deny');
+      toast(`⛽ Brandstof laag (${Math.round(frac * 100)}%). Zoek een tankstation op de kaart.`, 'coral');
+    }
   }
   updateTrailerPhysics(dt);
   G.actorX = tr.x;
@@ -2635,6 +2741,29 @@ function computeContext() {
     const score = 0.3 + Math.max(0, dTruck) / 190;
     const model = getModel(G.truck.modelId);
     if (!best || score < best.score) best = { type: 'truck', score, text: `Stap in · ${model.name}`, label: 'Instap', sub: 'Instappen' };
+  }
+  const stationHit = findNearestStationService(world.stations || [], h.x, h.y, G.truck);
+  if (stationHit) {
+    const st = stationHit.station;
+    const truckNear = stationHit.truckNear;
+    const cap = getFuelCapacity(G.truck);
+    const fuelVal = Number.isFinite(G.truck.fuel) ? G.truck.fuel : cap;
+    const need = cap > 0 && fuelVal < cap - 0.05;
+    const dPump = Math.hypot(h.x - st.pump.x, h.y - st.pump.y);
+    const dDoor = Math.hypot(h.x - st.kiosk.doorX, h.y - st.kiosk.doorY);
+    const nearPump = dPump <= dDoor;
+    const score = stationHit.distance / 72 + (truckNear && need ? -0.35 : 0.12);
+    if (!best || score < best.score) {
+      const canFuel = truckNear && need;
+      best = {
+        type: 'fuel', station: st, truckNear, need, nearPump, score,
+        anchorX: nearPump ? st.pump.x : st.kiosk.doorX,
+        anchorY: nearPump ? st.pump.y : st.kiosk.doorY,
+        text: canFuel ? `Tank bijvullen · ${st.name}` : (truckNear ? `Tank vol · ${st.name}` : st.name),
+        label: canFuel ? 'Tanken' : 'Info',
+        sub: canFuel ? 'Tanken' : 'Bekijken'
+      };
+    }
   }
   const activeTarget = deliveries && deliveries.activeRoute ? getActiveTarget(deliveries) : null;
   for (const b of world.buildings) {
@@ -2758,6 +2887,28 @@ function updateHud() {
     if (hc.gear !== gear) { hc.gear = gear; $('drive-gear').textContent = gear; }
     if (hc.kmh !== kmh) { hc.kmh = kmh; $('drive-speed').textContent = `${kmh} km/u`; }
     if (hc.fill !== fill) { hc.fill = fill; $('drive-meter-fill').style.width = fill + '%'; }
+    const fuel = activeFuel();
+    const fuelPct = Math.round(fuel.frac * 100);
+    const fuelText = fuel.cap > 0 ? `${fuelPct}%` : '—';
+    const fuelState = fuel.cap <= 0 ? 'none' : (fuel.frac <= 0.08 ? 'critical' : (fuel.frac <= 0.2 ? 'low' : 'ok'));
+    if (hc.fuelText !== fuelText) {
+      hc.fuelText = fuelText;
+      $('drive-fuel-text').textContent = fuelText;
+    }
+    if (hc.fuelFill !== fuelPct) {
+      hc.fuelFill = fuelPct;
+      $('drive-fuel-fill').style.width = fuelPct + '%';
+      const row = $('drive-fuel-row');
+      if (row) row.setAttribute('aria-label', `Brandstof ${fuel.value.toFixed(0)} van ${fuel.cap.toFixed(0)} liter`);
+    }
+    if (hc.fuelState !== fuelState) {
+      hc.fuelState = fuelState;
+      const dm = $('drive-meter');
+      if (dm) {
+        dm.classList.toggle('low-fuel', fuelState === 'low' || fuelState === 'critical');
+        dm.classList.toggle('critical-fuel', fuelState === 'critical');
+      }
+    }
   }
   updateDeliveryUI(false);
 }
@@ -2959,7 +3110,7 @@ function buildMinimapBg() {
 
   // paved areas
   for (const a of world.pavedAreas) {
-    g.fillStyle = (a.type === 'asphalt' || a.type === 'parking') ? '#8c949d' : (a.type === 'deck' ? '#c99a67' : '#ebd9bb');
+    g.fillStyle = (a.type === 'asphalt' || a.type === 'parking' || a.type === 'station') ? '#8c949d' : (a.type === 'deck' ? '#c99a67' : '#ebd9bb');
     roundRectPath(g, a.x, a.y, a.w, a.h, Math.min(a.r, 16)); g.fill();
   }
 
@@ -3039,6 +3190,19 @@ function drawMinimap() {
     g.strokeStyle = '#6a420c';
     g.lineWidth = 1;
     g.beginPath(); g.arc(G.truck.x * sx, G.truck.y * sy, 2.8, 0, TAU); g.fill(); g.stroke();
+  }
+
+  // Brandstofstations op de minikaart.
+  for (const st of world.stations || []) {
+    const x = st.pump.x * sx, y = st.pump.y * sy;
+    g.save();
+    g.fillStyle = '#ffd45c';
+    g.strokeStyle = '#3c2f16';
+    g.lineWidth = 1;
+    g.beginPath(); g.arc(x, y, 2.7, 0, TAU); g.fill(); g.stroke();
+    g.fillStyle = '#3c2f16';
+    g.fillRect(x - 0.8, y - 1.4, 1.6, 2.8);
+    g.restore();
   }
 
   // active delivery target
@@ -3273,6 +3437,35 @@ function drawBigMap() {
       g.lineWidth = 1;
       g.beginPath(); g.arc(x, y, 2.4, 0, TAU); g.fill(); g.stroke();
     }
+  }
+
+  // Brandstofstations op de grote kaart.
+  for (const st of world.stations || []) {
+    const x = sx(st.pump.x), y = sy(st.pump.y);
+    if (x < -40 || x > cw + 40 || y < -40 || y > ch + 40) continue;
+    const r = mapState.zoom < 1.05 ? 5.5 : 8;
+    g.save();
+    g.shadowColor = 'rgba(8,26,22,.35)';
+    g.shadowBlur = 6;
+    g.shadowOffsetY = 2;
+    g.fillStyle = '#f2b33d';
+    g.strokeStyle = '#fff8e6';
+    g.lineWidth = 2;
+    g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.stroke();
+    g.shadowColor = 'transparent';
+    g.fillStyle = '#3c2f16';
+    g.font = `700 ${Math.round(r * 1.15)}px Fredoka, sans-serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('⛽', x, y + 0.5);
+    g.restore();
+    if (mapState.zoom >= 1.35) {
+      mapPill(g, x, y - 23, st.name, { size: 9.5, bg: 'rgba(18,44,42,.9)', border: 'rgba(255,208,92,.9)' });
+    }
+    ring(x, y, r + 5, 'station:' + st.id);
+    hit.push({
+      x, y, r: 16, key: 'station:' + st.id,
+      info: `${st.name} · ${st.brand} · ${st.zoneName} · tanken bij de pomp`
+    });
   }
 
   // Active delivery target on the enlarged map.
@@ -3707,10 +3900,10 @@ function drawWorldLabels() {
     const targetBuilding = c && c.type === 'building' && deliveries && deliveries.activeRoute
       ? getActiveTarget(deliveries) : null;
     const isTargetPrompt = targetBuilding && targetBuilding.buildingId === c.building.id;
-    if (c && (c.type === 'npc' || c.type === 'sign' || c.type === 'building') && !G.dialogue && !isTargetPrompt) {
-      const tx = c.type === 'npc' ? c.npc.x : (c.type === 'sign' ? c.sign.x : buildingDoor(c.building).x);
-      const ty = c.type === 'npc' ? c.npc.y : (c.type === 'sign' ? c.sign.y : buildingDoor(c.building).y);
-      const lift = c.type === 'npc' ? 68 : (c.type === 'sign' ? 46 : 62);
+    if (c && (c.type === 'npc' || c.type === 'sign' || c.type === 'building' || c.type === 'fuel') && !G.dialogue && !isTargetPrompt) {
+      const tx = c.type === 'npc' ? c.npc.x : (c.type === 'sign' ? c.sign.x : (c.type === 'fuel' ? c.anchorX : buildingDoor(c.building).x));
+      const ty = c.type === 'npc' ? c.npc.y : (c.type === 'sign' ? c.sign.y : (c.type === 'fuel' ? c.anchorY : buildingDoor(c.building).y));
+      const lift = c.type === 'npc' ? 68 : (c.type === 'sign' ? 46 : (c.type === 'fuel' ? 62 : 62));
       const px = sx(tx);
       const py = sy(ty) - lift * zoom - Math.sin(G.animTime * 3.2) * 2.5;
       drawKeyPrompt(g, px, py, isTouchLayout ? 'A' : 'E', c.label);
@@ -3767,7 +3960,8 @@ const PROP_PAD = 60;
 const PROP_STATIC = new Set([
   'table', 'bench', 'flowerbed', 'stall', 'planter', 'haybale', 'scarecrow', 'crate', 'gazebo',
   'tent', 'camper', 'mushrooms', 'sign', 'beachset', 'cart', 'farmstand', 'telescope', 'rock',
-  'bin', 'hydrant', 'barrel', 'rope', 'buoy', 'woodpile', 'picnicbasket'
+  'bin', 'hydrant', 'barrel', 'rope', 'buoy', 'woodpile', 'picnicbasket',
+  'fuelpump', 'fuelKiosk', 'fuelSign'
 ]);
 function drawPropFast(g, p, time, night) {
   if (!PROP_STATIC.has(p.type)) { drawProp(g, p, time, night); return; }

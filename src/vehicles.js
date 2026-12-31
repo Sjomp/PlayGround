@@ -33,7 +33,8 @@ export const CATEGORY_ICONS = {
 export const VEHICLE_MODELS = [
   {
     id: 'scooter-vega', name: 'Vega City 50', brand: 'Vega', category: 'scooter', style: 'scooter',
-    price: 950, defaultColor: '#4fb7b1',
+    price: 950,
+    tankL: 7.5, fuelPer100km: 2.4, defaultColor: '#4fb7b1',
     desc: 'Wendbaar stadsautomaatje met een zuinige 50cc-motor. Klein, licht en ideaal voor pakjes tot 2 eenheden.',
     len: 21, wid: 11, mass: 105, capacity: 2, topSpeed: 48, accel: 115, brake: 520, reverse: 0.34,
     turn: 2.75, grip: 0.9, offroad: 0.55, wheelbase: 15, gears: 1, drivetrain: 'CVT',
@@ -45,7 +46,8 @@ export const VEHICLE_MODELS = [
   },
   {
     id: 'motor-vortex', name: 'Vortex 650 Cruiser', brand: 'Vortex', category: 'motor', style: 'motor',
-    price: 3400, defaultColor: '#26333f',
+    price: 3400,
+    tankL: 17, fuelPer100km: 5.2, defaultColor: '#26333f',
     desc: 'Relaxte V-twin cruiser met veel koppel onderin. Rijdt ontspannen en neemt een bescheiden lading mee.',
     len: 28, wid: 12.5, mass: 205, capacity: 3, topSpeed: 126, accel: 235, brake: 470, reverse: 0.18,
     turn: 2.35, grip: 0.82, offroad: 0.62, wheelbase: 20, gears: 6, drivetrain: '5-bak',
@@ -57,7 +59,8 @@ export const VEHICLE_MODELS = [
   },
   {
     id: 'motor-falcon', name: 'Falcon R1 Sport', brand: 'Falcon', category: 'motor', style: 'sportbike',
-    price: 9800, defaultColor: '#d63c3c',
+    price: 9800,
+    tankL: 15, fuelPer100km: 6.2, defaultColor: '#d63c3c',
     desc: 'Scherpe viercilinder sportmotor. IJzingwekkend snel, maar met een klein laadrek achterop.',
     len: 27, wid: 12, mass: 178, capacity: 3, topSpeed: 188, accel: 365, brake: 530, reverse: 0.14,
     turn: 2.25, grip: 0.88, offroad: 0.5, wheelbase: 19, gears: 6, drivetrain: '6-bak',
@@ -69,7 +72,8 @@ export const VEHICLE_MODELS = [
   },
   {
     id: 'auto-kever', name: 'Kleine Kever 1.0', brand: 'Kleine', category: 'auto', style: 'car',
-    price: 5600, defaultColor: '#f1c84a',
+    price: 5600,
+    tankL: 40, fuelPer100km: 7.2, defaultColor: '#f1c84a',
     desc: 'Vrolijke stadsauto met een luchtgekoelde boxermotor. Past op elke parkeerplek en laadt 6 eenheden.',
     len: 34, wid: 17.5, mass: 840, capacity: 6, topSpeed: 132, accel: 150, brake: 545, reverse: 0.36,
     turn: 2.15, grip: 0.87, offroad: 0.56, wheelbase: 22, gears: 5, drivetrain: '5-bak',
@@ -81,7 +85,8 @@ export const VEHICLE_MODELS = [
   },
   {
     id: 'auto-zon', name: 'Zon Sedan 2.0', brand: 'Zon', category: 'auto', style: 'car',
-    price: 12800, defaultColor: '#2f6fd0',
+    price: 12800,
+    tankL: 55, fuelPer100km: 8.4, defaultColor: '#2f6fd0',
     desc: 'Comfortabele gezinsauto met een soepele viercilinder. Ruim genoeg voor 7 eenheden boodschappen.',
     len: 41, wid: 19.5, mass: 1320, capacity: 7, topSpeed: 172, accel: 225, brake: 590, reverse: 0.38,
     turn: 1.92, grip: 0.89, offroad: 0.5, wheelbase: 27, gears: 6, drivetrain: '6-bak',
@@ -93,7 +98,8 @@ export const VEHICLE_MODELS = [
   },
   {
     id: 'auto-gt', name: 'Zonnekracht GT', brand: 'Zonnekracht', category: 'auto', style: 'sport',
-    price: 38500, defaultColor: '#ff7a1a',
+    price: 38500,
+    tankL: 70, fuelPer100km: 12.5, defaultColor: '#ff7a1a',
     desc: 'Achtcilinder gran turismo met een bloedstollende sound. Razendsnel, maar de kofferbak is bescheiden.',
     len: 44, wid: 20.5, mass: 1540, capacity: 4, topSpeed: 224, accel: 350, brake: 690, reverse: 0.32,
     turn: 2.02, grip: 0.93, offroad: 0.42, wheelbase: 28, gears: 7, drivetrain: '7-bak DCT',
@@ -105,7 +111,8 @@ export const VEHICLE_MODELS = [
   },
   {
     id: 'busje-caddy', name: 'Caddy Cargo 2.0', brand: 'Caddy', category: 'busje', style: 'van',
-    price: 14900, defaultColor: '#e9e3d4',
+    price: 14900,
+    tankL: 70, fuelPer100km: 8.8, defaultColor: '#e9e3d4',
     desc: 'Onverwoestbare bestelbus. Veel laadruimte (14), zes versnellingen en een kenmerkende dieselroffel.',
     len: 39, wid: 20.5, mass: 1680, capacity: 14, topSpeed: 146, accel: 172, brake: 520, reverse: 0.4,
     turn: 1.95, grip: 0.84, offroad: 0.6, wheelbase: 27, gears: 6, drivetrain: '6-bak diesel',
@@ -117,7 +124,8 @@ export const VEHICLE_MODELS = [
   },
   {
     id: 'bakwagen-12', name: 'Wegwijs Bakwagen 12', brand: 'Wegwijs', category: 'bakwagen', style: 'boxtruck',
-    price: 29500, defaultColor: '#f2b33d',
+    price: 29500,
+    tankL: 120, fuelPer100km: 16.5, defaultColor: '#f2b33d',
     desc: 'Je vertrouwde gele bakwagen. Evenwichtig, betrouwbaar en met 12 eenheden laadruimte de perfecte start.',
     len: 47, wid: 21, mass: 3200, capacity: 12, topSpeed: 86, accel: 128, brake: 485, reverse: 0.34,
     turn: 1.78, grip: 0.79, offroad: 0.54, wheelbase: 31, gears: 5, drivetrain: '5-bak diesel',
@@ -129,7 +137,8 @@ export const VEHICLE_MODELS = [
   },
   {
     id: 'bakwagen-24', name: 'Bakwagen 24 XXL', brand: 'Zonnekracht', category: 'bakwagen', style: 'boxtruck',
-    price: 44000, defaultColor: '#4f86a8',
+    price: 44000,
+    tankL: 200, fuelPer100km: 21, defaultColor: '#4f86a8',
     desc: 'Lange afstands-bakwagen met dubbele achteras. 24 eenheden laadruimte en een dikke zescilinder diesel.',
     len: 57, wid: 22.5, mass: 6400, capacity: 24, topSpeed: 102, accel: 112, brake: 440, reverse: 0.32,
     turn: 1.58, grip: 0.76, offroad: 0.48, wheelbase: 39, gears: 8, drivetrain: '8-bak diesel',
@@ -141,7 +150,8 @@ export const VEHICLE_MODELS = [
   },
   {
     id: 'vrachtwagen-34', name: 'Vrachtwagen 34 zwaar', brand: 'Zonnekracht', category: 'vrachtwagen', style: 'truck',
-    price: 79000, defaultColor: '#c9533f',
+    price: 79000,
+    tankL: 300, fuelPer100km: 26, defaultColor: '#c9533f',
     desc: 'Zware tweeassige bakwagen voor het echte werk. 34 eenheden lading, acht versnellingen en veel koppel.',
     len: 72, wid: 25, mass: 11800, capacity: 34, topSpeed: 92, accel: 86, brake: 370, reverse: 0.28,
     turn: 1.36, grip: 0.75, offroad: 0.42, wheelbase: 48, gears: 8, drivetrain: '8-bak zwaar',
@@ -153,7 +163,8 @@ export const VEHICLE_MODELS = [
   },
   {
     id: 'trekker-500', name: 'Trekker 500', brand: 'Zonnekracht', category: 'trekker', style: 'tractor',
-    price: 69500, defaultColor: '#2f6f9b',
+    price: 69500,
+    tankL: 400, fuelPer100km: 30, defaultColor: '#2f6f9b',
     desc: 'Krachtige trekker met zadelkoppeling. Koppel er een trailer achter (C) voor 18 tot 46 extra laadruimte.',
     len: 40, wid: 24, mass: 7200, capacity: 4, topSpeed: 108, accel: 98, brake: 400, reverse: 0.3,
     turn: 1.56, grip: 0.8, offroad: 0.46, wheelbase: 27, gears: 10, drivetrain: '10-bak zwaar',
@@ -165,7 +176,8 @@ export const VEHICLE_MODELS = [
   },
   {
     id: 'trailer-open', name: 'Open Laadbak Trailer', brand: 'Aanhang', category: 'trailer', style: 'trailer',
-    price: 17500, defaultColor: '#6b7d8a', trailerKind: 'open', capacity: 18, topSpeed: 100, mass: 2300,
+    price: 17500,
+    tankL: 0, fuelPer100km: 0, defaultColor: '#6b7d8a', trailerKind: 'open', capacity: 18, topSpeed: 100, mass: 2300,
     len: 45, wid: 22,
     desc: 'Lichte open trailer met houten laadvloer. Laadt 18 eenheden en is te koppelen aan elke Trekker 500.',
     gears: 0, idleRpm: 0, redlineRpm: 0, cylinders: 0, engineType: 'none', engineNote: 0, wave: 'sine',
@@ -174,7 +186,8 @@ export const VEHICLE_MODELS = [
   },
   {
     id: 'trailer-box', name: 'Gesloten KastenTrailer', brand: 'Aanhang', category: 'trailer', style: 'trailer',
-    price: 27500, defaultColor: '#e7e1d2', trailerKind: 'box', capacity: 28, topSpeed: 100, mass: 3600,
+    price: 27500,
+    tankL: 0, fuelPer100km: 0, defaultColor: '#e7e1d2', trailerKind: 'box', capacity: 28, topSpeed: 100, mass: 3600,
     len: 57, wid: 24,
     desc: 'Weerbestendige gesloten trailer. Perfect voor meel, bloemen en groenten: 28 eenheden laadruimte.',
     gears: 0, idleRpm: 0, redlineRpm: 0, cylinders: 0, engineType: 'none', engineNote: 0, wave: 'sine',
@@ -183,7 +196,8 @@ export const VEHICLE_MODELS = [
   },
   {
     id: 'trailer-reefer', name: 'Koeloplegger 38', brand: 'Aanhang', category: 'trailer', style: 'trailer',
-    price: 44500, defaultColor: '#f4f1e8', trailerKind: 'reefer', capacity: 38, topSpeed: 92, mass: 5600,
+    price: 44500,
+    tankL: 0, fuelPer100km: 0, defaultColor: '#f4f1e8', trailerKind: 'reefer', capacity: 38, topSpeed: 92, mass: 5600,
     len: 72, wid: 25,
     desc: 'Geïsoleerde koeloplegger met aggregaat. Houdt vis en bloemen vers en laadt maar liefst 38 eenheden.',
     gears: 0, idleRpm: 0, redlineRpm: 0, cylinders: 0, engineType: 'none', engineNote: 0, wave: 'sine',
@@ -192,7 +206,8 @@ export const VEHICLE_MODELS = [
   },
   {
     id: 'trailer-heavy', name: 'Zware Dieplader 46', brand: 'Aanhang', category: 'trailer', style: 'trailer',
-    price: 62000, defaultColor: '#d99a2b', trailerKind: 'lowboy', capacity: 46, topSpeed: 82, mass: 8200,
+    price: 62000,
+    tankL: 0, fuelPer100km: 0, defaultColor: '#d99a2b', trailerKind: 'lowboy', capacity: 46, topSpeed: 82, mass: 8200,
     len: 78, wid: 26,
     desc: 'Enorme dieplader voor de grootste klussen. 46 eenheden capaciteit, drietal assen en een stevige koppeling.',
     gears: 0, idleRpm: 0, redlineRpm: 0, cylinders: 0, engineType: 'none', engineNote: 0, wave: 'sine',
@@ -204,6 +219,32 @@ export const VEHICLE_MODELS = [
 export const VEHICLES_BY_ID = new Map(VEHICLE_MODELS.map((m) => [m.id, m]));
 export function getModel(modelId) { return VEHICLES_BY_ID.get(modelId) || VEHICLE_MODELS[0]; }
 export function isTrailerModel(modelId) { return getModel(modelId).category === 'trailer'; }
+
+/** Tankinhoud in liters; voertuigen zonder brandstoftank (aanhangers) geven 0 terug. */
+export function getFuelCapacity(vehicleOrModel) {
+  const m = typeof vehicleOrModel === 'string'
+    ? getModel(vehicleOrModel)
+    : (vehicleOrModel && vehicleOrModel.modelId ? getModel(vehicleOrModel.modelId) : vehicleOrModel);
+  return Math.max(0, Number(m && m.tankL) || 0);
+}
+
+/** Fabrieksverbruik in liters per 100 km (metrywaarde, niet de spelbrandstofschaal). */
+export function getFuelPer100Km(vehicleOrModel) {
+  const m = typeof vehicleOrModel === 'string'
+    ? getModel(vehicleOrModel)
+    : (vehicleOrModel && vehicleOrModel.modelId ? getModel(vehicleOrModel.modelId) : vehicleOrModel);
+  return Math.max(0, Number(m && m.fuelPer100km) || 0);
+}
+
+/** Houd de brandstof binnen de tank; ontbrekende waarden (oude saves) worden een volle tank. */
+export function normalizeVehicleFuel(vehicle, savedFuel) {
+  if (!vehicle) return 0;
+  const cap = getFuelCapacity(vehicle);
+  if (cap <= 0) { vehicle.fuel = 0; return 0; }
+  const val = Number(savedFuel);
+  vehicle.fuel = Number.isFinite(val) ? clamp(val, 0, cap) : cap;
+  return vehicle.fuel;
+}
 
 /* ------------------------------------------------------------------ */
 /*  Uiterlijk: kleuren, paintjobs, velgen                              */
@@ -422,6 +463,8 @@ export function createVehicleInstance(modelId, opts = {}) {
   const m = getModel(modelId);
   const accessories = {};
   for (const id of m.accessoriesAllowed || []) accessories[id] = !!(opts.accessories && opts.accessories[id]);
+  const tankL = Math.max(0, Number(m.tankL) || 0);
+  const savedFuel = Number(opts.fuel);
   const inst = {
     uid: opts.uid || nextVehicleUid(),
     modelId: m.id,
@@ -435,6 +478,7 @@ export function createVehicleInstance(modelId, opts = {}) {
     gear: 0, rpm: m.idleRpm || 0, gearRatio: 0, shifting: 0, shiftCount: 0,
     throttle: 0, braking: false, hardBrake: false, handbrake: false, skid: 0,
     len: m.len, wid: m.wid, mass: m.mass,
+    fuel: tankL <= 0 ? 0 : (opts.fuel != null && Number.isFinite(savedFuel) ? clamp(savedFuel, 0, tankL) : tankL),
     color: opts.color || m.defaultColor,
     paintjob: opts.paintjob && PAINTJOBS_BY_ID.has(opts.paintjob) ? opts.paintjob : 'solid',
     rims: opts.rims && RIMS_BY_ID.has(opts.rims) ? opts.rims : 'stock',

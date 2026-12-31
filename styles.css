@@ -215,6 +215,15 @@ body.driving #drive-meter { opacity: 1; visibility: visible; }
 #drive-speed { font-size: 17px; color: var(--ink); }
 .meter { height: 8px; border-radius: 99px; background: rgba(31, 60, 58, .14); overflow: hidden; }
 #drive-meter-fill { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, #7fd0a4, #f2b33d 62%, #ef6a52); transition: width .12s linear; }
+.fuel-row { display: flex; align-items: center; gap: 5px; margin-top: 7px; font-family: var(--font-ui); font-weight: 700; }
+.fuel-icon { font-size: 11px; line-height: 1; filter: saturate(.85); }
+.fuel-meter { flex: 1; height: 6px; background: rgba(31, 60, 58, .14); }
+#drive-fuel-fill { height: 100%; width: 100%; border-radius: 99px; background: linear-gradient(90deg, #e06a52 0%, #f2b33d 38%, #63c08e 100%); transition: width .2s linear; }
+#drive-fuel-text { font-size: 9.5px; letter-spacing: .01em; color: #52615d; min-width: 34px; text-align: right; white-space: nowrap; }
+#drive-meter.low-fuel { border-color: rgba(239, 106, 82, .65); box-shadow: 0 0 0 2px rgba(239, 106, 82, .18), 0 12px 30px rgba(6, 26, 24, .28); }
+#drive-meter.low-fuel #drive-fuel-text { color: #c54d38; }
+#drive-meter.critical-fuel .fuel-icon { animation: fuelPulse .85s ease-in-out infinite; }
+@keyframes fuelPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.86); } }
 
 /* ==========================================================================
    Dialogue box
@@ -898,6 +907,10 @@ body.playing #title-overlay { opacity: 0; visibility: hidden; pointer-events: no
   #drive-gear { font-size: 10px; padding: 1px 6px; }
   #drive-speed { font-size: 13px; }
   .meter { height: 6px; }
+  .fuel-row { margin-top: 5px; gap: 4px; }
+  .fuel-icon { font-size: 9.5px; }
+  .fuel-meter { height: 4px; }
+  #drive-fuel-text { font-size: 8px; min-width: 28px; }
 
   #dialogue { padding: 14px 15px 12px; gap: 12px; border-radius: 22px; }
   .dlg-avatar { width: 48px; height: 48px; font-size: 23px; border-width: 2px; }

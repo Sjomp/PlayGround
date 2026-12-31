@@ -8,6 +8,7 @@ import {
 } from './data.js';
 import { expansionFields, expansionProps } from './expansion.js';
 import { expansion2Fields, expansion2Props } from './expansion2.js';
+import { addFuelStations } from './stations.js';
 
 export { WORLD_W, WORLD_H, WORLD_SCALE, BASE_W, BASE_H, zoneForPoint };
 
@@ -1317,7 +1318,9 @@ export function scaleWorld(base) {
 }
 
 export function buildWorld() {
-  return scaleWorld(buildWorldBase());
+  const world = scaleWorld(buildWorldBase());
+  addFuelStations(world);
+  return world;
 }
 
 class RngStream {

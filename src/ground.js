@@ -1143,14 +1143,43 @@ function drawPaved(g, world, rng, layer = 'base') {
         fillEllipse(g, xx, a.y + 7, 1.4, 1.4, 'rgba(60,40,25,.4)');
         fillEllipse(g, xx, a.y + a.h - 7, 1.4, 1.4, 'rgba(60,40,25,.4)');
       }
-    } else if (a.type === 'asphalt' || a.type === 'parking') {
+    } else if (a.type === 'asphalt' || a.type === 'parking' || a.type === 'station') {
       const gr = g.createLinearGradient(a.x, a.y, a.x + a.w, a.y + a.h);
-      gr.addColorStop(0, '#646b74'); gr.addColorStop(1, '#59616a');
+      if (a.type === 'station') { gr.addColorStop(0, '#59656f'); gr.addColorStop(1, '#47535d'); }
+      else { gr.addColorStop(0, '#646b74'); gr.addColorStop(1, '#59616a'); }
       g.fillStyle = gr;
       g.fillRect(a.x, a.y, a.w, a.h);
       for (let i = 0; i < 24; i++) {
         const x = a.x + rng() * a.w, y = a.y + rng() * a.h;
         fillEllipse(g, x, y, 6 + rng() * 12, 3 + rng() * 4, rng() < 0.5 ? 'rgba(30,38,46,.12)' : 'rgba(235,240,240,.06)', rng() * 3);
+      }
+      if (a.type === 'station') {
+        const cx = a.x + a.w / 2;
+        const pumpY = a.y + 58;
+        const kioskDir = a.kioskDir || -1;
+        const roadY = kioskDir < 0 ? a.y + a.h : a.y;
+        const accent = a.accent || '#2f8f7f';
+        // Brede inritmarkering vanaf de weg naar de pomp.
+        const lineY = kioskDir < 0 ? roadY - 34 : roadY;
+        g.fillStyle = 'rgba(247,240,224,.55)';
+        g.fillRect(cx - 34, lineY, 3, 34);
+        g.fillRect(cx + 31, lineY, 3, 34);
+        // Pompeiland: lichtbetonnen voet met waarschuwingsrand.
+        roundRectPath(g, cx - 31, pumpY - 25, 62, 50, 10);
+        g.fillStyle = 'rgba(222,215,198,.92)'; g.fill();
+        g.strokeStyle = 'rgba(255,214,92,.85)'; g.lineWidth = 2.4; g.stroke();
+        // Geparkeerde geleidelijk aflopende accentstrook aan de kioskzijde.
+        const stripeY = kioskDir < 0 ? a.y + 7 : a.y + a.h - 13;
+        g.fillStyle = accent; g.globalAlpha = 0.8;
+        roundRectPath(g, a.x + 14, stripeY, a.w - 28, 6, 3); g.fill();
+        g.globalAlpha = 1;
+        // Korte bays naast de pomp, zodat het voorplein herkenbaar is.
+        g.strokeStyle = 'rgba(247,240,224,.42)'; g.lineWidth = 2; g.setLineDash([10, 8]);
+        g.beginPath();
+        g.moveTo(a.x + 18, a.y + 16); g.lineTo(a.x + 18, a.y + a.h - 16);
+        g.moveTo(a.x + a.w - 18, a.y + 16); g.lineTo(a.x + a.w - 18, a.y + a.h - 16);
+        g.stroke();
+        g.setLineDash([]);
       }
       if (a.type === 'parking') {
         // Markeer de parkeervakken op ware grootte (wereld-px), ongeacht de
@@ -1211,12 +1240,13 @@ function drawPaved(g, world, rng, layer = 'base') {
     }
     g.restore();
 
+    if (a.noBorder) continue;
     if (a.type === 'plaza' || a.type === 'quay') {
       roundRectPath(g, a.x + 1.5, a.y + 1.5, a.w - 3, a.h - 3, Math.max(2, a.r - 2));
       g.strokeStyle = 'rgba(89,75,58,.35)'; g.lineWidth = 3; g.stroke();
       roundRectPath(g, a.x + 5.5, a.y + 5.5, a.w - 11, a.h - 11, Math.max(2, a.r - 4));
       g.strokeStyle = 'rgba(255,251,240,.28)'; g.lineWidth = 1.6; g.stroke();
-    } else if (a.type === 'asphalt' || a.type === 'parking') {
+    } else if (a.type === 'asphalt' || a.type === 'parking' || a.type === 'station') {
       roundRectPath(g, a.x + 1.5, a.y + 1.5, a.w - 3, a.h - 3, a.r);
       g.strokeStyle = 'rgba(34,40,47,.45)'; g.lineWidth = 3; g.stroke();
       if (a.type === 'asphalt') {
