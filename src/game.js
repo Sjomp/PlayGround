@@ -2318,7 +2318,11 @@ function useFloorPortal() {
   const s = G.inside;
   if (!s) return;
   const b = s.building;
-  const nextLevel = (s.level || 0) === 0 ? 1 : 0;
+  const maxLevel = Math.max(0, Math.floor(Number(b.levels) || 2) - 1);
+  if (maxLevel < 1) return;
+  const currentLevel = Math.max(0, Math.floor(Number(s.level) || 0));
+  const nextLevel = currentLevel < maxLevel ? currentLevel + 1 : currentLevel - 1;
+  if (nextLevel === currentLevel) return;
   const I = getInteriorFor(b, nextLevel);
   s.level = nextLevel;
   s.interior = I;

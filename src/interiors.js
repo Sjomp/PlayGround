@@ -401,16 +401,19 @@ function buildInterior(b, opts = {}) {
   const items = [];
   const solids = [];
   const rugs = [];
-  const hasVerticalAccess = floor > 0 || b.elevator || b.stairs || (b.levels && b.levels > 1);
+  const levelCount = Math.max(1, Math.floor(Number(b.levels) || 1));
+  const maxFloor = Math.max(0, levelCount - 1);
+  const hasVerticalAccess = maxFloor > 0 && (floor > 0 || b.elevator || b.stairs || levelCount > 1);
   const portalType = hasVerticalAccess ? (b.elevator ? 'elevator' : 'stairs') : null;
+  const portalDirection = floor < maxFloor ? 'up' : 'down';
   const portal = portalType ? {
     type: portalType,
     x: WALL + 46, y: H - WALL - 40, w: 56, h: 44,
-    direction: floor === 0 ? 'up' : 'down',
+    direction: portalDirection,
     floor,
     label: portalType === 'elevator'
-      ? (floor === 0 ? 'Lift naar boven' : 'Lift naar beneden')
-      : (floor === 0 ? 'Trap naar boven' : 'Trap naar beneden')
+      ? (portalDirection === 'up' ? 'Lift naar boven' : 'Lift naar beneden')
+      : (portalDirection === 'up' ? 'Trap naar boven' : 'Trap naar beneden')
   } : null;
   const portalZone = portal ? {
     x0: WALL + 4, x1: portal.x + portal.w / 2 + 46,
