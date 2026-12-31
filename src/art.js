@@ -1994,6 +1994,158 @@ function drawRock(g, p) {
   g.restore();
 }
 
+
+/* ------------------------------------------------------------------ */
+/*  Brandstofstations                                                  */
+/* ------------------------------------------------------------------ */
+
+function drawFuelpump(g, p) {
+  const accent = p.accent || '#2f8f7f';
+  fillEllipse(g, p.x + 3, p.y + 8, 28, 13, 'rgba(14,24,28,.28)');
+  // Betonnen pompeiland met waarschuwingsrand.
+  roundRectPath(g, p.x - 28, p.y - 12, 56, 25, 9);
+  g.fillStyle = '#ded7c7'; g.fill();
+  g.strokeStyle = 'rgba(66,74,78,.55)'; g.lineWidth = 1.6; g.stroke();
+  roundRectPath(g, p.x - 24, p.y - 9, 48, 19, 7);
+  g.fillStyle = 'rgba(255,250,238,.35)'; g.fill();
+  // Paaltjes aan de uiteinden van het eiland.
+  for (const bx of [p.x - 23, p.x + 23]) {
+    fillEllipse(g, bx + 1, p.y + 3, 4.6, 3.4, 'rgba(20,30,34,.28)');
+    fillCircleSimple(g, bx, p.y + 1, 3.6, '#f2b33d');
+    fillCircleSimple(g, bx - 0.8, p.y, 1.5, 'rgba(255,255,255,.55)');
+  }
+  // Pompzuil.
+  fillEllipse(g, p.x + 3, p.y + 5, 17, 8, 'rgba(14,24,28,.26)');
+  const bodyGrad = g.createLinearGradient(p.x - 12, p.y - 26, p.x + 12, p.y + 18);
+  bodyGrad.addColorStop(0, '#f8f1e2'); bodyGrad.addColorStop(1, '#d7cebb');
+  roundRectPath(g, p.x - 12, p.y - 25, 24, 44, 6);
+  g.fillStyle = bodyGrad; g.fill();
+  g.strokeStyle = 'rgba(58,66,70,.65)'; g.lineWidth = 1.6; g.stroke();
+  // Merkband en display.
+  roundRectPath(g, p.x - 12, p.y - 9, 24, 9, 3);
+  g.fillStyle = accent; g.fill();
+  roundRectPath(g, p.x - 8, p.y - 20, 16, 9, 3);
+  g.fillStyle = '#1d2a2c'; g.fill();
+  g.fillStyle = '#8fe3a8';
+  g.fillRect(p.x - 5.5, p.y - 17, 4, 2);
+  g.fillRect(p.x, p.y - 17, 5, 2);
+  g.fillStyle = 'rgba(143,227,168,.65)';
+  g.fillRect(p.x - 5.5, p.y - 13.5, 9.5, 1.5);
+  // Slang en pistool.
+  g.strokeStyle = '#222b2e'; g.lineWidth = 2.4; g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(p.x + 11, p.y - 6);
+  g.quadraticCurveTo(p.x + 23, p.y - 2, p.x + 19, p.y + 10);
+  g.quadraticCurveTo(p.x + 16, p.y + 18, p.x + 9, p.y + 17);
+  g.stroke();
+  roundRectPath(g, p.x + 4, p.y + 14, 9, 5, 2);
+  g.fillStyle = '#f2b33d'; g.fill();
+  g.strokeStyle = 'rgba(70,46,14,.6)'; g.lineWidth = 1.2; g.stroke();
+  // Klein statuslampje bovenop.
+  fillCircleSimple(g, p.x, p.y - 22, 2.6, '#bff2c4');
+  fillCircleSimple(g, p.x - 0.7, p.y - 22.7, 0.9, 'rgba(255,255,255,.75)');
+}
+
+function drawFuelKiosk(g, p) {
+  const x = p.x, y = p.y;
+  const w = p.w || 96, h = p.h || 64;
+  const x0 = x - w / 2, y0 = y - h / 2;
+  const accent = p.accent || '#2f8f7f';
+  const roof = p.roof || '#2f8f7f';
+  const roof2 = p.roof2 || '#226b60';
+  const wall = p.wall || '#fff2dc';
+  const front = 18;
+  // Grondschaduw.
+  g.fillStyle = 'rgba(16,34,30,.24)';
+  roundRectPath(g, x0 - 5, y0 + 2, w + 12, h + front + 9, 10); g.fill();
+  // Plat dak met naden en daklicht.
+  const rg = g.createLinearGradient(x0, y0, x0 + w, y0 + h);
+  rg.addColorStop(0, roof); rg.addColorStop(1, roof2);
+  g.fillStyle = rg;
+  roundRectPath(g, x0, y0, w, h + 4, 8); g.fill();
+  g.strokeStyle = 'rgba(34,40,46,.35)'; g.lineWidth = 2; g.stroke();
+  g.save();
+  roundRectPath(g, x0, y0, w, h + 4, 8); g.clip();
+  g.fillStyle = 'rgba(255,255,255,.08)';
+  g.fillRect(x0 + 8, y0 + 7, w - 16, h - 11);
+  g.strokeStyle = 'rgba(28,36,42,.22)'; g.lineWidth = 1.2;
+  for (let yy = y0 + 20; yy < y0 + h; yy += 22) {
+    g.beginPath(); g.moveTo(x0 + 8, yy); g.lineTo(x0 + w - 8, yy); g.stroke();
+  }
+  roundRectPath(g, x0 + 7, y0 + 6, w - 14, h - 13, 5);
+  g.strokeStyle = 'rgba(255,250,240,.24)'; g.lineWidth = 1.6; g.stroke();
+  roundRectPath(g, x - 20, y0 + 11, 40, 16, 4);
+  g.fillStyle = 'rgba(255,247,224,.28)'; g.fill();
+  g.strokeStyle = 'rgba(255,250,238,.45)'; g.lineWidth = 1.2; g.stroke();
+  g.restore();
+  // Gevelstrook onder het dak.
+  const fy = y0 + h;
+  const wallGrad = g.createLinearGradient(0, fy, 0, fy + front);
+  wallGrad.addColorStop(0, wall); wallGrad.addColorStop(1, '#c6b8a2');
+  g.fillStyle = wallGrad;
+  g.fillRect(x0 + 3, fy, w - 6, front);
+  g.fillStyle = 'rgba(40,30,22,.24)';
+  g.fillRect(x0 + 3, fy + front - 3, w - 6, 3.5);
+  // Gestreepte luifel boven de pui.
+  const aw = p.awning || ['#45b8bd', '#fff7ea'];
+  g.save();
+  roundRectPath(g, x0 + 6, fy - 1, w - 12, 7, 2); g.clip();
+  for (let i = 0; i < 12; i++) {
+    g.fillStyle = i % 2 ? aw[1] : aw[0];
+    g.fillRect(x0 + 6 + i * ((w - 12) / 12), fy - 1, (w - 12) / 12 + 0.5, 7);
+  }
+  g.restore();
+  g.strokeStyle = 'rgba(45,40,32,.28)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(x0 + 6, fy + 6); g.lineTo(x0 + w - 6, fy + 6); g.stroke();
+  // Raam links en rechts, deur in het midden.
+  for (const wx of [x0 + 12, x0 + w - 30]) {
+    roundRectPath(g, wx, fy + 8, 18, 8, 2.5);
+    g.fillStyle = '#ffe8ae'; g.fill();
+    g.strokeStyle = 'rgba(66,50,34,.55)'; g.lineWidth = 1.2; g.stroke();
+  }
+  roundRectPath(g, x - 9, fy + 6, 18, front - 8, 2.5);
+  g.fillStyle = '#43555b'; g.fill();
+  g.strokeStyle = 'rgba(255,244,222,.5)'; g.lineWidth = 1.2; g.stroke();
+  fillCircleSimple(g, x + 4.5, fy + 13, 1.2, '#ffd166');
+  // Uithangbord met brandstofdruppel en mini-pomp.
+  roundRectPath(g, x - 23, y0 + h - 17, 46, 15, 4);
+  g.fillStyle = 'rgba(255,250,238,.94)'; g.fill();
+  g.strokeStyle = accent; g.lineWidth = 2; g.stroke();
+  g.fillStyle = accent;
+  roundRectPath(g, x - 12, y0 + h - 12, 6, 7, 1.5); g.fill();
+  g.strokeStyle = accent; g.lineWidth = 1.4; g.beginPath();
+  g.moveTo(x - 6, y0 + h - 9); g.quadraticCurveTo(x - 2, y0 + h - 9, x - 2, y0 + h - 6); g.stroke();
+  g.fillStyle = '#5d6a67';
+  g.font = '700 7px Fredoka, sans-serif';
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.fillText('FUEL', x + 1, y0 + h - 9.3);
+  g.textAlign = 'start'; g.textBaseline = 'alphabetic';
+}
+
+function drawFuelSign(g, p) {
+  const accent = p.accent || '#2f8f7f';
+  fillEllipse(g, p.x + 2, p.y + 4, 13, 7, 'rgba(16,32,28,.26)');
+  fillCircleSimple(g, p.x, p.y, 7, '#4e585d');
+  fillCircleSimple(g, p.x - 1, p.y - 1, 4, '#717c80');
+  // Mast en reclamebord.
+  g.fillStyle = '#455155';
+  roundRectPath(g, p.x - 2.5, p.y - 44, 5, 45, 2); g.fill();
+  roundRectPath(g, p.x - 15, p.y - 46, 30, 32, 6);
+  g.fillStyle = accent; g.fill();
+  g.strokeStyle = 'rgba(255,249,234,.9)'; g.lineWidth = 2; g.stroke();
+  roundRectPath(g, p.x - 11, p.y - 42, 22, 24, 3);
+  g.fillStyle = 'rgba(255,247,232,.16)'; g.fill();
+  // Wit pomp-silhouet.
+  g.fillStyle = '#fff7e8';
+  roundRectPath(g, p.x - 6, p.y - 37, 8, 13, 2); g.fill();
+  g.strokeStyle = '#fff7e8'; g.lineWidth = 1.6; g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(p.x + 2, p.y - 32);
+  g.quadraticCurveTo(p.x + 8, p.y - 31, p.x + 7, p.y - 25);
+  g.stroke();
+  fillCircleSimple(g, p.x - 3.8, p.y - 34, 1.6, accent);
+}
+
 export function drawProp(g, p, time = 0, night = 0) {
   switch (p.type) {
     case 'fountain': return drawFountain(g, p, time);
@@ -2025,6 +2177,9 @@ export function drawProp(g, p, time = 0, night = 0) {
     case 'buoy': return drawBuoyProp(g, p);
     case 'woodpile': return drawWoodpile(g, p);
     case 'picnicbasket': return drawPicnicBasket(g, p);
+    case 'fuelpump': return drawFuelpump(g, p);
+    case 'fuelKiosk': return drawFuelKiosk(g, p);
+    case 'fuelSign': return drawFuelSign(g, p);
     case 'lamp': return; // lamps drawn by dedicated glow pass
     default: return;
   }

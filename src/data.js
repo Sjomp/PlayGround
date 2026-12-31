@@ -112,6 +112,12 @@ export const pavedAreas = [
   { id: 'garageParking', type: 'parking', x: 45, y: 1216, w: 133, h: 66, r: 10 },
   { id: 'autoboulevard', type: 'parking', x: 285, y: 1216, w: 133, h: 66, r: 10 },
   { id: 'inruilParking', type: 'parking', x: 544, y: 1216, w: 133, h: 66, r: 10 },
+  // Nieuwe autoboulevard bij Wilgenmeer en inruilplein bij de haven: los van
+  // het Marktplein, maar met eigen oprit en parkeerstrook voor de deur.
+  { id: 'dealerParking', type: 'parking', x: 6198 / WORLD_SCALE, y: 13378 / WORLD_SCALE, w: 244 / WORLD_SCALE, h: 70 / WORLD_SCALE, r: 10 },
+  { id: 'dealerAccess', type: 'asphalt', noBorder: true, x: 6286 / WORLD_SCALE, y: 13447 / WORLD_SCALE, w: 68 / WORLD_SCALE, h: 30.5 / WORLD_SCALE, r: 0 },
+  { id: 'salesParking', type: 'parking', x: 10140 / WORLD_SCALE, y: 5847 / WORLD_SCALE, w: 220 / WORLD_SCALE, h: 70 / WORLD_SCALE, r: 10 },
+  { id: 'salesAccess', type: 'asphalt', noBorder: true, x: 10212 / WORLD_SCALE, y: 5916 / WORLD_SCALE, w: 76 / WORLD_SCALE, h: 35.5 / WORLD_SCALE, r: 0 },
   // Parkeerplaatsen naast de weg in plaats van dwars over de rijbaan.
   { id: 'parkingNorth', type: 'parking', x: 1516, y: 98, w: 80, h: 86, r: 10 },
   { id: 'parkingSouth', type: 'parking', x: 1519, y: 2814, w: 88, h: 62, r: 10 },
@@ -174,10 +180,11 @@ export const buildings = [
   { id: 'house3', kind: 'house', name: 'Het Groene Huis', x: 1052, y: 594, w: 115, h: 92, roof: '#5a9160', roof2: '#44754c', wall: '#fbf0db', accent: '#e98a4a', windowGlow: true },
   { id: 'house4', kind: 'house', name: 'Zonnehoek', x: 1230, y: 604, w: 110, h: 90, roof: '#d28a3e', roof2: '#ad6c2b', wall: '#f9ecd4', accent: '#5f9b95', windowGlow: true },
   { id: 'house5', kind: 'house', name: 'Het Kleine Huis', x: 758, y: 832, w: 100, h: 82, roof: '#7a5c9e', roof2: '#604780', wall: '#f8eedf', accent: '#f2b33d', windowGlow: true },
-  // Voertuigdistrict aan de westkant van het Marktplein: garage, dealer en inruilplein.
+  // Garage blijft aan het Marktplein; dealer en inruilplein liggen nu aan de
+  // doorgaande wegen bij Wilgenmeer (ZR2) en de Haven (OK), met eigen parkeerplein.
   { id: 'garageZon', kind: 'garage', name: 'Garage Zonnekracht', x: 78, y: 1092, w: 196, h: 108, roof: '#3f6f86', roof2: '#2c5367', wall: '#f7eddc', accent: '#f2b33d', roofStyle: 'flat', windowGlow: true, icon: 'wrench', blurb: 'Tuning, onderhoud, showroom en stalling van al je voertuigen.' },
-  { id: 'dealerZon', kind: 'dealer', name: 'AutoPlaza Zonnevallei', x: 312, y: 1082, w: 232, h: 118, roof: '#c9583c', roof2: '#9f412a', wall: '#fff2dd', accent: '#ffd166', roofStyle: 'flat', windowGlow: true, icon: 'car', blurb: 'Nieuwe scooters, motoren, auto\'s, busjes, bakwagens, vrachtwagens, trekkers en trailers.' },
-  { id: 'inruilZon', kind: 'vehicleSales', name: 'Inruilplein Zon', x: 584, y: 1094, w: 154, h: 106, roof: '#2f8f7f', roof2: '#226b60', wall: '#fff2dd', accent: '#ffe08a', roofStyle: 'flat', windowGlow: true, icon: 'tag', blurb: 'Verkoop of ruil je voertuig en trailer in voor een eerlijke prijs.' },
+  { id: 'dealerZon', kind: 'dealer', name: 'AutoPlaza Zonnevallei', x: 6204 / WORLD_SCALE, y: 13232 / WORLD_SCALE, w: 232, h: 118, roof: '#c9583c', roof2: '#9f412a', wall: '#fff2dd', accent: '#ffd166', roofStyle: 'flat', windowGlow: true, icon: 'car', blurb: 'Nieuwe scooters, motoren, auto\'s, busjes, bakwagens, vrachtwagens, trekkers en trailers.' },
+  { id: 'inruilZon', kind: 'vehicleSales', name: 'Inruilplein Zon', x: 10173 / WORLD_SCALE, y: 5713 / WORLD_SCALE, w: 154, h: 106, roof: '#2f8f7f', roof2: '#226b60', wall: '#fff2dd', accent: '#ffe08a', roofStyle: 'flat', windowGlow: true, icon: 'tag', blurb: 'Verkoop of ruil je voertuig en trailer in voor een eerlijke prijs.' },
   // Farm
   { id: 'barn', kind: 'barn', name: 'Grote Schuur', x: 2290, y: 720, w: 230, h: 160, roof: '#9c3f35', roof2: '#7c2e28', wall: '#c0483a', accent: '#fff3df', icon: 'barn' },
   { id: 'farmhouse', kind: 'farmhouse', name: 'Boerderij Zonnebloem', x: 1750, y: 750, w: 160, h: 120, roof: '#c96545', roof2: '#a54d33', wall: '#f6ead0', accent: '#4f8a7d', windowGlow: true, smoke: [1876, 760] },
