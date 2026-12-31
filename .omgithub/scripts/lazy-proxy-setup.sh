@@ -3,7 +3,7 @@
 # WARP skipped (WARP_LAZY=1) and the chain now reaches a free OpenCode model. Phone first for
 # opencode.ai / openrouter.ai, WARP for models.opencode.ai, else the runner network. Restarts
 # `opencode serve` behind the chosen 127.0.0.1 relay (the session lives on disk).
-# Exit 0 = device and/or WARP, 1 = unchanged (runner network).
+# Exit 0 = WARP (alone or behind the phone relay), 2 = phone relay only, 1 = runner network.
 set -uo pipefail
 set +x
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,7 +31,9 @@ if [[ -n "$DEVICE" ]]; then
   composed="$(bash "$here/compose-egress-proxy.sh" "$tmp/egress-mux-lazy" "$DEVICE" "$GENERAL" || true)"
   if [[ "$composed" == http://127.0.0.1:* ]] && bash "$here/start-opencode-serve.sh" "$composed" --wait; then
     echo "lazy proxy: device mux ready (models via ${GENERAL:+general}${GENERAL:-direct})" >&2
-    record device; exit 0
+    record device
+    [[ -n "$GENERAL" ]] && exit 0
+    exit 2
   fi
 fi
 
