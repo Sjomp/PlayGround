@@ -53,7 +53,21 @@ export const expansion2Roads = [
   { id: 'CE2', a: [3000, 4930], b: [4590, 4930], w: 116, sidewalk: true, trimA: 66, trimB: 66 },
   { id: 'CE3', a: [3000, 5290], b: [4590, 5290], w: 116, sidewalk: true, trimA: 66, trimB: 66 },
   { id: 'CE4', a: [3000, 5650], b: [4590, 5650], w: 116, sidewalk: true, trimA: 66, trimB: 66 },
-  { id: 'CE5', a: [3000, 6010], b: [4590, 6010], w: 116, sidewalk: true, trimA: 66, trimB: 66 }
+  { id: 'CE5', a: [3000, 6010], b: [4590, 6010], w: 116, sidewalk: true, trimA: 66, trimB: 66 },
+
+  // Zonnehaven: smalle buurtlanen tussen de boulevards. Ze buigen om de
+  // pleintjes heen en maken van het strakke raster een levendig stadsbeeld.
+  { id: 'CL1W', a: [3000, 4770], b: [3235, 4770], w: 84, sidewalk: true, trimA: 54, trimB: 26 },
+  { id: 'CL1E', a: [3520, 4770], b: [4590, 4770], w: 84, sidewalk: true, trimA: 24, trimB: 56 },
+  { id: 'CL2W', a: [3000, 5110], b: [3740, 5110], w: 84, sidewalk: true, trimA: 54, trimB: 24 },
+  { id: 'CL2E', a: [4025, 5110], b: [4590, 5110], w: 84, sidewalk: true, trimA: 24, trimB: 56 },
+  { id: 'CL3W', a: [3000, 5450], b: [3220, 5450], w: 84, sidewalk: true, trimA: 54, trimB: 14 },
+  { id: 'CL3A', a: [3220, 5450], b: [3370, 5515], w: 84, sidewalk: true, trimA: 14, trimB: 14 },
+  { id: 'CL3M', a: [3370, 5515], b: [3970, 5515], w: 84, sidewalk: true, trimA: 14, trimB: 14 },
+  { id: 'CL3B', a: [3970, 5515], b: [4100, 5450], w: 84, sidewalk: true, trimA: 14, trimB: 14 },
+  { id: 'CL3E', a: [4100, 5450], b: [4590, 5450], w: 84, sidewalk: true, trimA: 14, trimB: 56 },
+  { id: 'CL4W', a: [3000, 5800], b: [3600, 5800], w: 84, sidewalk: true, trimA: 54, trimB: 56 },
+  { id: 'CL4E', a: [3880, 5800], b: [4590, 5800], w: 84, sidewalk: true, trimA: 24, trimB: 56 }
 ];
 
 export const expansion2Loops = [
@@ -68,7 +82,13 @@ export const expansion2Loops = [
   // Zonnehaven: druk stadsverkeer tussen de avenues.
   { id: 'stadWest', x0: 3024, y0: 4594, x1: 3576, y1: 4906, r: 38, seed: [3280, 4594], count: 1, kinds: ['car', 'hatch', 'van', 'bus'] },
   { id: 'stadMidden', x0: 3624, y0: 4954, x1: 4176, y1: 5266, r: 38, seed: [3880, 4954], count: 1, kinds: ['car', 'van', 'hatch', 'pickup'] },
-  { id: 'stadOost', x0: 3624, y0: 5674, x1: 4176, y1: 5986, r: 38, seed: [3860, 5674], count: 1, kinds: ['hatch', 'car', 'bus', 'van'] }
+  { id: 'stadOost', x0: 3624, y0: 5674, x1: 4176, y1: 5986, r: 38, seed: [3860, 5674], count: 1, kinds: ['hatch', 'car', 'bus', 'van'] },
+
+  // Extra stadsverkeer op de buurtlanen tussen de boulevards.
+  { id: 'stadPark', x0: 3624, y0: 4794, x1: 4176, y1: 4906, r: 34, seed: [3800, 4794], count: 1, kinds: ['car', 'hatch', 'van'] },
+  { id: 'stadWestLaan', x0: 3024, y0: 4954, x1: 3576, y1: 5086, r: 34, seed: [3280, 5086], count: 1, kinds: ['hatch', 'car', 'pickup'] },
+  { id: 'stadZuidWest', x0: 3024, y0: 5824, x1: 3576, y1: 5986, r: 34, seed: [3280, 5824], count: 1, kinds: ['van', 'car', 'hatch'] },
+  { id: 'stadZuidOost', x0: 4224, y0: 5824, x1: 4476, y1: 5986, r: 34, seed: [4340, 5824], count: 1, kinds: ['hatch', 'van', 'car'] }
 ];
 
 /* ------------------------------------------------------------------ */
@@ -404,11 +424,20 @@ const CITY_APT_NAMES = [
 ];
 
 let cityAptCount = 0;
+// Gelijke boulevardrijen krijgen toch verschillende hoogtes: zo ontstaat een
+// levendige skyline met lage hoekpanden, middelhoge flats en echte torens.
+const APT_HEIGHT_BOOST = [0, 12, 28, 6, 42, 18, 0, 24, 52, 10, 34, 14, 46, 20, 38, 4];
+
 function apartmentB(id, name, cxBase, yBase, w, h, style, extra = {}) {
   const st = HOUSE_STYLES[style % HOUSE_STYLES.length];
+  const levels = extra.levels ?? Math.max(2, Math.min(6, Math.round((h - 48) / 20)));
   return {
     id, kind: 'house', name, x: cxBase - w / (2 * S), y: yBase, w, h,
-    ...st, roofStyle: 'flat', upperRow: true, windowGlow: true, ...extra
+    ...st, roofStyle: 'flat', upperRow: true, windowGlow: true,
+    levels,
+    elevator: extra.elevator ?? (levels >= 5),
+    stairs: extra.stairs ?? (levels < 5),
+    ...extra
   };
 }
 
@@ -416,9 +445,11 @@ function cityApt(cxBase, streetY, w, h, style = 0, extra = {}) {
   const idx = cityAptCount++;
   const round = Math.floor(idx / CITY_APT_NAMES.length);
   const suffix = round === 0 ? '' : (round === 1 ? ' II' : ' III');
+  const boost = APT_HEIGHT_BOOST[(idx * 5 + style) % APT_HEIGHT_BOOST.length];
+  const hh = h + boost;
   list.push(apartmentB(
     `zhApt${idx + 1}`, `${CITY_APT_NAMES[idx % CITY_APT_NAMES.length]}${suffix}`,
-    cxBase, cityFront(streetY, h), w, h, style, extra
+    cxBase, cityFront(streetY, hh), w, hh, style, extra
   ));
 }
 
@@ -473,8 +504,9 @@ cityShop('zhClub2', 'Club Zoutwater', 'moon', ['#2f7d94', '#d9f5ff'],
 cityApt(4015, 4930, 164, 112, 1);
 cityApt(4098, 4930, 150, 102, 4);
 list.push(apartmentB(
-  'zhHotel', 'Grand Hotel Zonnehaven', 4265, cityFront(4930, 128), 198, 128, 0,
-  { roofStyle: 'flat', accent: '#f2b33d', blurb: 'Het statige grand hotel met uitzicht over zee en boulevard.' }
+  'zhHotel', 'Grand Hotel Zonnehaven', 4265, cityFront(4930, 156), 198, 156, 0,
+  { roofStyle: 'flat', accent: '#f2b33d', levels: 6, elevator: true, stairs: false,
+    blurb: 'Het statige grand hotel met uitzicht over zee en boulevard.' }
 ));
 cityApt(4370, 4930, 160, 108, 0);
 cityApt(4446, 4930, 128, 100, 3);

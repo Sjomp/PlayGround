@@ -332,6 +332,7 @@ function drawRug(g, rug, time) {
 }
 
 function drawDoorMat(g, I, inside, time) {
+  if (I.exitEnabled === false) return;
   const ex = I.exitPoint.x, ey = I.exitPoint.y;
   const near = Math.hypot(inside.x - ex, inside.y - ey) < 58;
   const pulse = near ? 0.5 + 0.5 * Math.sin(time * 4) : 0;
@@ -371,7 +372,7 @@ function drawDoorFrame(g, I, inside, time) {
   circle(g, 50, 0, 2.2, '#e9b44c');
   g.restore();
   // gloed op de drempel als je vlak bij de deur staat
-  if (Math.hypot(inside.x - d.x, inside.y - I.exitPoint.y) < 58) {
+  if (I.exitEnabled !== false && Math.hypot(inside.x - d.x, inside.y - I.exitPoint.y) < 58) {
     const a = 0.35 + 0.25 * Math.sin(time * 4);
     rr(g, x0 - 2, y - 2, d.w + 4, WALL + 4, 4, `rgba(255,220,130,${a * 0.22})`);
   }
@@ -537,8 +538,77 @@ function drawInteriorItem(g, it, I, time, night) {
     case 'woodpile': return drawWoodpile(g, it);
     case 'wheelbarrow': return drawWheelbarrow(g, it);
     case 'flagStand': return drawFlagStand(g, it);
+    case 'elevator': return drawElevator(g, it, I, time);
+    case 'stairs': return drawStairs(g, it, I, time);
     default: return;
   }
+}
+
+function drawElevator(g, it, I, time) {
+  const { x, y, w, h } = box(it);
+  const up = it.direction !== 'down';
+  g.save();
+  shadowBox(g, x, y, w, h, 6);
+  rr(g, x, y, w, h, 6, '#4f5a5e', 'rgba(20,24,26,.55)', 2);
+  rr(g, x + 4, y + 4, w - 8, h - 8, 4, '#a8b8bb', 'rgba(40,48,52,.5)', 1.4);
+  const dw = (w - 16) / 2;
+  rr(g, x + 7, y + 7, dw, h - 14, 2, '#dbe6e8', 'rgba(50,60,64,.45)', 1.2);
+  rr(g, x + 8 + dw, y + 7, dw, h - 14, 2, '#cbd8db', 'rgba(50,60,64,.45)', 1.2);
+  g.strokeStyle = 'rgba(60,72,76,.4)';
+  g.lineWidth = 1.2;
+  g.beginPath(); g.moveTo(x + 8 + dw, y + 8); g.lineTo(x + 8 + dw, y + h - 8); g.stroke();
+  // indicatielampje en richtingpijl
+  const glow = 0.5 + 0.5 * Math.sin(time * 4 + it.x);
+  circle(g, x + w - 10, y + 9, 2.6, `rgba(255,211,105,${0.55 + glow * 0.4})`);
+  g.strokeStyle = I.accent || '#ffd166';
+  g.lineWidth = 2.2;
+  g.lineCap = 'round';
+  const ax = it.x, ay = it.y + 1;
+  g.beginPath();
+  if (up) {
+    g.moveTo(ax - 6, ay + 4); g.lineTo(ax, ay - 4); g.lineTo(ax + 6, ay + 4);
+  } else {
+    g.moveTo(ax - 6, ay - 4); g.lineTo(ax, ay + 4); g.lineTo(ax + 6, ay - 4);
+  }
+  g.stroke();
+  g.restore();
+}
+
+function drawStairs(g, it, I, time) {
+  const { x, y, w, h } = box(it);
+  const up = it.direction !== 'down';
+  g.save();
+  shadowBox(g, x, y, w, h, 5);
+  rr(g, x, y, w, h, 5, shade(I.wood, -0.16), 'rgba(50,34,20,.5)', 1.8);
+  const steps = 5;
+  for (let i = 0; i < steps; i++) {
+    const sy = y + 3 + i * ((h - 6) / steps);
+    const inset = up ? i * 2.6 : (steps - 1 - i) * 2.6;
+    rr(g, x + 4 + inset, sy, w - 8 - inset * 2, (h - 6) / steps - 1.4, 1.5,
+      i % 2 ? shade(I.wood, 0.14) : shade(I.wood, 0.04), 'rgba(50,34,20,.32)', 1);
+  }
+  // leuningen
+  g.strokeStyle = '#6f5138';
+  g.lineWidth = 2.4;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(x + 3, y + 5); g.lineTo(x + 3, y + h - 5);
+  g.moveTo(x + w - 3, y + 5); g.lineTo(x + w - 3, y + h - 5);
+  g.stroke();
+  // richtingpijl
+  g.strokeStyle = I.accent || '#ffd166';
+  g.lineWidth = 2;
+  const ax = it.x, ay = it.y;
+  g.beginPath();
+  if (up) {
+    g.moveTo(ax - 5, ay + 4); g.lineTo(ax + 5, ay + 4); g.moveTo(ax, ay + 4); g.lineTo(ax, ay - 5);
+    g.moveTo(ax - 4, ay - 1); g.lineTo(ax, ay - 5); g.lineTo(ax + 4, ay - 1);
+  } else {
+    g.moveTo(ax - 5, ay - 4); g.lineTo(ax + 5, ay - 4); g.moveTo(ax, ay - 4); g.lineTo(ax, ay + 5);
+    g.moveTo(ax - 4, ay + 1); g.lineTo(ax, ay + 5); g.lineTo(ax + 4, ay + 1);
+  }
+  g.stroke();
+  g.restore();
 }
 
 function box(it) {

@@ -53,6 +53,7 @@ let traffic = null, pedestrianSystem = null, ready = false, pendingStart = false
 let deliveryCatalog = null, deliveries = null, roadGraph = null;
 let lastFrame = 0;
 const interiorCache = new Map();
+const upperInteriorCache = new Map();
 
 const OPTIONS_STORAGE_KEY = 'wegwijs:options';
 const SAVE_STORAGE_KEY = 'wegwijs:save';
@@ -2245,17 +2246,20 @@ function buildingDoor(b) {
   return { x: b.x + b.w / 2, y: b.y + b.h + buildingFront };
 }
 
-function getInteriorFor(b) {
-  let I = interiorCache.get(b.id);
+function getInteriorFor(b, level = 0) {
+  const floorLevel = Math.max(0, Math.floor(level || 0));
+  const cache = floorLevel > 0 ? upperInteriorCache : interiorCache;
+  const key = floorLevel > 0 ? `${b.id}#${floorLevel}` : b.id;
+  let I = cache.get(key);
   if (!I) {
     const midX = b.x + b.w / 2, midY = b.y + b.h / 2;
     const z = world && world.zoneAt ? world.zoneAt(midX, midY) : null;
-    I = buildInterior(b, { zoneName: (z && z.name) || 'Zonnevallei' });
+    I = buildInterior(b, { zoneName: (z && z.name) || 'Zonnevallei', floor: floorLevel });
     for (const n of I.npcs) {
       n.angle = n.facing ?? PI / 2;
       n.talk = () => n.pages;
     }
-    interiorCache.set(b.id, I);
+    cache.set(key, I);
   }
   return I;
 }
@@ -2267,6 +2271,7 @@ function enterBuilding(b) {
   G.inside = {
     buildingId: b.id,
     building: b,
+    level: 0,
     interior: I,
     x: I.spawn.x, y: I.spawn.y,
     vx: 0, vy: 0,
@@ -2306,6 +2311,29 @@ function exitBuilding() {
     $('minimap-label').textContent = z.name;
   }
   audio.sfx('click');
+  updateContext();
+}
+
+function useFloorPortal() {
+  const s = G.inside;
+  if (!s) return;
+  const b = s.building;
+  const nextLevel = (s.level || 0) === 0 ? 1 : 0;
+  const I = getInteriorFor(b, nextLevel);
+  s.level = nextLevel;
+  s.interior = I;
+  if (I.portalStand) {
+    s.x = I.portalStand.x; s.y = I.portalStand.y;
+  } else {
+    s.x = I.spawn.x; s.y = I.spawn.y;
+  }
+  s.vx = 0; s.vy = 0; s.moving = false; s.walkPhase = 0; s.angle = 0;
+  $('zone-name').textContent = I.name;
+  $('minimap-label').textContent = I.themeLabel;
+  audio.sfx('click');
+  const portal = I.portal;
+  const kind = portal && portal.type === 'elevator' ? 'Lift' : 'Trap';
+  toast(nextLevel ? `${kind} · ${I.floorLabel}` : 'Terug op de begane grond', 'teal');
   updateContext();
 }
 
@@ -2370,6 +2398,8 @@ function doAction() {
     else enterBuilding(c.building);
   } else if (c.type === 'exitBuilding') {
     exitBuilding();
+  } else if (c.type === 'floorChange') {
+    useFloorPortal();
   }
 }
 
@@ -2708,10 +2738,23 @@ function computeContext() {
         if (!best || score < best.score) best = { type: 'npc', npc: n, score, text: `Praat met ${n.name}`, label: 'Praat', sub: 'Praten' };
       }
     }
-    const dExit = Math.hypot(s.x - I.exitPoint.x, s.y - I.exitPoint.y);
-    if (dExit < 36) {
-      const score = dExit / 36;
-      if (!best || score < best.score) best = { type: 'exitBuilding', score, text: 'Naar buiten', label: 'Uit', sub: 'Uitstappen' };
+    if (I.portal) {
+      const range = 78;
+      const dPortal = Math.hypot(s.x - I.portal.x, s.y - I.portal.y);
+      if (dPortal < range) {
+        const score = dPortal / range - 0.04;
+        const kind = I.portal.type === 'elevator' ? 'Lift' : 'Trap';
+        if (!best || score < best.score) {
+          best = { type: 'floorChange', portal: I.portal, score, text: I.portal.label, label: kind, sub: I.portal.label };
+        }
+      }
+    }
+    if (I.exitEnabled !== false) {
+      const dExit = Math.hypot(s.x - I.exitPoint.x, s.y - I.exitPoint.y);
+      if (dExit < 36) {
+        const score = dExit / 36;
+        if (!best || score < best.score) best = { type: 'exitBuilding', score, text: 'Naar buiten', label: 'Uit', sub: 'Uitstappen' };
+      }
     }
     return best;
   }
@@ -4022,6 +4065,8 @@ function drawInteriorLabels(s, I, cx, cy, zoom) {
       drawKeyPrompt(g, sx(c.npc.x), sy(c.npc.y) - 68 * zoom - Math.sin(G.animTime * 3.2) * 2.5, isTouchLayout ? 'A' : 'E', c.label);
     } else if (c && c.type === 'exitBuilding') {
       drawKeyPrompt(g, sx(I.exitPoint.x), sy(I.exitPoint.y) - 40 * zoom - Math.sin(G.animTime * 3.2) * 2.5, isTouchLayout ? 'A' : 'E', c.label);
+    } else if (c && c.type === 'floorChange' && I.portal) {
+      drawKeyPrompt(g, sx(I.portal.x), sy(I.portal.y) - 34 * zoom - Math.sin(G.animTime * 3.2) * 2.5, isTouchLayout ? 'A' : 'E', c.label);
     }
   }
   g.restore();
@@ -4948,7 +4993,7 @@ async function boot() {
     get gpsRoute() { return getGpsRoute(); },
     optionsState: options,
     loadOptions, setGpsMode,
-    enterBuilding, exitBuilding, getInteriorFor,
+    enterBuilding, exitBuilding, getInteriorFor, useFloorPortal,
     openRoutes, closeRoutes, takeRoute, abandonActiveRoute,
     openOptions, closeOptions, toggleOptions,
     renderRoutesPanel, updateDeliveryUI,
