@@ -22,6 +22,8 @@ export function modelCandidates(selected, live = null, chain = defaultModelChain
   return [...new Set([selected, ...rest].filter(Boolean))]
 }
 export function resolveRunModels({ selected, live = null, fusionEnabled = false, requireShared = false, forceSharedTest = false, route = 'none', adminChain = null, modelList = null }) {
+  // A Colab pick names where the build runs; inside the runtime it is the same free OpenCode model.
+  if (selected?.startsWith('colab/')) selected = 'opencode/' + selected.slice(6)
   if (requireShared) {
     if (!fusionEnabled) throw new Error('Required shared Fusion plugin unavailable; refusing free-model fallback')
     // Only the admin forced-shared test is Fusion-only. A shared checkout merely supplies the
