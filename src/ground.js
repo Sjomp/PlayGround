@@ -1,6 +1,6 @@
 import {
   TAU, PI, clamp, lerp, mulberry32, rand, randInt, pick, rgba, roundRectPath, ellipse, fillEllipse,
-  distToSegment, distToPolyline
+  distToSegment, distToPolyline, pointInPolygon
 } from './utils.js';
 import { WORLD_W, WORLD_H, WORLD_SCALE } from './data.js';
 import { distToPaths } from './world.js';
@@ -74,8 +74,14 @@ function drawBase(g, world) {
   sblob(g, 3800, 3990, 820, 480, 'rgba(228,204,158,0.36)');  // Zuidkaai
   sblob(g, 4580, 4370, 260, 170, 'rgba(236,212,160,0.32)');  // Vuurtorenpunt
 
+  // Verre zuiden: Klaverweiden, Middenwoud, Zonnehaven en Groot Zuidwoud
+  sblob(g, 750, 5300, 760, 760, 'rgba(236,212,140,0.3)');    // Klaverweiden
+  sblob(g, 2250, 5300, 760, 760, 'rgba(74,130,86,0.4)');     // Middenwoud
+  sblob(g, 3820, 5250, 900, 820, 'rgba(232,210,170,0.28)');  // Zonnehaven
+  sblob(g, 2400, 6860, 2520, 760, 'rgba(58,108,74,0.44)');   // Groot Zuidwoud
+
   const rng = mulberry32(5511);
-  for (let i = 0; i < 380; i++) {
+  for (let i = 0; i < 520; i++) {
     const x = rng() * WORLD_W, y = rng() * WORLD_H;
     const r = 60 + rng() * 190;
     const col = pick(rng, ['rgba(196,225,130,0.12)', 'rgba(68,120,75,0.10)', 'rgba(235,226,136,0.09)', 'rgba(111,165,86,0.12)']);
@@ -695,13 +701,42 @@ function drawWater(g, world, rng) {
   // ---- Ocean on the east and south coast ----
   const ocean = world.water.find((w) => w.kind === 'poly');
   if (ocean) {
-    // The last two polygon points close the ocean off the right edge of the world.
-    const shoreCount = ocean.pts.length - 2;
+    // The final corner points close the ocean off the right and bottom edges.
+    const shoreCount = ocean.shoreCount ?? (ocean.pts.length - 2);
+    const shorePts = ocean.pts.slice(0, shoreCount);
     const traceShore = () => {
       g.beginPath();
       g.moveTo(ocean.pts[0][0], ocean.pts[0][1]);
       for (let i = 1; i < shoreCount; i++) g.lineTo(ocean.pts[i][0], ocean.pts[i][1]);
     };
+    const coastXAt = (yy) => {
+      for (let i = 0; i < shorePts.length - 1; i++) {
+        const a = shorePts[i], b = shorePts[i + 1];
+        if (a[0] < 4600 * S) continue;
+        if ((yy >= a[1] && yy <= b[1]) || (yy >= b[1] && yy <= a[1])) {
+          const t = (yy - a[1]) / ((b[1] - a[1]) || 1);
+          return a[0] + (b[0] - a[0]) * t;
+        }
+      }
+      return null;
+    };
+    // Brede stadsstranden langs de promenade van Zonnehaven.
+    g.save();
+    g.fillStyle = '#ecdbb2';
+    g.beginPath();
+    g.moveTo(4600 * S, 4410 * S);
+    for (let i = 0; i <= 56; i++) {
+      const yy = lerp(4410, 6140, i / 56) * S;
+      const cx = coastXAt(yy);
+      if (cx !== null) g.lineTo(cx, yy);
+    }
+    g.lineTo(4600 * S, 6140 * S);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = 'rgba(206,177,130,.35)';
+    g.lineWidth = 3;
+    g.beginPath(); g.moveTo(4600 * S, 4410 * S); g.lineTo(4600 * S, 6140 * S); g.stroke();
+    g.restore();
     // beach strip following the whole shoreline
     g.save();
     g.lineJoin = 'round'; g.lineCap = 'round';
@@ -714,20 +749,17 @@ function drawWater(g, world, rng) {
     g.moveTo(ocean.pts[0][0], ocean.pts[0][1]);
     for (let i = 1; i < ocean.pts.length; i++) g.lineTo(ocean.pts[i][0], ocean.pts[i][1]);
     g.closePath();
-    const og = g.createLinearGradient(3900 * S, 100 * S, 4500 * S, 3100 * S);
+    const og = g.createLinearGradient(3900 * S, 0, 4750 * S, WORLD_H * 0.72);
     og.addColorStop(0, '#5bb8d0'); og.addColorStop(0.45, '#3e9dbf'); og.addColorStop(1, '#287fa4');
     g.fillStyle = og; g.fill();
     g.clip();
-    for (let i = 0; i < 240; i++) {
-      const y = 80 * S + rng() * (3440 * S), x = 3850 * S + rng() * (860 * S), len = 20 + rng() * 46;
-      g.strokeStyle = `rgba(232,252,255,${0.12 + rng() * 0.22})`;
-      g.lineWidth = 2;
-      g.lineCap = 'round';
-      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + len / 2, y - 3, x + len, y); g.stroke();
-    }
-    // Golven langs de zuidkust bij Zuidkaai.
-    for (let i = 0; i < 170; i++) {
-      const x = 2960 * S + rng() * (1850 * S), y = 3600 * S + rng() * (900 * S), len = 18 + rng() * 42;
+    const xs = ocean.pts.map((p) => p[0]), ys = ocean.pts.map((p) => p[1]);
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    const minY = Math.min(...ys), maxY = Math.max(...ys);
+    for (let i = 0; i < 760; i++) {
+      const x = lerp(minX, maxX, rng()), y = lerp(minY, maxY, rng());
+      if (!pointInPolygon(x, y, ocean.pts)) continue;
+      const len = 18 + rng() * 44;
       g.strokeStyle = `rgba(232,252,255,${0.12 + rng() * 0.22})`;
       g.lineWidth = 2;
       g.lineCap = 'round';
@@ -1359,6 +1391,8 @@ function drawGroundScatter(g, world, floor, rng) {
   scatterClusters([3060, 3020, 4620, 3500], 190, ['#fff5e2', '#ffd166', '#c5b3ff', '#a9d8ff'], 4);
   scatterClusters([50, 3020, 1460, 3520], 170, ['#fff5e2', '#ffd166', '#ff9fb5', '#c5b3ff'], 4);
   scatterClusters([720, 40, 2980, 2980], 400, palette, 3);
+  // Klaverweiden: wilde bloemen langs akkers en lanen.
+  scatterClusters([40, 4330, 1470, 6080], 150, ['#fff5e2', '#ffd166', '#ff9fb5', '#c5b3ff', '#ffb56b'], 4);
 
   // Forest floor: leaf litter, ferns and mushrooms
   for (let i = 0; i < 2300; i++) {
@@ -1389,6 +1423,36 @@ function drawGroundScatter(g, world, floor, rng) {
       g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(an) * 7, y + Math.sin(an) * 9, x + Math.cos(an) * 13, y + Math.sin(an) * 14 + 2); g.stroke();
     }
   }
+  // Bosbodem in Middenwoud en Groot Zuidwoud
+  const litter = (i0, i1, x0, x1, y0, y1) => {
+    for (let i = 0; i < i0; i++) {
+      const x = (x0 + rng() * (x1 - x0)) * S, y = (y0 + rng() * (y1 - y0)) * S;
+      const s = floor.sample(x, y);
+      if (s.water || s.paved) continue;
+      if (distToPaths(world, x, y).d < 2) continue;
+      fillEllipse(g, x, y, 2 + rng() * 3.6, 1.2 + rng() * 1.8, rng() < 0.5 ? 'rgba(70,56,34,.25)' : (rng() < 0.5 ? 'rgba(54,96,50,.35)' : 'rgba(185,154,78,.25)'), rng() * TAU);
+    }
+    for (let i = 0; i < i1; i++) {
+      const x = (x0 + rng() * (x1 - x0)) * S, y = (y0 + rng() * (y1 - y0)) * S;
+      const s = floor.sample(x, y);
+      const dp = distToPaths(world, x, y).d;
+      if (s.water || s.paved || dp < 8 || dp > 130) continue;
+      const kind = rng();
+      if (kind < 0.55) {
+        for (let k = 0; k < 4; k++) {
+          const an = -PI / 2 + (k - 1.5) * 0.45;
+          g.strokeStyle = `rgba(${48 + Math.floor(rng() * 20)},${104 + Math.floor(rng() * 22)},60,.6)`;
+          g.lineWidth = 2; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(an) * 7, y + Math.sin(an) * 9, x + Math.cos(an) * 12, y + Math.sin(an) * 14 + 2); g.stroke();
+        }
+      } else if (kind < 0.75) {
+        drawMushroomCluster(g, x, y, rng);
+      }
+    }
+  };
+  litter(340, 45, 1560, 2940, 4340, 6070);
+  litter(880, 95, 40, 4740, 6200, 7480);
+
   // Shells along the lake shore
   for (let i = 0; i < 170; i++) {
     const a = rng() * TAU;

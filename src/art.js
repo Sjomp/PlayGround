@@ -102,6 +102,20 @@ function drawIcon(g, kind, x, y, r, color = '#fff4dc', accent = '#8a4a2a') {
   } else if (kind === 'tag') {
     g.beginPath(); g.moveTo(-r * 0.82, -r * 0.28); g.lineTo(-r * 0.25, -r * 0.82); g.lineTo(r * 0.85, -r * 0.82); g.lineTo(r * 0.85, r * 0.35); g.lineTo(r * 0.3, r * 0.86); g.closePath(); g.stroke();
     fillCircleSimple(g, r * 0.28, -r * 0.3, r * 0.13, color);
+  } else if (kind === 'dining') {
+    g.beginPath(); g.arc(0, r * 0.05, r * 0.55, 0, TAU); g.stroke();
+    g.beginPath(); g.arc(0, r * 0.05, r * 0.25, 0, TAU); g.stroke();
+    g.beginPath(); g.moveTo(-r * 0.92, -r * 0.85); g.lineTo(-r * 0.92, -r * 0.25); g.moveTo(-r * 1.08, -r * 0.85); g.lineTo(-r * 1.08, -r * 0.25); g.moveTo(-r, -r * 0.85); g.lineTo(-r, r * 0.85); g.stroke();
+    g.beginPath(); g.moveTo(r * 1.02, -r * 0.85); g.lineTo(r * 1.02, r * 0.85); g.stroke();
+  } else if (kind === 'moon') {
+    g.beginPath(); g.arc(0, 0, r * 0.78, PI * 0.25, PI * 1.75); g.stroke();
+    g.beginPath(); g.arc(r * 0.28, 0, r * 0.58, PI * 0.62, PI * 1.38); g.stroke();
+    fillCircleSimple(g, -r * 0.15, -r * 0.25, r * 0.14, color);
+  } else if (kind === 'toy') {
+    roundRectPath(g, -r * 0.9, r * 0.05, r * 0.8, r * 0.8, r * 0.14); g.stroke();
+    roundRectPath(g, r * 0.05, -r * 0.2, r * 0.8, r * 0.8, r * 0.14); g.stroke();
+    fillCircleSimple(g, -r * 0.5, r * 0.45, r * 0.14, color);
+    fillCircleSimple(g, r * 0.45, r * 0.2, r * 0.14, color);
   }
   g.restore();
 }

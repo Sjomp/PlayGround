@@ -3034,7 +3034,7 @@ function buildMinimapBg() {
   // One crisp drawn map reused by both the HUD minimap and the enlarged map.
   // Hoge resolutie zodat de grotere kaartweergave en diepe zoom scherp blijven.
   const c = document.createElement('canvas');
-  c.width = 2400; c.height = 1800;
+  c.width = 1600; c.height = Math.round(1600 * WORLD_H / WORLD_W);
   const g = c.getContext('2d');
   g.scale(c.width / WORLD_W, c.height / WORLD_H);
 
@@ -3055,6 +3055,11 @@ function buildMinimapBg() {
   wash(2250, 3980, 790, 470, 'rgba(112,182,138,.30)');    // Wilgenmeer
   wash(3800, 3990, 820, 480, 'rgba(228,204,158,.30)');    // Zuidkaai
   wash(4580, 4370, 260, 170, 'rgba(236,212,160,.26)');    // Vuurtorenpunt
+  wash(750, 5300, 760, 760, 'rgba(246,212,132,.28)');      // Klaverweiden
+  wash(2250, 5300, 760, 760, 'rgba(92,148,102,.32)');     // Middenwoud
+  wash(3820, 5250, 900, 820, 'rgba(228,204,158,.30)');    // Zonnehaven
+  wash(2400, 6860, 2520, 760, 'rgba(76,128,90,.36)');     // Groot Zuidwoud
+  wash(4680, 5250, 180, 900, 'rgba(236,212,160,.3)');     // Strand Zonnehaven
 
   // fields
   const fieldCol = { wheat: '#ecd27f', pasture: '#a9d792', veggie: '#b8d98a', sunflower: '#f6d45c', lavender: '#b7a1e4', tulips: '#f4a9be' };
@@ -3387,7 +3392,8 @@ function drawBigMap() {
   if (mapState.zoom < 1.5) {
     const regions = [
       ['Heuvelkling', 1140, 430], ['Appeldorp', 420, 3200], ['Duinstad Zonnekust', 4395, 2430],
-      ['Bollenvallei', 640, 4120], ['Wilgenmeer', 2250, 3960], ['Zuidkaai', 4090, 4120]
+      ['Bollenvallei', 640, 4120], ['Wilgenmeer', 2250, 3960], ['Zuidkaai', 4090, 4120],
+      ['Klaverweiden', 750, 5300], ['Middenwoud', 2250, 5350], ['Zonnehaven', 3800, 5250], ['Groot Zuidwoud', 2400, 6850]
     ];
     for (const [label, bx, by] of regions) {
       const rx = sx(bx * S), ry = sy(by * S);
