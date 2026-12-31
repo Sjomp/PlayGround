@@ -12,13 +12,13 @@ import {
 import { varietyBuildings, varietyPaths } from './variety.js';
 
 export const BASE_W = 4800;
-// De zuidelijke uitbreiding voegt 900 ontwerpeenheden land toe onder de oude vallei.
-export const BASE_H = 4500;
+// Onder de oude vallei ligt nu een brede zuidelijke band: boerenland, badstad en bos.
+export const BASE_H = 7600;
 // De vallei is minstens tien keer zo groot in oppervlakte: elke as wordt met √10 (~3,16) vermenigvuldigd.
-// Met de zuidelijke streken erbij is de speelbare wereld 12,5× de oorspronkelijke oppervlakte.
+// Met de zuidelijke streken erbij is de speelbare wereld ruim 21× de oorspronkelijke oppervlakte.
 export const WORLD_SCALE = Math.sqrt(10);
 export const WORLD_W = Math.round(BASE_W * WORLD_SCALE); // 15179
-export const WORLD_H = Math.round(BASE_H * WORLD_SCALE); // 14230
+export const WORLD_H = Math.round(BASE_H * WORLD_SCALE); // 24033
 export const ROAD_W = 116;
 export const EXT_W = 92;
 
@@ -66,26 +66,38 @@ export const loopSpecs = [
   ...expansion2Loops
 ];
 
+// Kustlijn van de oostelijke en zuidelijke zee.
+// De eerste punten volgen de kliffen en Zonnekust; daarna loopt de kust langs
+// de strandboulevard van Zonnehaven en buigt hij rond Groot Zuidwoud naar het westen.
+const OCEAN_PTS = [
+  [4050, 70], [3990, 112], [3934, 300], [3896, 470], [3888, 650], [3918, 820],
+  [3934, 1000], [3876, 1148], [3866, 1320], [3924, 1500], [4008, 1636], [4190, 1722],
+  [4460, 1768], [4650, 1870], [4700, 2030], [4712, 2210], [4702, 2440], [4714, 2700],
+  [4726, 2950], [4712, 3200], [4722, 3400], [4728, 3600],
+  [4716, 3710], [4708, 3830], [4714, 3960], [4706, 4090], [4696, 4200], [4680, 4280],
+  // Kaap bij de vuurtoren van Zuidkaai, daarna de strandboog van Zonnehaven.
+  [4660, 4360], [4652, 4420], [4664, 4480], [4678, 4580], [4686, 4720], [4694, 4900],
+  [4688, 5100], [4696, 5300], [4690, 5500], [4698, 5700], [4692, 5900], [4704, 6060],
+  [4698, 6200],
+  // Oostkust van Groot Zuidwoud tot de zuidpunt.
+  [4712, 6360], [4704, 6520], [4718, 6680], [4708, 6840], [4722, 7000], [4712, 7160],
+  [4684, 7310], [4620, 7436], [4490, 7496], [4280, 7520], [4000, 7512], [3650, 7524],
+  [3300, 7516], [2950, 7528], [2600, 7518], [2250, 7530], [1900, 7520], [1550, 7530],
+  [1200, 7520], [850, 7530], [500, 7520], [200, 7526], [0, 7500]
+];
+// De kustpunten hierboven; daarna sluiten drie randpunten de zee af langs
+// de west- en zuidrand en de oostrand van de kaart.
+const OCEAN_SHORE_COUNT = OCEAN_PTS.length;
+OCEAN_PTS.push([0, BASE_H], [BASE_W, BASE_H], [BASE_W, 70]);
+
 export const waterShapes = [
   { id: 'townpond', kind: 'ellipse', x: 815, y: 1148, rx: 52, ry: 36, pond: true },
   { id: 'parkpond', kind: 'ellipse', x: 2220, y: 1780, rx: 300, ry: 165, park: true, island: { x: 2220, y: 1782, rx: 72, ry: 58 }, bridge: { x: 1846, y: 1764, w: 326, h: 36 } },
   { id: 'forestlake', kind: 'ellipse', x: 250, y: 430, rx: 190, ry: 130, forest: true },
   { id: 'harborbasin', kind: 'basin', x: 3370, y: 800, w: 280, h: 410, r: 26 },
   { id: 'lake', kind: 'ellipse', x: 2280, y: 2630, rx: 470, ry: 235, lake: true },
-  // The ocean wraps around the north-east cliffs and follows the Zonnekust shoreline south.
-  { id: 'ocean', kind: 'poly', pts: [
-    [4050, 70], [3990, 112], [3934, 300], [3896, 470], [3888, 650], [3918, 820],
-    [3934, 1000], [3876, 1148], [3866, 1320], [3924, 1500], [4008, 1636], [4190, 1722],
-    [4460, 1768], [4650, 1870], [4700, 2030], [4712, 2210], [4702, 2440], [4714, 2700],
-    [4726, 2950], [4712, 3200], [4722, 3400], [4728, 3600],
-    // Zuidkaai: de kust buigt naar het zuiden en westen, met een kaap bij de vuurtoren.
-    [4716, 3710], [4708, 3830], [4714, 3960], [4706, 4090], [4696, 4200], [4680, 4280],
-    [4660, 4360], [4648, 4408], [4620, 4430], [4580, 4436], [4520, 4424], [4440, 4418],
-    [4350, 4430], [4240, 4424], [4120, 4440], [3990, 4432], [3860, 4446], [3720, 4438],
-    [3580, 4450], [3440, 4442], [3300, 4454], [3180, 4448], [3060, 4460], [2950, 4472],
-    [2950, BASE_H],
-    [BASE_W, BASE_H], [BASE_W, 70]
-  ] },
+  // De zee omsluit de oost- en zuidkust; de laatste drie punten sluiten de rand van de kaart.
+  { id: 'ocean', kind: 'poly', pts: OCEAN_PTS, shoreCount: OCEAN_SHORE_COUNT },
   ...expansionWater,
   ...expansion2Water
 ];

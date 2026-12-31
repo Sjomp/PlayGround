@@ -36,31 +36,38 @@ export const PRODUCTS = {
 };
 
 const SUPPLIER_IDS = {
-  meel: ['farmhouse', 'barn'],
-  bloemen: ['flowershop', 'bollenBloemen', 'dsBloemen'],
+  meel: ['farmhouse', 'barn', 'klaverFarmhouse', 'klaverBarn', 'witteFarmhouse', 'witteBarn'],
+  bloemen: ['flowershop', 'bollenBloemen', 'dsBloemen', 'zhBloemen'],
   vis: ['fishmarket', 'zuidVishandel'],
-  groenten: ['barn', 'farmhouse']
+  groenten: ['barn', 'farmhouse', 'klaverFarmhouse', 'klaverBarn', 'witteFarmhouse', 'witteBarn']
 };
 
 const DEST_IDS = {
   meel: [
     'bakery', 'cafe', 'theehuis', 'cafeHeuvel', 'cafeAppel', 'strandtent',
     'dsBakkerij', 'dsStrandcafe', 'bollenCafe', 'bollenBakkerij',
-    'strandpaviljoen', 'wilgenPaviljoen'
+    'strandpaviljoen', 'wilgenPaviljoen',
+    'zhBakkerij', 'zhHotel', 'zhRestaurant1', 'zhRestaurant2', 'zhBrasserie',
+    'zhBrasserie2', 'zhBistro', 'zhCafe'
   ],
   bloemen: [
     'cafe', 'theehuis', 'townhall', 'harboroffice', 'strandtent', 'cafeHeuvel',
     'cafeAppel', 'stadhuis', 'dsStrandcafe', 'dsBoetiek', 'bollenCafe',
-    'wilgenPaviljoen', 'strandpaviljoen', 'bakery', 'dsBakkerij', 'bollenBakkerij'
+    'wilgenPaviljoen', 'strandpaviljoen', 'bakery', 'dsBakkerij', 'bollenBakkerij',
+    'zhStadhuis', 'zhHotel', 'zhBoetiek1', 'zhMode', 'zhRestaurant1', 'zhRestaurant2', 'zhCafe'
   ],
   vis: [
     'cafe', 'theehuis', 'strandtent', 'cafeHeuvel', 'cafeAppel', 'dsStrandcafe',
-    'strandpaviljoen', 'wilgenPaviljoen', 'harboroffice', 'bollenCafe'
+    'strandpaviljoen', 'wilgenPaviljoen', 'harboroffice', 'bollenCafe',
+    'zhRestaurant1', 'zhRestaurant2', 'zhBrasserie', 'zhBrasserie2', 'zhBistro',
+    'zhStrandpaviljoen', 'zhHotel'
   ],
   groenten: [
     'cafe', 'theehuis', 'bakery', 'strandtent', 'cafeHeuvel', 'cafeAppel',
     'dsStrandcafe', 'strandpaviljoen', 'bollenCafe', 'bollenBakkerij',
-    'wilgenPaviljoen', 'dsBakkerij'
+    'wilgenPaviljoen', 'dsBakkerij',
+    'zhRestaurant1', 'zhRestaurant2', 'zhBrasserie', 'zhBrasserie2', 'zhBistro',
+    'zhCafe', 'zhHotel', 'zhStrandpaviljoen'
   ]
 };
 

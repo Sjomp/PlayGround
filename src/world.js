@@ -935,7 +935,17 @@ export function buildWorldBase() {
     { type: 'cow', x: 2180, y: 1046, angle: 0.5, variant: 1, phase: 2.1, solid: 16 },
     { type: 'cow', x: 2238, y: 1122, angle: -0.9, variant: 2, phase: 4.4, solid: 16 },
     { type: 'sheep', x: 2088, y: 1122, angle: 0.2, variant: 0, phase: 1.2, solid: 12 },
-    { type: 'sheep', x: 2142, y: 1100, angle: -0.6, variant: 1, phase: 3.7, solid: 12 }
+    { type: 'sheep', x: 2142, y: 1100, angle: -0.6, variant: 1, phase: 3.7, solid: 12 },
+    // Klaverweiden: vee in de weilanden tussen de akkers.
+    { type: 'cow', x: 430, y: 4435, angle: -0.35, variant: 1, phase: 0.4, solid: 16 },
+    { type: 'cow', x: 520, y: 4485, angle: 0.5, variant: 2, phase: 2.1, solid: 16 },
+    { type: 'sheep', x: 400, y: 4525, angle: 1.2, variant: 0, phase: 1.2, solid: 12 },
+    { type: 'sheep', x: 450, y: 5035, angle: 0.2, variant: 1, phase: 3.7, solid: 12 },
+    { type: 'cow', x: 520, y: 5140, angle: -0.9, variant: 0, phase: 4.4, solid: 16 },
+    { type: 'cow', x: 1080, y: 5680, angle: 0.35, variant: 2, phase: 0.8, solid: 16 },
+    { type: 'cow', x: 1300, y: 5750, angle: -0.5, variant: 1, phase: 2.7, solid: 16 },
+    { type: 'sheep', x: 1160, y: 5640, angle: 0.2, variant: 0, phase: 1.9, solid: 12 },
+    { type: 'sheep', x: 1360, y: 5700, angle: -0.6, variant: 1, phase: 3.1, solid: 12 }
   ];
   for (const a of animals) {
     world.animals.push({ ...a, kind: 'grazing' });
@@ -965,10 +975,11 @@ export function buildWorldBase() {
     { type: 'row', x: 2470, y: 2690, angle: -0.45, hull: '#e2a45f', stripe: '#8f5c34' },
     { type: 'fishing', x: 2604, y: 2492, angle: 2.65, hull: '#f4ebd8', stripe: '#3a87a8' },
     { type: 'row', x: 2428, y: 1812, angle: 2.5, hull: '#d99a58', stripe: '#8f5c34' },
-    // Boten voor de kust van Zuidkaai
-    { type: 'fishing', x: 4520, y: 4468, angle: 2.95, hull: '#f1e4c8', stripe: '#e85f4a' },
-    { type: 'row', x: 4320, y: 4470, angle: -0.25, hull: '#d99a58', stripe: '#8f5c34' },
-    { type: 'sail', x: 4640, y: 4462, angle: 2.7, hull: '#fff3df', stripe: '#3a87a8' }
+    // Boten voor de kust van Zuidkaai en Zonnehaven
+    { type: 'fishing', x: 4742, y: 4468, angle: 2.95, hull: '#f1e4c8', stripe: '#e85f4a' },
+    { type: 'row', x: 4756, y: 4780, angle: -0.25, hull: '#d99a58', stripe: '#8f5c34' },
+    { type: 'sail', x: 4762, y: 5210, angle: 2.7, hull: '#fff3df', stripe: '#3a87a8' },
+    { type: 'fishing', x: 4758, y: 5730, angle: 2.8, hull: '#f1e4c8', stripe: '#3a87a8' }
   ];
 
   // Zorg dat elk gebouw een zichtbaar tuin-/toegangspad vanaf de deur naar
@@ -1124,6 +1135,23 @@ export function buildWorldBase() {
   scatter([3060, 4296, 4410, 4392], 5, ['poplar', 'willow', 'birch'], 0.8, 1.02, { seed: 173 });
   scatter([4350, 4290, 4570, 4380], 3, ['poplar', 'pine', 'birch'], 0.8, 0.98, { seed: 179 });
 
+  // Klaverweiden: windbrekers en erfbeplanting langs de akkers.
+  scatter([40, 4335, 1460, 6070], 38, ['poplar', 'oak', 'birch', 'willow', 'poplar'], 0.82, 1.08, {
+    seed: 211, avoid: (x, y) => inFieldBase(x, y, 22)
+  });
+  // Zonnehaven: stadsbomen in de binnentuinen en langs de promenade.
+  scatter([3035, 4300, 4615, 6070], 42, ['blossom', 'poplar', 'oak', 'birch', 'willow'], 0.8, 1.04, { seed: 223 });
+  // Middenwoud: dicht bos tussen de Klaverweiden en Zonnehaven.
+  scatter([1560, 4320, 2940, 6090], 280, ['oak', 'pine', 'pine', 'birch', 'oak', 'willow'], 0.86, 1.2, { seed: 229 });
+  // Groot Zuidwoud: het grote zuidelijke bos rond de onverharde paden,
+  // met open plekken bij de boswachtershut, het kampvuur en de zuidhut.
+  scatter([40, 6180, 4750, 7500], 820, ['oak', 'pine', 'pine', 'birch', 'oak', 'willow', 'pine', 'birch'], 0.88, 1.24, {
+    seed: 227,
+    avoid: (x, y) => (x > 2110 && x < 2290 && y > 7245 && y < 7425) ||
+      (x > 2895 && x < 3065 && y > 6900 && y < 7050) ||
+      (x > 3945 && x < 4105 && y > 7115 && y < 7285)
+  });
+
   // Orchard rows
   const orchardCols = [804, 894, 984, 1074, 1164, 1254, 1344, 1434];
   const orchardRows = [2470, 2560, 2820, 2902, 2984, 3066, 3148];
@@ -1148,13 +1176,18 @@ export function buildWorldBase() {
     [[3060, 60, 3860, 430], 7, 0.3], [[1572, 2230, 2940, 2960], 14, 0.55], [[50, 2250, 1400, 2960], 10, 0.35],
     [[3015, 2240, 3950, 2960], 9, 0.25], [[4030, 1780, 4600, 2980], 10, 0.45],
     [[3060, 3020, 4590, 3500], 15, 0.5], [[50, 3020, 1450, 3500], 11, 0.45],
-    [[50, 3640, 1440, 4480], 15, 0.6], [[1560, 3620, 2940, 4260], 20, 0.45], [[3040, 3620, 4450, 4360], 15, 0.5]
+    [[50, 3640, 1440, 4480], 15, 0.6], [[1560, 3620, 2940, 4260], 20, 0.45], [[3040, 3620, 4450, 4360], 15, 0.5],
+    [[40, 4340, 1460, 6070], 24, 0.5, (x, y) => inFieldBase(x, y, 22)],
+    [[3035, 4300, 4610, 6070], 22, 0.6],
+    [[1560, 4330, 2940, 6060], 70, 0.2],
+    [[40, 6190, 4740, 7470], 190, 0.15]
   ];
-  for (const [region, count, bloomChance] of bushRegions) {
+  for (const [region, count, bloomChance, avoid] of bushRegions) {
     let placed = 0, tries = 0;
     while (placed < count && tries++ < count * 55) {
       const x = lerp(region[0], region[2], rng()), y = lerp(region[1], region[3], rng());
-      if (tryBush(x, y, 0.8 + rng() * 0.45, rng() < bloomChance)) placed++;
+      const opts = avoid ? { avoid } : {};
+      if (tryBush(x, y, 0.8 + rng() * 0.45, rng() < bloomChance, opts)) placed++;
     }
   }
 
@@ -1174,7 +1207,9 @@ export function buildWorldBase() {
     [1938, 2748, 0.75], [2780, 2900, 0.9],
     [4300, 1840, 0.9], [4610, 2560, 0.8], [4650, 2240, 0.75], [4300, 3100, 0.9],
     [3320, 3300, 0.7], [870, 3120, 0.8],
-    [1680, 3850, 0.8], [2740, 4090, 0.9], [2640, 3690, 0.7], [4510, 4360, 0.85], [3300, 3640, 0.8], [4040, 4380, 0.75]
+    [1680, 3850, 0.8], [2740, 4090, 0.9], [2640, 3690, 0.7], [4510, 4360, 0.85], [3300, 3640, 0.8], [4040, 4380, 0.75],
+    // Groot Zuidwoud: rotsen en keien langs de bospaden.
+    [1600, 6800, 0.9], [2800, 6900, 1.1], [3600, 6600, 0.85], [900, 7200, 1.0], [4200, 7240, 0.8], [2100, 6220, 0.9]
   ];
   for (const [x, y, s] of rockSpots) tryRock(x, y, s, { ignoreReserved: false });
 
