@@ -384,7 +384,8 @@ const WALL_ART_COLORS = ['#e9b44c', '#d96b5a', '#3f8f8c', '#7a9a6a', '#9a7ab8', 
 
 function buildInterior(b, opts = {}) {
   const zoneName = opts.zoneName || 'Zonnevallei';
-  const rng = mulberry32(hashStr(`${b.id}|${b.name}|interior-v1`));
+  const floor = Math.max(0, Math.floor(opts.floor || 0));
+  const rng = mulberry32(hashStr(`${b.id}|${b.name}|interior-v1${floor ? `|floor${floor}` : ''}`));
   const theme = themeFor(b);
   const cfg = THEMES[theme] || THEMES.home;
   const W = clamp(Math.round(360 + b.w * 1.2), 460, 660);
@@ -400,13 +401,36 @@ function buildInterior(b, opts = {}) {
   const items = [];
   const solids = [];
   const rugs = [];
+  const levelCount = Math.max(1, Math.floor(Number(b.levels) || 1));
+  const maxFloor = Math.max(0, levelCount - 1);
+  const hasVerticalAccess = maxFloor > 0 && (floor > 0 || b.elevator || b.stairs || levelCount > 1);
+  const portalType = hasVerticalAccess ? (b.elevator ? 'elevator' : 'stairs') : null;
+  const portalDirection = floor < maxFloor ? 'up' : 'down';
+  const portal = portalType ? {
+    type: portalType,
+    x: WALL + 46, y: H - WALL - 40, w: 56, h: 44,
+    direction: portalDirection,
+    floor,
+    label: portalType === 'elevator'
+      ? (portalDirection === 'up' ? 'Lift naar boven' : 'Lift naar beneden')
+      : (portalDirection === 'up' ? 'Trap naar boven' : 'Trap naar beneden')
+  } : null;
+  const portalZone = portal ? {
+    x0: WALL + 4, x1: portal.x + portal.w / 2 + 46,
+    y0: portal.y - portal.h / 2 - 16, y1: H - WALL - 4
+  } : null;
   const I = {
     buildingId: b.id,
-    name: b.name,
+    name: floor > 0 ? `${b.name} · ${floor}e verdieping` : b.name,
     kind: b.kind,
     theme,
-    themeLabel: cfg.label,
+    themeLabel: floor > 0 ? `${cfg.label} · ${floor}e verdieping` : cfg.label,
     zoneName,
+    level: floor,
+    floorLabel: floor > 0 ? `${floor}e verdieping` : 'Begane grond',
+    exitEnabled: floor === 0,
+    portal: null,
+    portalStand: null,
     w: W, h: H, wall, wallTrim: trim, accent, roof, wood, woodDark,
     wallPaper: pick(rng, WALLPAPER),
     floor: { style: cfg.floor, a: cfg.floorA, b: cfg.floorB, line: 'rgba(70,48,30,.16)' },
@@ -448,6 +472,8 @@ function buildInterior(b, opts = {}) {
     if (l < WALL + 2 || r > W - WALL - 2 || t < WALL + 2 || bt > H - WALL - 2) return false;
     // Houd de deur en het looppad naar de deur vrij.
     if (r > W / 2 - 68 && l < W / 2 + 68 && bt > H - WALL - 112) return false;
+    // Houd de trap/lift en de plek ervoor vrij voor de speler.
+    if (portalZone && r > portalZone.x0 && l < portalZone.x1 && bt > portalZone.y0 && t < portalZone.y1) return false;
     if (pointRect(spawn.x, spawn.y, 28, cx, cy, w, h)) return false;
     if (pointRect(exitPoint.x, exitPoint.y, 24, cx, cy, w, h)) return false;
     for (const s of solids) {
@@ -495,6 +521,13 @@ function buildInterior(b, opts = {}) {
 
   const layoutTheme = LAYOUTS[theme] || LAYOUTS.home;
   layoutTheme({ I, b, rng, W, H, addOn, addFree, addRug, addSolid });
+
+  if (portal) {
+    items.push(portal);
+    solids.push({ x: portal.x, y: portal.y, w: portal.w, h: portal.h });
+    I.portal = portal;
+    I.portalStand = { x: portal.x + portal.w / 2 + 22, y: portal.y };
+  }
 
   // Rooster met vrije, bereikbare plekken voor de personages.
   const spots = pickNpcSpots(I, rng, theme === 'townhall' ? 3 : 2);

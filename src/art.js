@@ -313,21 +313,60 @@ export function drawBuilding(g, b, time, night = 0) {
     }
   }
 
-  // Extra verdiepingsramen op de dakvoet (voor hoge herenhuizen en villa's).
-  if (b.upperRow) {
+  // Extra verdiepingsramen op de dakvoet (voor hoge herenhuizen, flats en villa's).
+  const levelRows = b.levels && b.levels > 1 ? Math.min(4, b.levels - 1) : (b.upperRow ? 1 : 0);
+  if (levelRows > 0) {
     const count = Math.max(2, Math.floor(w / 42));
-    const yy = y + h - 24;
-    for (let i = 0; i < count; i++) {
-      const wx = x + 18 + i * ((w - 36 - 14) / (count - 1 || 1));
-      roundRectPath(g, wx, yy, 14, 10, 2.5);
-      g.fillStyle = `rgba(${Math.round(lerp(120, 255, night))},${Math.round(lerp(190, 214, night))},${Math.round(lerp(214, 130, night))},.95)`;
-      g.fill();
-      g.strokeStyle = 'rgba(255,250,240,.85)';
-      g.lineWidth = 1.6;
-      g.stroke();
-      g.strokeStyle = 'rgba(70,58,46,.4)';
-      g.lineWidth = 1;
-      g.beginPath(); g.moveTo(wx + 7, yy); g.lineTo(wx + 7, yy + 10); g.stroke();
+    for (let row = 0; row < levelRows; row++) {
+      const yy = y + h - 24 - row * 19;
+      if (yy < y + 8) break;
+      if (row > 0) {
+        // Subtiele verdiepingsband tussen de woonlagen.
+        g.fillStyle = 'rgba(28,34,38,.12)';
+        g.fillRect(x + 8, yy + 13, w - 16, 2.4);
+        g.fillStyle = 'rgba(255,248,232,.16)';
+        g.fillRect(x + 8, yy + 11.2, w - 16, 1.1);
+      }
+      for (let i = 0; i < count; i++) {
+        const wx = x + 18 + i * ((w - 36 - 14) / (count - 1 || 1));
+        roundRectPath(g, wx, yy, 14, 10, 2.5);
+        g.fillStyle = `rgba(${Math.round(lerp(120, 255, night))},${Math.round(lerp(190, 214, night))},${Math.round(lerp(214, 130, night))},.95)`;
+        g.fill();
+        g.strokeStyle = 'rgba(255,250,240,.85)';
+        g.lineWidth = 1.6;
+        g.stroke();
+        g.strokeStyle = 'rgba(70,58,46,.4)';
+        g.lineWidth = 1;
+        g.beginPath(); g.moveTo(wx + 7, yy); g.lineTo(wx + 7, yy + 10); g.stroke();
+      }
+    }
+  }
+  // Dakterras met penthouse op de hoogste flats.
+  if (isFlat && b.levels >= 4 && w >= 120) {
+    const pw = Math.round(Math.min(w * 0.36, 68));
+    const ph = Math.round(Math.min(h * 0.24, 30));
+    const px = x + w / 2 - pw / 2;
+    const py = y + Math.max(12, h * 0.16);
+    roundRectPath(g, px + 4, py + 5, pw, ph, 6);
+    g.fillStyle = 'rgba(18,24,28,.22)';
+    g.fill();
+    roundRectPath(g, px, py, pw, ph, 5);
+    g.fillStyle = shadeHex(b.wall || '#fbf0db', -0.06);
+    g.fill();
+    g.strokeStyle = 'rgba(50,40,32,.45)';
+    g.lineWidth = 1.8;
+    g.stroke();
+    roundRectPath(g, px + 8, py + 7, pw - 16, Math.max(6, ph - 14), 3);
+    g.fillStyle = `rgba(${Math.round(lerp(110, 250, night))},${Math.round(lerp(175, 208, night))},${Math.round(lerp(205, 128, night))},.9)`;
+    g.fill();
+    g.strokeStyle = 'rgba(255,250,240,.75)';
+    g.lineWidth = 1.2;
+    g.stroke();
+    if (b.levels >= 5) {
+      g.strokeStyle = 'rgba(70,58,46,.55)';
+      g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(px + pw - 12, py + 4); g.lineTo(px + pw - 12, py - 7); g.stroke();
+      g.beginPath(); g.moveTo(px + pw - 16, py - 4); g.lineTo(px + pw - 8, py - 4); g.stroke();
     }
   }
   g.restore();
