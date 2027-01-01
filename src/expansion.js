@@ -291,6 +291,87 @@ for (const [id, name, kind, icon, awning, roof, roof2, cx, y, w, h, extra] of ds
 expansionBuildingList.push(houseB('dsProm4', 'Promenadehuis', P(13910), P(8870), 130, 86, 6));
 expansionBuildingList.push(houseB('dsProm5', 'Het Laatste Zonnetje', P(14090), P(8870), 118, 82, 3));
 
+/* --- Regionale landmarks: kerken en museum met een verhoogde voorgevel. --- */
+function landmarkB(id, name, kind, xFinal, yFinal, w, h, extra = {}) {
+  return {
+    id, kind, name, x: P(xFinal), y: P(yFinal), w, h,
+    windowGlow: true, ...extra
+  };
+}
+
+expansionBuildingList.push(landmarkB(
+  'valleiKerk', 'Sint-Joriskerk', 'church', 3384, 2801, 168, 108, {
+    roof: '#b8583f', roof2: '#934331', wall: '#f3e7d0', accent: '#e9b44c', icon: 'cross',
+    roofStyle: 'gable', facadeRise: 40, brick: true, stoneTrim: true,
+    blurb: 'De dorpskerk aan het Marktplein, met hoge spitsboogvensters en een roosvenster.'
+  }
+));
+expansionBuildingList.push(landmarkB(
+  'hkKerk', 'Heuvelklingse Kerk', 'church', 3474, 945, 160, 104, {
+    roof: '#7b659d', roof2: '#5e4b7d', wall: '#efe2ca', accent: '#e9b44c', icon: 'cross',
+    roofStyle: 'gable', facadeRise: 34, timberFrame: true, stoneTrim: true,
+    blurb: 'Het witte kerkje boven het dorpsplein van Heuvelkling.'
+  }
+));
+expansionBuildingList.push(landmarkB(
+  'apKerk', 'Appeldorpse Kerk', 'church', 1850, 9963, 160, 104, {
+    roof: '#c95d73', roof2: '#a1465a', wall: '#f7ead2', accent: '#e9b44c', icon: 'cross',
+    roofStyle: 'cross', facadeRise: 34, brick: true, steppedGable: true, stoneTrim: true,
+    blurb: 'Kerk met trapgevel aan de hoofdstraat van Appeldorp.'
+  }
+));
+expansionBuildingList.push(landmarkB(
+  'dsMuseum', 'Museum Duin & Zee', 'museum', 12637, 8700, 150, 96, {
+    roof: '#4f6f8b', roof2: '#3a556e', wall: '#f2e7d4', accent: '#e9b44c', icon: 'museum',
+    roofStyle: 'hip', facadeRise: 34, stoneTrim: true, brick: true,
+    blurb: 'Klein museum aan de strandpromenade over het duinlandschap en de zee.'
+  }
+));
+
+// Regionale gevels en daken: vakwerk in de heuvels en boomgaarddorpen,
+// baksteen en trapgevels in Appeldorp, zeegevels en steenbanden in Duinstad.
+const archHash = (id) => {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (Math.imul(h, 31) + id.charCodeAt(i)) >>> 0;
+  return h;
+};
+for (const b of expansionBuildingList) {
+  const hh = archHash(b.id);
+  if (b.id.startsWith('hk') || b.id === 'cafeHeuvel') {
+    if (b.kind === 'house') {
+      if (hh % 2 === 0) { b.roofStyle = 'gable'; b.timberFrame = true; }
+      if (hh % 3 === 0) b.stoneTrim = true;
+      if (hh % 5 === 0) b.dormers = 1;
+    }
+  } else if (b.id.startsWith('ap') || b.id === 'cafeAppel') {
+    if (b.kind === 'house') {
+      if (hh % 3 === 0) { b.roofStyle = 'gable'; b.timberFrame = true; }
+      else if (hh % 3 === 1) { b.roofStyle = 'gable'; b.steppedGable = true; b.brick = true; }
+      else { b.brick = true; }
+      if (hh % 4 === 0) b.stoneTrim = true;
+    }
+  } else if (b.id.startsWith('ds') || b.id === 'stadhuis') {
+    if (b.kind === 'house') {
+      if (hh % 2 === 0) {
+        b.brick = true;
+        if (hh % 4 === 0) b.stoneTrim = true;
+      } else if (hh % 3 === 0) {
+        b.roofStyle = 'gable';
+        b.seasideGable = true;
+      } else {
+        b.stoneTrim = true;
+      }
+      if (hh % 7 === 0 && b.roofStyle !== 'flat') b.dormers = 1;
+    } else if (b.kind === 'shop') {
+      b.brick = b.brick ?? (hh % 2 === 0);
+      if (hh % 3 === 0) { b.roofStyle = 'gable'; b.seasideGable = true; }
+      if (hh % 4 === 0) b.stoneTrim = true;
+    } else if (b.id === 'stadhuis') {
+      b.stoneTrim = true;
+    }
+  }
+}
+
 export const expansionBuildings = expansionBuildingList;
 
 /* ------------------------------------------------------------------ */

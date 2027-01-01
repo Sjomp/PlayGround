@@ -116,6 +116,23 @@ function drawIcon(g, kind, x, y, r, color = '#fff4dc', accent = '#8a4a2a') {
     roundRectPath(g, r * 0.05, -r * 0.2, r * 0.8, r * 0.8, r * 0.14); g.stroke();
     fillCircleSimple(g, -r * 0.5, r * 0.45, r * 0.14, color);
     fillCircleSimple(g, r * 0.45, r * 0.2, r * 0.14, color);
+  } else if (kind === 'cross') {
+    g.beginPath(); g.moveTo(0, -r); g.lineTo(0, r * 0.9); g.moveTo(-r * 0.55, -r * 0.28); g.lineTo(r * 0.55, -r * 0.28); g.stroke();
+  } else if (kind === 'museum') {
+    g.beginPath(); g.moveTo(-r, -r * 0.35); g.lineTo(0, -r); g.lineTo(r, -r * 0.35); g.closePath(); g.stroke();
+    g.beginPath();
+    for (let i = -1; i <= 1; i++) { g.moveTo(i * r * 0.58, -r * 0.28); g.lineTo(i * r * 0.58, r * 0.6); }
+    g.moveTo(-r * 0.9, r * 0.68); g.lineTo(r * 0.9, r * 0.68); g.stroke();
+  } else if (kind === 'apple') {
+    g.beginPath(); g.arc(-r * 0.26, r * 0.1, r * 0.5, 0, TAU); g.arc(r * 0.26, r * 0.1, r * 0.5, 0, TAU); g.fill();
+    g.beginPath(); g.moveTo(0, -r * 0.3); g.quadraticCurveTo(r * 0.1, -r * 0.8, r * 0.35, -r * 0.9); g.stroke();
+    g.beginPath(); g.ellipse(-r * 0.25, -r * 0.55, r * 0.28, r * 0.15, -0.5, 0, TAU); g.fill();
+  } else if (kind === 'shell') {
+    for (let i = 0; i < 5; i++) {
+      const a = Math.PI + (i / 4) * Math.PI;
+      g.beginPath(); g.moveTo(0, r * 0.65); g.lineTo(Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9 + r * 0.2); g.stroke();
+    }
+    g.beginPath(); g.arc(0, r * 0.55, r * 0.5, PI, TAU); g.stroke();
   }
   g.restore();
 }
@@ -126,8 +143,11 @@ function fillCircleSimple(g, x, y, r, fill) {
 
 export function buildingRise(b) {
   const levels = Math.max(1, Math.floor(Number(b.levels) || 1));
-  if (levels <= 1) return 0;
-  return Math.min(70, (levels - 1) * 14);
+  // facadeRise maakt een hoge voorgevel (kerk, museum, pakhuis) zonder
+  // verdiepingen toe te voegen: de spellogica blijft op één woonlaag.
+  const facade = Math.min(52, Math.max(0, Number(b.facadeRise) || 0));
+  if (levels <= 1) return facade;
+  return Math.min(70, (levels - 1) * 14) + Math.min(24, facade);
 }
 
 export function drawBuilding(g, b, time, night = 0) {
@@ -138,6 +158,9 @@ export function drawBuilding(g, b, time, night = 0) {
   const levels = Math.max(1, Math.floor(Number(b.levels) || 1));
   const rise = buildingRise(b);
   const roofY = y - rise;
+  const isChurch = b.kind === 'church';
+  const isMuseum = b.kind === 'museum';
+  const arch = b.arch || 'valley';
   g.save();
   // ground shadow
   g.fillStyle = 'rgba(22,42,34,.24)';
@@ -433,34 +456,188 @@ export function drawBuilding(g, b, time, night = 0) {
   g.lineWidth = 1.4;
   g.stroke();
 
+  // Regionale dakornamenten: trapgevels (Hollandse steden), zeegevels langs
+  // de kust en decoratieve noklijsten.
+  if (b.steppedGable && !isFlat) {
+    const stepH = 5.5;
+    const stepW = Math.max(7, Math.min(15, w / 11));
+    const steps = 4;
+    for (let side = -1; side <= 1; side += 2) {
+      for (let k = 0; k < steps; k++) {
+        const bw = stepW;
+        const bx = x + w / 2 + side * (k * stepW + (side < 0 ? stepW : 0));
+        const by = roofY - (steps - k) * stepH;
+        g.fillStyle = shadeHex(b.wall || '#f3e7d0', k % 2 ? 0.04 : -0.02);
+        g.fillRect(bx, by, bw, (steps - k) * stepH + 3);
+        g.strokeStyle = 'rgba(60,42,32,.32)';
+        g.lineWidth = 1.2;
+        g.strokeRect(bx, by, bw, (steps - k) * stepH + 3);
+      }
+    }
+    // topsteen
+    g.fillStyle = shadeHex(b.accent || b.roof || '#e9b44c', 0.05);
+    g.fillRect(x + w / 2 - stepW / 2, roofY - steps * stepH - 4, stepW, 5);
+  }
+  if (b.seasideGable && !isFlat) {
+    g.save();
+    g.strokeStyle = 'rgba(255,250,238,.78)';
+    g.lineWidth = 2.4;
+    g.lineCap = 'round';
+    const gy = roofY + Math.min(22, h * 0.34);
+    g.beginPath();
+    g.moveTo(x + 12, gy);
+    g.lineTo(x + w / 2, roofY + 5);
+    g.lineTo(x + w - 12, gy);
+    g.stroke();
+    g.strokeStyle = 'rgba(70,48,34,.22)';
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.moveTo(x + 12, gy + 3);
+    g.lineTo(x + w / 2, roofY + 8);
+    g.lineTo(x + w - 12, gy + 3);
+    g.stroke();
+    // ronde zolderruit
+    fillCircleSimple(g, x + w / 2, roofY + 25, 7, 'rgba(165,215,228,.85)');
+    g.strokeStyle = 'rgba(255,250,238,.85)';
+    g.lineWidth = 1.8;
+    g.beginPath(); g.arc(x + w / 2, roofY + 25, 7, 0, TAU); g.stroke();
+    g.restore();
+  }
+  if (b.roofFinial && !isFlat) {
+    g.strokeStyle = b.accent || '#e9b44c';
+    g.lineWidth = 2.2;
+    g.beginPath(); g.moveTo(x + w / 2, roofY + 4); g.lineTo(x + w / 2, roofY - 9); g.stroke();
+    fillCircleSimple(g, x + w / 2, roofY - 10, 3.2, b.accent || '#e9b44c');
+  }
+
   // Verdiepingsgevel: de bovenverdiepingen lopen zichtbaar tot aan het dak.
   if (rise > 0) {
-    const rows = Math.max(1, levels - 1);
     const facadeTop = roofY + h + 5;
     const facadeH = Math.max(6, fy - facadeTop);
-    const rowH = facadeH / rows;
-    const count = Math.max(2, Math.floor((w - 28) / 34));
-    for (let row = 0; row < rows; row++) {
-      const bandY = facadeTop + row * rowH;
-      if (row > 0) {
-        g.fillStyle = 'rgba(30,36,40,.18)';
-        g.fillRect(x + 4, bandY, w - 8, 1.5);
-        g.fillStyle = 'rgba(255,248,232,.2)';
-        g.fillRect(x + 4, bandY + 1.5, w - 8, 1);
-      }
-      const wh = clamp(rowH * 0.62, 6, 10);
-      const wy = bandY + (rowH - wh) * 0.48;
-      for (let i = 0; i < count; i++) {
-        const wx = x + 18 + i * ((w - 36 - 14) / Math.max(1, count - 1 || 1));
-        roundRectPath(g, wx, wy, 14, wh, 2);
-        g.fillStyle = `rgba(${Math.round(lerp(120, 255, night))},${Math.round(lerp(190, 214, night))},${Math.round(lerp(214, 130, night))},.95)`;
+    if (isChurch) {
+      // Gebrandschilderde spitsboogvensters en een roosvenster in de hoge gevel.
+      const wallH = Math.max(18, facadeH);
+      const lancets = w >= 180 ? [0.14, 0.29, 0.71, 0.86] : [0.18, 0.82];
+      for (const f of lancets) {
+        const lx = x + w * f;
+        const lw = 11;
+        const lh = Math.max(12, wallH * 0.66);
+        const ly = facadeTop + wallH * 0.14;
+        g.save();
+        roundRectPath(g, lx - lw / 2, ly + lw / 2, lw, lh - lw / 2, 1.5);
+        g.fillStyle = '#2d4a7a';
         g.fill();
-        g.strokeStyle = 'rgba(255,250,240,.85)';
+        g.beginPath();
+        g.moveTo(lx - lw / 2, ly + lw / 2);
+        g.quadraticCurveTo(lx, ly - 3, lx + lw / 2, ly + lw / 2);
+        g.closePath();
+        g.fillStyle = '#3a5f96';
+        g.fill();
+        g.strokeStyle = 'rgba(60,44,32,.72)';
+        g.lineWidth = 1.6;
+        g.stroke();
+        // gekleurde glaspanelen
+        const paneCols = ['#f2c14e', '#d95d7a', '#62b0c8', '#9a7bd0'];
+        const panes = 4;
+        for (let p = 0; p < panes; p++) {
+          const py = ly + lw / 2 + p * ((lh - lw / 2 - 2) / panes);
+          g.fillStyle = paneCols[p % paneCols.length];
+          g.globalAlpha = 0.78;
+          roundRectPath(g, lx - lw / 2 + 1.4, py + 0.8, lw - 2.8, Math.max(2, (lh - lw / 2) / panes - 1.6), 1);
+          g.fill();
+          g.globalAlpha = 1;
+          g.strokeStyle = 'rgba(30,26,24,.5)';
+          g.lineWidth = 0.9;
+          g.beginPath(); g.moveTo(lx - lw / 2 + 1.4, py); g.lineTo(lx + lw / 2 - 1.4, py); g.stroke();
+        }
+        g.restore();
+      }
+      // Roosvenster hoog in het midden van de gevel.
+      const rx = x + w / 2;
+      const ry = facadeTop + wallH * 0.44;
+      const rr = Math.min(13, Math.max(7, wallH * 0.32));
+      fillCircleSimple(g, rx, ry, rr + 2.5, shadeHex(b.wall || '#f3e7d0', -0.2));
+      fillCircleSimple(g, rx, ry, rr, '#2d4a7a');
+      for (let i = 0; i < 6; i++) {
+        const a0 = (i / 6) * TAU, a1 = ((i + 1) / 6) * TAU;
+        g.beginPath();
+        g.moveTo(rx, ry);
+        g.arc(rx, ry, rr - 1, a0, a1);
+        g.closePath();
+        g.fillStyle = ['#f2c14e', '#d95d7a', '#62b0c8', '#9a7bd0'][i % 4];
+        g.globalAlpha = 0.8;
+        g.fill();
+        g.globalAlpha = 1;
+      }
+      fillCircleSimple(g, rx, ry, rr * 0.32, '#f6d27a');
+      g.strokeStyle = 'rgba(255,246,224,.65)';
+      g.lineWidth = 1.5;
+      g.beginPath(); g.arc(rx, ry, rr, 0, TAU); g.stroke();
+    } else if (isMuseum) {
+      // Neoclassicistische gevel: galerijramen, pilasters en een kroonlijst.
+      const wallTop = facadeTop + 1;
+      const wallBottom = fy + front - 1;
+      const wallH = Math.max(12, wallBottom - wallTop);
+      const winFracs = [0.17, 0.35, 0.65, 0.83];
+      for (const f of winFracs) {
+        const wx = x + w * f;
+        const ww = 12;
+        const wh = Math.max(8, wallH * 0.46);
+        const wy = wallTop + wallH * 0.2;
+        roundRectPath(g, wx - ww / 2, wy, ww, wh, 2.5);
+        g.fillStyle = `rgba(${Math.round(lerp(135, 250, night))},${Math.round(lerp(190, 214, night))},${Math.round(lerp(208, 138, night))},.95)`;
+        g.fill();
+        g.strokeStyle = 'rgba(255,250,238,.8)';
         g.lineWidth = 1.4;
         g.stroke();
-        g.strokeStyle = 'rgba(70,58,46,.38)';
+        g.strokeStyle = 'rgba(70,58,46,.35)';
         g.lineWidth = 1;
-        g.beginPath(); g.moveTo(wx + 7, wy); g.lineTo(wx + 7, wy + wh); g.stroke();
+        g.beginPath(); g.moveTo(wx, wy); g.lineTo(wx, wy + wh); g.stroke();
+      }
+      const cols = Math.max(4, Math.ceil(w / 42));
+      for (let i = 0; i <= cols; i++) {
+        const cxp = x + 9 + (w - 18) * (i / cols);
+        if (Math.abs(cxp - (x + w / 2)) < 17) continue;
+        g.fillStyle = shadeHex(b.wall || '#f3e7d0', 0.13);
+        g.fillRect(cxp - 3, wallTop, 6, wallH);
+        g.fillStyle = 'rgba(255,250,238,.55)';
+        g.fillRect(cxp - 3, wallTop, 1.5, wallH);
+        g.fillStyle = 'rgba(64,50,36,.3)';
+        g.fillRect(cxp + 2.2, wallTop, 1.2, wallH);
+        g.fillStyle = shadeHex(b.wall || '#f3e7d0', 0.04);
+        g.fillRect(cxp - 5, wallTop - 2, 10, 3.5);
+        g.fillRect(cxp - 5, wallBottom - 2.5, 10, 3);
+      }
+      g.fillStyle = 'rgba(255,250,238,.5)';
+      g.fillRect(x + 5, wallTop - 3, w - 10, 2.4);
+      g.fillStyle = 'rgba(60,46,32,.32)';
+      g.fillRect(x + 5, wallTop - 0.8, w - 10, 1.2);
+    } else {
+      const rows = Math.max(1, levels - 1);
+      const rowH = facadeH / rows;
+      const count = Math.max(2, Math.floor((w - 28) / 34));
+      for (let row = 0; row < rows; row++) {
+        const bandY = facadeTop + row * rowH;
+        if (row > 0) {
+          g.fillStyle = 'rgba(30,36,40,.18)';
+          g.fillRect(x + 4, bandY, w - 8, 1.5);
+          g.fillStyle = 'rgba(255,248,232,.2)';
+          g.fillRect(x + 4, bandY + 1.5, w - 8, 1);
+        }
+        const wh = clamp(rowH * 0.62, 6, 10);
+        const wy = bandY + (rowH - wh) * 0.48;
+        for (let i = 0; i < count; i++) {
+          const wx = x + 18 + i * ((w - 36 - 14) / Math.max(1, count - 1 || 1));
+          roundRectPath(g, wx, wy, 14, wh, 2);
+          g.fillStyle = `rgba(${Math.round(lerp(120, 255, night))},${Math.round(lerp(190, 214, night))},${Math.round(lerp(214, 130, night))},.95)`;
+          g.fill();
+          g.strokeStyle = 'rgba(255,250,240,.85)';
+          g.lineWidth = 1.4;
+          g.stroke();
+          g.strokeStyle = 'rgba(70,58,46,.38)';
+          g.lineWidth = 1;
+          g.beginPath(); g.moveTo(wx + 7, wy); g.lineTo(wx + 7, wy + wh); g.stroke();
+        }
       }
     }
     // Kroonlijst tussen de woonlagen en de begane grond.
@@ -478,18 +655,101 @@ export function drawBuilding(g, b, time, night = 0) {
   g.fillStyle = ev;
   g.fillRect(x + 2, eaveY, w - 4, 12);
 
+  // Regionale geveltextuur: baksteen, speklagen en vakwerkbalken.
+  const wallTopY = rise > 0 ? roofY + h + 5 : fy;
+  const wallBottomY = fy + front;
+  if (b.brick) {
+    g.save();
+    g.beginPath(); g.rect(x + 3, wallTopY, w - 6, wallBottomY - wallTopY); g.clip();
+    g.strokeStyle = 'rgba(112,62,42,.22)';
+    g.lineWidth = 1;
+    for (let yy = wallTopY + 7; yy < wallBottomY; yy += 6.5) {
+      g.beginPath(); g.moveTo(x + 3, yy); g.lineTo(x + w - 3, yy); g.stroke();
+    }
+    g.strokeStyle = 'rgba(112,62,42,.16)';
+    for (let yy = wallTopY + 7, row = 0; yy < wallBottomY; yy += 6.5, row++) {
+      for (let xx = x + 14 + (row % 2) * 9; xx < x + w - 6; xx += 18) {
+        g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx, Math.min(wallBottomY, yy + 6.5)); g.stroke();
+      }
+    }
+    g.restore();
+  }
+  if (b.stoneTrim) {
+    g.fillStyle = 'rgba(255,250,238,.55)';
+    g.fillRect(x + 4, wallTopY, w - 8, 2.6);
+    g.fillStyle = 'rgba(102,88,72,.34)';
+    g.fillRect(x + 4, wallTopY + 2.4, w - 8, 1.2);
+    g.fillStyle = 'rgba(255,250,238,.32)';
+    g.fillRect(x + 4, fy + front - 5, w - 8, 1.8);
+  }
+  if (b.timberFrame) {
+    g.save();
+    g.strokeStyle = 'rgba(74,48,30,.72)';
+    g.lineWidth = 2.1;
+    g.lineCap = 'butt';
+    const bays = Math.max(2, Math.round(w / 44));
+    for (let i = 0; i <= bays; i++) {
+      const bx = x + 8 + (w - 16) * (i / bays);
+      g.beginPath(); g.moveTo(bx, wallTopY); g.lineTo(bx, wallBottomY); g.stroke();
+    }
+    // diagonale vakwerkstijlen in de onderste helft
+    if (wallBottomY - wallTopY > 22) {
+      g.lineWidth = 1.7;
+      const y1 = wallTopY + (wallBottomY - wallTopY) * (isChurch ? 0.55 : 0.68);
+      for (let i = 0; i < bays; i++) {
+        const bx0 = x + 8 + (w - 16) * (i / bays);
+        const bx1 = x + 8 + (w - 16) * ((i + 1) / bays);
+        if (i % 2) { g.beginPath(); g.moveTo(bx0, wallBottomY - 2); g.lineTo(bx1, y1); g.stroke(); }
+      }
+    }
+    g.restore();
+  }
+  if (b.shutters && b.shutterColor) {
+    // Kleine luiken worden bij de ramen zelf getekend; hier alleen de kleur vastleggen.
+  }
+
   // door(s) & windows along facade
-  const doorW = b.kind === 'townhall' ? 24 : 18;
+  const doorW = isChurch ? 28 : (b.kind === 'townhall' || isMuseum ? 24 : 18);
   const dx = x + w * 0.5 - doorW / 2;
-  roundRectPath(g, dx, fy + 3, doorW, front - 2, 4);
-  g.fillStyle = shadeHex(b.roof2 || '#7a4b33', -0.12);
-  g.fill();
-  g.strokeStyle = 'rgba(35,22,16,.55)'; g.lineWidth = 2; g.stroke();
-  g.fillStyle = '#ffd166';
-  g.beginPath(); g.arc(dx + doorW - 4.5, fy + 12, 1.6, 0, TAU); g.fill();
-  // little step
-  g.fillStyle = 'rgba(245,235,215,.7)';
-  roundRectPath(g, dx - 5, fy + front - 2, doorW + 10, 4, 2); g.fill();
+  if (isChurch) {
+    // Grote spitsboogdeur met dubbele deur en stenen omlijsting.
+    g.save();
+    g.fillStyle = shadeHex(b.wall || '#f3e7d0', -0.22);
+    roundRectPath(g, dx - 6, fy + 1, doorW + 12, front - 1, 7); g.fill();
+    g.strokeStyle = 'rgba(58,40,28,.5)'; g.lineWidth = 1.8; g.stroke();
+    roundRectPath(g, dx, fy + 3, doorW, front - 1, 8);
+    g.fillStyle = shadeHex(b.roof2 || '#6b3f2f', -0.18); g.fill();
+    g.strokeStyle = 'rgba(32,20,14,.65)'; g.lineWidth = 2; g.stroke();
+    g.beginPath(); g.moveTo(x + w / 2, fy + 3.5); g.lineTo(x + w / 2, fy + front + 1); g.stroke();
+    fillCircleSimple(g, dx + 5, fy + 11, 1.7, b.accent || '#ffd166');
+    fillCircleSimple(g, dx + doorW - 5, fy + 11, 1.7, b.accent || '#ffd166');
+    // stenen trap
+    g.fillStyle = 'rgba(244,236,218,.78)';
+    roundRectPath(g, dx - 10, fy + front - 2, doorW + 20, 4, 2); g.fill();
+    g.restore();
+  } else if (isMuseum) {
+    g.save();
+    roundRectPath(g, dx, fy + 3, doorW, front - 2, 3);
+    g.fillStyle = shadeHex(b.roof2 || '#4a3a2e', -0.12); g.fill();
+    g.strokeStyle = 'rgba(35,22,16,.55)'; g.lineWidth = 2; g.stroke();
+    // timpaan boven de ingang
+    g.fillStyle = shadeHex(b.wall || '#f3e7d0', 0.08);
+    g.beginPath(); g.moveTo(dx - 8, fy + 3); g.lineTo(dx + doorW / 2, fy - 6); g.lineTo(dx + doorW + 8, fy + 3); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(58,40,28,.45)'; g.lineWidth = 1.6; g.stroke();
+    g.fillStyle = 'rgba(244,236,218,.78)';
+    roundRectPath(g, dx - 6, fy + front - 2, doorW + 12, 4, 2); g.fill();
+    g.restore();
+  } else {
+    roundRectPath(g, dx, fy + 3, doorW, front - 2, 4);
+    g.fillStyle = shadeHex(b.roof2 || '#7a4b33', -0.12);
+    g.fill();
+    g.strokeStyle = 'rgba(35,22,16,.55)'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#ffd166';
+    g.beginPath(); g.arc(dx + doorW - 4.5, fy + 12, 1.6, 0, TAU); g.fill();
+    // little step
+    g.fillStyle = 'rgba(245,235,215,.7)';
+    roundRectPath(g, dx - 5, fy + front - 2, doorW + 10, 4, 2); g.fill();
+  }
 
   // garagepoort aan de zijkant van de voorgevel
   let garageX = null;
