@@ -114,7 +114,7 @@ export const pierDefs = [
 
 export const pavedAreas = [
   // De zuidrand loopt door tot de hoofdweg, zodat het Marktplein naadloos op de stoep/weg aansluit.
-  { id: 'plaza', type: 'plaza', x: 900, y: 938, w: 545, h: 344, r: 18 },
+  { id: 'plaza', type: 'plaza', x: 900, y: 938, w: 545, h: 344, r: 18, motif: [1080, 1035], motifStyle: 'sun' },
   { id: 'bakerycourt', type: 'plaza', x: 742, y: 1080, w: 158, h: 122, r: 14 },
   { id: 'cafedeck', type: 'deck', x: 1152, y: 880, w: 158, h: 58, r: 10 },
   // Laad-/parkeerbaai direct aan de hoofdweg langs het Marktplein.
@@ -183,34 +183,34 @@ export const paths = [
 export const buildings = [
   // Town
   // De gebouwen rond het Marktplein staan met hun voorgevel tegen het plein, het terras en het bakkerijplein.
-  { id: 'townhall', kind: 'townhall', name: 'Gemeentehuis', x: 917.06, y: 887.97, w: 200, h: 140, roof: '#c25f47', roof2: '#a64b37', wall: '#f7ead2', accent: '#f6c545', icon: 'clock' },
-  { id: 'bakery', kind: 'shop', name: 'Bakkerij De Gouden Korst', x: 805.75, y: 1041.02, w: 120, h: 105, roof: '#e58a3d', roof2: '#c56e28', wall: '#fff0d8', accent: '#ffd166', awning: ['#ffd166', '#fff6e5'], icon: 'croissant', windowGlow: true },
-  { id: 'cafe', kind: 'shop', name: 'Café Het Zonnehoedje', x: 1207.99, y: 841.17, w: 145, h: 105, roof: '#2f8a87', roof2: '#226c6a', wall: '#fff1dc', accent: '#ff7b5a', awning: ['#ff7b5a', '#fff4e2'], icon: 'cup', windowGlow: true },
-  { id: 'flowershop', kind: 'shop', name: 'Tulp & Tijm', x: 1361.04, y: 899.04, w: 104, h: 105, roof: '#cf5d80', roof2: '#aa4665', wall: '#fff3e6', accent: '#f7b4c8', awning: ['#f7b4c8', '#fff5f8'], icon: 'flower', windowGlow: true },
-  { id: 'house1', kind: 'house', name: 'Huisje aan de Plas', x: 760, y: 680, w: 110, h: 90, roof: '#b8503f', roof2: '#963e32', wall: '#fbf0db', accent: '#f1b24a', windowGlow: true },
-  { id: 'house2', kind: 'house', name: 'Blauw Dak', x: 900, y: 625, w: 105, h: 88, roof: '#4f7fa8', roof2: '#3d668a', wall: '#f6e8cf', accent: '#ffd166', windowGlow: true },
-  { id: 'house3', kind: 'house', name: 'Het Groene Huis', x: 1052, y: 594, w: 115, h: 92, roof: '#5a9160', roof2: '#44754c', wall: '#fbf0db', accent: '#e98a4a', windowGlow: true },
-  { id: 'house4', kind: 'house', name: 'Zonnehoek', x: 1230, y: 604, w: 110, h: 90, roof: '#d28a3e', roof2: '#ad6c2b', wall: '#f9ecd4', accent: '#5f9b95', windowGlow: true },
-  { id: 'house5', kind: 'house', name: 'Het Kleine Huis', x: 758, y: 832, w: 100, h: 82, roof: '#7a5c9e', roof2: '#604780', wall: '#f8eedf', accent: '#f2b33d', windowGlow: true },
+  { id: 'townhall', kind: 'townhall', name: 'Gemeentehuis', x: 917.06, y: 887.97, w: 200, h: 140, roof: '#c25f47', roof2: '#a64b37', wall: '#f7ead2', accent: '#f6c545', icon: 'clock', roofStyle: 'hip', brick: true, stoneTrim: true },
+  { id: 'bakery', kind: 'shop', name: 'Bakkerij De Gouden Korst', x: 805.75, y: 1041.02, w: 120, h: 105, roof: '#e58a3d', roof2: '#c56e28', wall: '#fff0d8', accent: '#ffd166', awning: ['#ffd166', '#fff6e5'], icon: 'croissant', windowGlow: true, roofStyle: 'gable', brick: true, stoneTrim: true, porch: true },
+  { id: 'cafe', kind: 'shop', name: 'Café Het Zonnehoedje', x: 1207.99, y: 841.17, w: 145, h: 105, roof: '#2f8a87', roof2: '#226c6a', wall: '#fff1dc', accent: '#ff7b5a', awning: ['#ff7b5a', '#fff4e2'], icon: 'cup', windowGlow: true, roofStyle: 'gable', dormers: 1, timberFrame: true, porch: true },
+  { id: 'flowershop', kind: 'shop', name: 'Tulp & Tijm', x: 1361.04, y: 899.04, w: 104, h: 105, roof: '#cf5d80', roof2: '#aa4665', wall: '#fff3e6', accent: '#f7b4c8', awning: ['#f7b4c8', '#fff5f8'], icon: 'flower', windowGlow: true, roofStyle: 'gable', timberFrame: true, dormers: 1, porch: true },
+  { id: 'house1', kind: 'house', name: 'Huisje aan de Plas', x: 760, y: 680, w: 110, h: 90, roof: '#b8503f', roof2: '#963e32', wall: '#fbf0db', accent: '#f1b24a', windowGlow: true, roofStyle: 'gable', brick: true, dormers: 1 },
+  { id: 'house2', kind: 'house', name: 'Blauw Dak', x: 900, y: 625, w: 105, h: 88, roof: '#4f7fa8', roof2: '#3d668a', wall: '#f6e8cf', accent: '#ffd166', windowGlow: true, roofStyle: 'hip', timberFrame: true, stoneTrim: true },
+  { id: 'house3', kind: 'house', name: 'Het Groene Huis', x: 1052, y: 594, w: 115, h: 92, roof: '#5a9160', roof2: '#44754c', wall: '#fbf0db', accent: '#e98a4a', windowGlow: true, roofStyle: 'gable', brick: true, stoneTrim: true, dormers: 2 },
+  { id: 'house4', kind: 'house', name: 'Zonnehoek', x: 1230, y: 604, w: 110, h: 90, roof: '#d28a3e', roof2: '#ad6c2b', wall: '#f9ecd4', accent: '#5f9b95', windowGlow: true, roofStyle: 'cross', timberFrame: true, dormers: 1 },
+  { id: 'house5', kind: 'house', name: 'Het Kleine Huis', x: 758, y: 832, w: 100, h: 82, roof: '#7a5c9e', roof2: '#604780', wall: '#f8eedf', accent: '#f2b33d', windowGlow: true, roofStyle: 'gable', brick: true, dormers: 1 },
   // Garage blijft aan het Marktplein; dealer en inruilplein liggen nu aan de
   // doorgaande wegen bij Wilgenmeer (ZR2) en de Haven (OK), met eigen parkeerplein.
-  { id: 'garageZon', kind: 'garage', name: 'Garage Zonnekracht', x: 78, y: 1092, w: 196, h: 108, roof: '#3f6f86', roof2: '#2c5367', wall: '#f7eddc', accent: '#f2b33d', roofStyle: 'flat', windowGlow: true, icon: 'wrench', blurb: 'Tuning, onderhoud, showroom en stalling van al je voertuigen.' },
-  { id: 'dealerZon', kind: 'dealer', name: 'AutoPlaza Zonnevallei', x: 6204 / WORLD_SCALE, y: 13232 / WORLD_SCALE, w: 232, h: 118, roof: '#c9583c', roof2: '#9f412a', wall: '#fff2dd', accent: '#ffd166', roofStyle: 'flat', windowGlow: true, icon: 'car', blurb: 'Nieuwe scooters, motoren, auto\'s, busjes, bakwagens, vrachtwagens, trekkers en trailers.' },
-  { id: 'inruilZon', kind: 'vehicleSales', name: 'Inruilplein Zon', x: 10173 / WORLD_SCALE, y: 5713 / WORLD_SCALE, w: 154, h: 106, roof: '#2f8f7f', roof2: '#226b60', wall: '#fff2dd', accent: '#ffe08a', roofStyle: 'flat', windowGlow: true, icon: 'tag', blurb: 'Verkoop of ruil je voertuig en trailer in voor een eerlijke prijs.' },
+  { id: 'garageZon', kind: 'garage', name: 'Garage Zonnekracht', x: 78, y: 1092, w: 196, h: 108, roof: '#3f6f86', roof2: '#2c5367', wall: '#f7eddc', accent: '#f2b33d', roofStyle: 'flat', solar: true, windowGlow: true, icon: 'wrench', blurb: 'Tuning, onderhoud, showroom en stalling van al je voertuigen.' },
+  { id: 'dealerZon', kind: 'dealer', name: 'AutoPlaza Zonnevallei', x: 6204 / WORLD_SCALE, y: 13232 / WORLD_SCALE, w: 232, h: 118, roof: '#c9583c', roof2: '#9f412a', wall: '#fff2dd', accent: '#ffd166', roofStyle: 'flat', solar: true, windowGlow: true, icon: 'car', blurb: 'Nieuwe scooters, motoren, auto\'s, busjes, bakwagens, vrachtwagens, trekkers en trailers.' },
+  { id: 'inruilZon', kind: 'vehicleSales', name: 'Inruilplein Zon', x: 10173 / WORLD_SCALE, y: 5713 / WORLD_SCALE, w: 154, h: 106, roof: '#2f8f7f', roof2: '#226b60', wall: '#fff2dd', accent: '#ffe08a', roofStyle: 'flat', solar: true, windowGlow: true, icon: 'tag', blurb: 'Verkoop of ruil je voertuig en trailer in voor een eerlijke prijs.' },
   // Farm
-  { id: 'barn', kind: 'barn', name: 'Grote Schuur', x: 2290, y: 720, w: 230, h: 160, roof: '#9c3f35', roof2: '#7c2e28', wall: '#c0483a', accent: '#fff3df', icon: 'barn' },
-  { id: 'farmhouse', kind: 'farmhouse', name: 'Boerderij Zonnebloem', x: 1750, y: 750, w: 160, h: 120, roof: '#c96545', roof2: '#a54d33', wall: '#f6ead0', accent: '#4f8a7d', windowGlow: true, smoke: [1876, 760] },
+  { id: 'barn', kind: 'barn', name: 'Grote Schuur', x: 2290, y: 720, w: 230, h: 160, roof: '#9c3f35', roof2: '#7c2e28', wall: '#c0483a', accent: '#fff3df', icon: 'barn', roofStyle: 'gable', timberFrame: true },
+  { id: 'farmhouse', kind: 'farmhouse', name: 'Boerderij Zonnebloem', x: 1750, y: 750, w: 160, h: 120, roof: '#c96545', roof2: '#a54d33', wall: '#f6ead0', accent: '#4f8a7d', windowGlow: true, smoke: [1876, 760], roofStyle: 'gable', timberFrame: true, dormers: 1, chimneys: 2, porch: true },
   // Forest cottage
-  { id: 'cottage', kind: 'cottage', name: 'Hut van Opa Eik', x: 500, y: 750, w: 125, h: 105, roof: '#6c8c57', roof2: '#527244', wall: '#e9d7b5', accent: '#d39b4a', windowGlow: true, smoke: [594, 762] },
+  { id: 'cottage', kind: 'cottage', name: 'Hut van Opa Eik', x: 500, y: 750, w: 125, h: 105, roof: '#6c8c57', roof2: '#527244', wall: '#e9d7b5', accent: '#d39b4a', windowGlow: true, smoke: [594, 762], roofStyle: 'thatch', timberFrame: true, dormers: 1, chimneys: 2 },
   // Park
-  { id: 'theehuis', kind: 'shop', name: 'Theehuis De Kersenbloesem', x: 2668, y: 1548, w: 152, h: 114, roof: '#b34a5e', roof2: '#8f3749', wall: '#fff1dd', accent: '#ffc1c7', awning: ['#ffc1c7', '#fff7ef'], icon: 'tea', windowGlow: true },
+  { id: 'theehuis', kind: 'shop', name: 'Theehuis De Kersenbloesem', x: 2668, y: 1548, w: 152, h: 114, roof: '#b34a5e', roof2: '#8f3749', wall: '#fff1dd', accent: '#ffc1c7', awning: ['#ffc1c7', '#fff7ef'], icon: 'tea', windowGlow: true, roofStyle: 'gable', timberFrame: true, dormers: 1, chimneys: 2, porch: true },
   // Harbor
-  { id: 'harboroffice', kind: 'shop', name: 'Havenkantoor Zon', x: 3110, y: 690, w: 170, h: 125, roof: '#396d92', roof2: '#2b5677', wall: '#fff3df', accent: '#ffd166', awning: ['#5aa9d6', '#fff7ea'], icon: 'anchor', windowGlow: true },
-  { id: 'fishmarket', kind: 'market', name: 'Vishal De Zoute Haring', x: 3100, y: 1010, w: 182, h: 110, roof: '#d8773f', roof2: '#b65d2c', wall: '#fbf0da', accent: '#f26b5b', awning: ['#f26b5b', '#fff7ea'], icon: 'fish', windowGlow: true },
+  { id: 'harboroffice', kind: 'shop', name: 'Havenkantoor Zon', x: 3110, y: 690, w: 170, h: 125, roof: '#396d92', roof2: '#2b5677', wall: '#fff3df', accent: '#ffd166', awning: ['#5aa9d6', '#fff7ea'], icon: 'anchor', windowGlow: true, roofStyle: 'gable', seasideGable: true, brick: true, stoneTrim: true, chimneys: 2, porch: true },
+  { id: 'fishmarket', kind: 'market', name: 'Vishal De Zoute Haring', x: 3100, y: 1010, w: 182, h: 110, roof: '#d8773f', roof2: '#b65d2c', wall: '#fbf0da', accent: '#f26b5b', awning: ['#f26b5b', '#fff7ea'], icon: 'fish', windowGlow: true, roofStyle: 'gable', brick: true, stoneTrim: true },
   // South lake kiosk
-  { id: 'strandtent', kind: 'kiosk', name: 'Strandtent De Zoute Zoen', x: 1590, y: 2320, w: 122, h: 90, roof: '#2f9aa0', roof2: '#237c82', wall: '#fff2dc', accent: '#ffd166', awning: ['#45b8bd', '#fff7ea'], icon: 'icecream', windowGlow: true },
+  { id: 'strandtent', kind: 'kiosk', name: 'Strandtent De Zoute Zoen', x: 1590, y: 2320, w: 122, h: 90, roof: '#2f9aa0', roof2: '#237c82', wall: '#fff2dc', accent: '#ffd166', awning: ['#45b8bd', '#fff7ea'], icon: 'icecream', windowGlow: true, roofStyle: 'gable', seasideGable: true, timberFrame: true },
   // Zonnekust pavilion
-  { id: 'strandpaviljoen', kind: 'kiosk', name: 'Strandpaviljoen Zonnekust', x: 4050, y: 3040, w: 132, h: 94, roof: '#e07a52', roof2: '#bd5f3d', wall: '#fff2dc', accent: '#ffd166', awning: ['#e07a52', '#fff7ea'], icon: 'icecream', windowGlow: true },
+  { id: 'strandpaviljoen', kind: 'kiosk', name: 'Strandpaviljoen Zonnekust', x: 4050, y: 3040, w: 132, h: 94, roof: '#e07a52', roof2: '#bd5f3d', wall: '#fff2dc', accent: '#ffd166', awning: ['#e07a52', '#fff7ea'], icon: 'icecream', windowGlow: true, roofStyle: 'gable', seasideGable: true, timberFrame: true },
   ...expansionBuildings,
   ...expansion2Buildings,
   ...varietyBuildings

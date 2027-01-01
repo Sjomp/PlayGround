@@ -56,11 +56,11 @@ export const expansionWater = [
 ];
 
 export const expansionPaved = [
-  { id: 'heuvelplein', type: 'plaza', x: 1012, y: 356, w: 114, h: 86, r: 12, motif: [1069, 419] },
-  { id: 'dorpsplein', type: 'plaza', x: 398, y: 2950, w: 140, h: 94, r: 14, motif: [468, 3003] },
-  { id: 'stadhuisplein', type: 'plaza', x: 4040, y: 1970, w: 260, h: 390, r: 16, motif: [4165, 2157] },
-  { id: 'strandpromenade', type: 'plaza', x: 4020, y: 2800, w: 465, h: 125, r: 14 },
-  { id: 'duinpark', type: 'plaza', x: 4386, y: 2132, w: 54, h: 64, r: 12, motif: [4413, 2164] }
+  { id: 'heuvelplein', type: 'plaza', x: 1012, y: 356, w: 114, h: 86, r: 12, motif: [1069, 419], motifStyle: 'peak' },
+  { id: 'dorpsplein', type: 'plaza', x: 398, y: 2950, w: 140, h: 94, r: 14, motif: [468, 3003], motifStyle: 'apple' },
+  { id: 'stadhuisplein', type: 'plaza', x: 4040, y: 1970, w: 260, h: 390, r: 16, motif: [4165, 2157], motifStyle: 'crown' },
+  { id: 'strandpromenade', type: 'plaza', x: 4020, y: 2800, w: 465, h: 125, r: 14, motif: [4252, 2862], motifStyle: 'wave' },
+  { id: 'duinpark', type: 'plaza', x: 4386, y: 2132, w: 54, h: 64, r: 12, motif: [4413, 2164], motifStyle: 'shell' }
 ];
 
 export const expansionPaths = [
@@ -384,7 +384,8 @@ const rect = (w, h) => ({ w, h });
 
 export const expansionProps = [
   /* --- Heuvelkling: dorpsplein tussen de huizen --- */
-  ep('fountain', 3380, 1298, { r: 24 }, circle(25)),
+  ep('fountain', 3380, 1298, { r: 24, variant: 'peak' }, circle(25)),
+  ep('statue', 3428, 1264, { r: 16, variant: 'peak' }, circle(17)),
   ep('table', 3250, 1242, { r: 14, parasol: '#ff7b5a', parasol2: '#fff4e2' }, circle(10)),
   ep('table', 3512, 1242, { r: 14, parasol: '#3ba7a3', parasol2: '#fff4e2' }, circle(10)),
   ep('bench', 3250, 1352, { angle: 0.1, color: '#c98d55' }, circle(9)),
@@ -394,7 +395,8 @@ export const expansionProps = [
   ep('bin', 3494, 1172, {}, circle(5)),
 
   /* --- Appeldorp: dorpsplein, appelvijver en kwekerij --- */
-  ep('fountain', 1480, 9474, { r: 27 }, circle(28)),
+  ep('fountain', 1480, 9474, { r: 27, variant: 'apple' }, circle(28)),
+  ep('statue', 1417, 9477, { r: 16, variant: 'apple' }, circle(17)),
   ep('table', 1325, 9422, { r: 14, parasol: '#ffd166', parasol2: '#fff4e2' }, circle(10)),
   ep('table', 1635, 9422, { r: 14, parasol: '#ff8a5b', parasol2: '#fff4e2' }, circle(10)),
   ep('bench', 1325, 9555, { angle: 0.08, color: '#c98d55' }, circle(9)),
@@ -407,7 +409,8 @@ export const expansionProps = [
   ep('crate', 640, 9700, { s: 22, color: '#c99a5e', kind: 'produce' }, circle(14)),
 
   /* --- Duinstad: stadhuisplein --- */
-  ep('fountain', 13172, 7000, { r: 42 }, circle(44)),
+  ep('fountain', 13172, 7000, { r: 42, variant: 'crown' }, circle(44)),
+  ep('statue', 13172, 6821, { r: 20, variant: 'crown' }, circle(21)),
   ep('stall', 12980, 7040, { w: 64, h: 40, colors: ['#ff8a5b', '#fff2de'], goods: 'fruit', icon: 'apple' }, rect(64, 40)),
   ep('stall', 13364, 7040, { w: 64, h: 40, colors: ['#48a5a0', '#fff2de'], goods: 'flowers', icon: 'flower' }, rect(64, 40)),
   ep('table', 12940, 7300, { r: 15, parasol: '#ff7b5a', parasol2: '#fff4e2' }, circle(10)),
@@ -439,7 +442,7 @@ export const expansionProps = [
   ep('picnicbasket', 13240, 8015, { r: 7 }, circle(6)),
 
   /* --- Duinstad: Duinpark in het oosten --- */
-  ep('fountain', 13952, 6842, { r: 24 }, circle(25)),
+  ep('fountain', 13952, 6842, { r: 24, variant: 'shell' }, circle(25)),
   ep('table', 13825, 6700, { r: 14, parasol: '#ffd166', parasol2: '#fff4e2' }, circle(10)),
   ep('table', 14075, 6700, { r: 14, parasol: '#ff7b5a', parasol2: '#fff4e2' }, circle(10)),
   ep('bench', 13895, 6972, { angle: 0, color: '#c98d55' }, circle(9)),
@@ -450,6 +453,7 @@ export const expansionProps = [
   ep('flowerbed', 14100, 7225, { r: 16, colors: ['#c5b3ff', '#ffe3ef', '#ffd166'] }),
 
   /* --- Duinstad: strandpromenade --- */
+  ep('statue', 13447, 9052, { r: 18, variant: 'wave' }, circle(19)),
   ep('bench', 13055, 9188, { angle: -Math.PI / 2, color: '#c98d55' }, circle(9)),
   ep('bench', 13571, 9188, { angle: -Math.PI / 2, color: '#c98d55' }, circle(9)),
   ep('bench', 13833, 9188, { angle: -Math.PI / 2, color: '#c98d55' }, circle(9)),
