@@ -359,8 +359,9 @@ function detectTouch() {
   const forceKey = params.get('touch') === '0';
   const forceHandheld = params.get('handheld') === '1';
   const shortLandscape = window.innerWidth <= 720 && window.innerHeight <= 540 && window.innerWidth > window.innerHeight;
-  // De RG35XX SP (640×480) en vergelijkbare handhelds hebben fysieke knoppen.
-  // Toon daar geen virtuele touch-knoppen, maar de compacte handheld-layout.
+  // De RG35XX SP (640×480), RG34XX SP (720×480) en vergelijkbare
+  // H700-handhelds hebben fysieke knoppen. Toon daar geen virtuele
+  // touch-knoppen, maar de compacte handheld-layout.
   isHandheldLayout = forceHandheld || (params.get('handheld') !== '0' && shortLandscape && !forceTouch);
   isTouchLayout = forceTouch || (!isHandheldLayout && !forceKey && (coarse || (noHover && window.innerWidth <= 1024) || window.innerWidth <= 900));
   body.classList.toggle('touch-ui', isTouchLayout);
