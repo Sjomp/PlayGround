@@ -1,16 +1,19 @@
 # WEGWIJS (PortMaster)
 
 WEGWIJS is een open-wereld browseravontuur dat op de RG35XX SP (muOS) via
-PortMaster en retsurf wordt gestart. Deze port bevat alleen de game, de
-launcher en de updatebootstrapper. **retsurf wordt niet meegeleverd**; installeer
-eerst de aparte retsurf-port via PortMaster.
+PortMaster en retsurf wordt gestart. Deze port bevat de game, de launcher, de
+updatebootstrapper en de **retsurf-runtime** onder `wegwijs/retsurf/`. Je hoeft
+retsurf niet apart te installeren.
 
 ## Installatie
 
-1. Installeer **retsurf** via PortMaster (Ports → PortMaster → retsurf).
-2. Installeer deze **WEGWIJS**-zip via PortMaster of pak hem uit in de ports-map
+1. Installeer deze **WEGWIJS**-zip via PortMaster of pak hem uit in de ports-map
    (`WEGWIJS.sh` naast de map `wegwijs/`).
-3. Start **WEGWIJS** vanuit de Ports-lijst.
+2. Start **WEGWIJS** vanuit de Ports-lijst.
+
+Een bestaande aparte retsurf-port blijft als fallback werken, maar de
+meegeleverde runtime heeft voorrang. De retsurf-licenties staan in
+`wegwijs/retsurf/licenses/`.
 
 De launcher gebruikt `retsurf --kiosk "$GAMEDIR/game/play.html"` en zet
 `RETSURF_DATA_DIR` op `$GAMEDIR/retsurf-data`. De retsurf-configuratie in die map
@@ -40,7 +43,9 @@ Bij het starten controleert `bootstrap.sh` het manifest op de vaste
 release-tag [`wegwijs-port`](https://github.com/Sjomp/PlayGround/releases/tag/wegwijs-port).
 Als er een nieuwere versie is, wordt `wegwijs-game.tar.gz` gedownload, op
 sha256 gecontroleerd en atomair in `game/` gezet. De map `retsurf-data/` met
-profiel, saves en sitegegevens blijft daarbij volledig onaangeroerd.
+profiel, saves en sitegegevens blijft daarbij volledig onaangeroerd, net als de
+meegeleverde runtime in `retsurf/`. Game-updates bevatten bewust alleen de
+game; een nieuwe retsurf-runtime komt mee in een nieuwe `WEGWIJS.zip`.
 
 Zonder internet, of bij een onbereikbaar/ongeldig manifest, een verkeerde
 sha256 of een kapot archief, start de lokaal geïnstalleerde game gewoon door.

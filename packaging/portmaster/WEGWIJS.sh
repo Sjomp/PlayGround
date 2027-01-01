@@ -2,9 +2,10 @@
 #
 # PortMaster launcher for WEGWIJS on muOS (RG35XX SP and other aarch64 handhelds).
 #
-# retsurf is deliberately not part of this package. Install the retsurf port from
-# PortMaster first; this launcher reuses that binary in kiosk mode and keeps its
-# own profile/config/saves below the WEGWIJS port directory.
+# WEGWIJS ships a private copy of the retsurf runtime under wegwijs/retsurf.
+# The launcher prefers that bundled binary in kiosk mode; an installed retsurf
+# port is still accepted as a fallback. Profile/config/saves live below
+# wegwijs/retsurf-data so game updates never touch them.
 
 # Resolved before the cd below: $0 may be relative.
 export WEGWIJS_LAUNCHER="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
@@ -213,8 +214,10 @@ find_retsurf() {
   local sibling="${GAMEDIR%/*}/retsurf"
 
   for candidate in \
-    "${RETSURF_BIN:-}" \
     "${WEGWIJS_RETSURF:-}" \
+    "${RETSURF_BIN:-}" \
+    "$GAMEDIR/retsurf/retsurf.aarch64" \
+    "$GAMEDIR/retsurf/retsurf" \
     "$sibling/retsurf.aarch64" \
     "$sibling/retsurf" \
     "/mnt/mmc/ports/retsurf/retsurf.aarch64" \
@@ -234,9 +237,14 @@ find_retsurf() {
   return 1
 }
 
+# Some zip extractors drop execute bits; restore it for the bundled runtime.
+if [ -f "$GAMEDIR/retsurf/retsurf.aarch64" ] && [ ! -x "$GAMEDIR/retsurf/retsurf.aarch64" ]; then
+  chmod +x "$GAMEDIR/retsurf/retsurf.aarch64" 2>/dev/null || true
+fi
+
 RETSURF_BIN="$(find_retsurf || true)"
 if [ -z "$RETSURF_BIN" ]; then
-  echo "ERROR: retsurf is niet gevonden. Installeer eerst de retsurf-port via PortMaster." >&2
+  echo "ERROR: retsurf is niet gevonden. Installeer WEGWIJS.zip opnieuw (de runtime zit daarin) of installeer de retsurf-port via PortMaster." >&2
   exit 1
 fi
 
