@@ -1619,6 +1619,8 @@ function drawGroundScatter(g, world, floor, rng) {
 // de grondlaag in laagjes van maximaal 3800 px. Die passen ruim onder de
 // 4096-px / 16-megapixel limieten van mobiele canvasimplementaties.
 const MAX_GROUND_TILE = 3800;
+// Houd elke tegel onder de 4096-px/16-megapixel limiet van mobiele canvassen.
+const MAX_GROUND_TILE_PIXELS = 16_000_000;
 
 function paintGround(g, world, floor) {
   const rng = mulberry32(987123);
@@ -1676,8 +1678,12 @@ function createMultiContext(ctxs) {
 function buildTiledGround(world, floor, scale) {
   const fullW = Math.ceil(WORLD_W * scale);
   const fullH = Math.ceil(WORLD_H * scale);
-  const cols = Math.max(1, Math.ceil(fullW / MAX_GROUND_TILE));
-  const rows = Math.max(1, Math.ceil(fullH / MAX_GROUND_TILE));
+  let cols = Math.max(1, Math.ceil(fullW / MAX_GROUND_TILE));
+  let rows = Math.max(1, Math.ceil(fullH / MAX_GROUND_TILE));
+  while (Math.ceil(fullW / cols) * Math.ceil(fullH / rows) > MAX_GROUND_TILE_PIXELS) {
+    if (Math.ceil(fullW / cols) >= Math.ceil(fullH / rows)) cols++;
+    else rows++;
+  }
   const tileW = Math.ceil(fullW / cols);
   const tileH = Math.ceil(fullH / rows);
   const tiles = new Map();
@@ -1693,7 +1699,9 @@ function buildTiledGround(world, floor, scale) {
       canvas.height = th;
       // De tegels worden één keer getekend en daarna alleen nog gelezen.
       // CPU-canvassen voorkomen trage GPU-uploads en falende grote allocaties.
-      const g = canvas.getContext('2d', { willReadFrequently: true });
+      // De grond bedekt elke tegel volledig, dus een alpha-loze buffer scheelt
+      // geheugen op handhelds.
+      const g = canvas.getContext('2d', { willReadFrequently: true, alpha: false });
       g.scale(scale, scale);
       g.translate(-tx / scale, -ty / scale);
       tiles.set(col + ',' + row, canvas);
@@ -1706,10 +1714,13 @@ function buildTiledGround(world, floor, scale) {
 
 export function buildGround(world, floor, sprites, options = {}) {
   // Altijd in tegels opbouwen: één enorme canvas faalt op veel mobiele
-  // browsers en is bovendien traag om terug te lezen. Op mobiel gebruiken we
-  // een iets lagere tegelresolutie zodat vier tegels samen ruim binnen het
-  // canvasgeheugen van telefoons blijven.
-  const tileScale = options.tiled ? 0.4 : GROUND_SCALE;
+  // browsers en is bovendien traag om terug te lezen. Handhelds en telefoons
+  // krijgen een lagere grondresolutie: de volledige wereld op 0,5 schaalt
+  // anders naar ruim 360 MB canvasgeheugen en dat is te veel voor 1 GB-apparaten.
+  let tileScale = GROUND_SCALE;
+  if (options.handheld) tileScale = 0.3;
+  else if (options.tiled) tileScale = 0.35;
+  if (typeof options.scale === 'number') tileScale = options.scale;
   return buildTiledGround(world, floor, tileScale);
 }
 
