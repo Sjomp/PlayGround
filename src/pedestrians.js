@@ -20,7 +20,7 @@ const ACCESS_RANGE = 1400;
 function catOf(b) {
   if (b.kind === 'house' || b.kind === 'farmhouse' || b.kind === 'cottage') return 'home';
   if (b.kind === 'shop' || b.kind === 'market' || b.kind === 'kiosk') return 'shop';
-  if (b.kind === 'townhall' || b.kind === 'barn') return 'landmark';
+  if (b.kind === 'townhall' || b.kind === 'barn' || b.kind === 'church' || b.kind === 'museum') return 'landmark';
   return 'other';
 }
 

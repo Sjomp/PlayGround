@@ -389,7 +389,12 @@ function drawWindow(g, I, win, env, time) {
   rr(g, x - 3, y - 3, w + 6, h + 6, 4, I.wallTrim, 'rgba(50,38,28,.5)', 1.5);
   // glas
   const gl = g.createLinearGradient(0, y, 0, y + h);
-  if (night > 0.4) {
+  if (I.theme === 'church') {
+    gl.addColorStop(0, '#5c3c8a');
+    gl.addColorStop(0.35, '#c94f68');
+    gl.addColorStop(0.68, '#e8b84a');
+    gl.addColorStop(1, '#3f7aa8');
+  } else if (night > 0.4) {
     gl.addColorStop(0, '#243a63');
     gl.addColorStop(1, '#3d5b8a');
   } else {
@@ -474,6 +479,11 @@ function drawWallArt(g, I, art, env) {
     g.moveTo(x + w - 7, y + 5); g.lineTo(x + 6, y + h - 5);
     g.stroke();
     circle(g, cx, cy, 1.6, '#c94b3f');
+  } else if (art.motif === 'cross') {
+    g.fillStyle = '#f4ead6'; g.fillRect(x + 3, y + 3, w - 6, h - 6);
+    g.strokeStyle = '#a5763e'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(cx, y + 3); g.lineTo(cx, y + h - 3);
+    g.moveTo(cx - 5, cy - 1.5); g.lineTo(cx + 5, cy - 1.5); g.stroke();
   } else {
     ellipse(g, cx, cy, s, 2.8, art.color);
     ellipse(g, cx + 3, cy - 2, 2, 2, '#fff4e0');

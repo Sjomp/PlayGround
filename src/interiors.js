@@ -66,6 +66,8 @@ const ROLE_SETS = {
   hotel: [['Receptionist', 'Hotelmanager', 'Conciërge', 'Portier'], ['Hotelgast', 'Gast', 'Reiziger', 'Bezoeker']],
   shop: [['Winkelier', 'Eigenaar', 'Medewerker', 'Verkoopster'], ['Klant', 'Bezoeker', 'Vaste klant', 'Buurtbewoner']],
   townhall: [['Ambtenaar', 'Gemeentesecretaris', 'Wethouder', 'Baliechef'], ['Bezoeker', 'Inwoner', 'Ondernemer', 'Bruidspaar']],
+  church: [['Pastoor', 'Dominee', 'Kapelaan', 'Koster', 'Diaken'], ['Parochiaan', 'Bezoeker', 'Pelgrim', 'Bruidspaar']],
+  museum: [['Conservator', 'Museumgids', 'Curator', 'Suppoost'], ['Bezoeker', 'Kunstliefhebber', 'Toerist', 'Leerling']],
   barn: [['Boer', 'Boerin', 'Stalknecht', 'Stalmeisje'], ['Knecht', 'Veearts', 'Helper', 'Bezoeker']],
   farmhouse: [['Boer', 'Boerin', 'Boerenzoon', 'Boerendochter'], ['Knecht', 'Buurtbewoner', 'Bezoeker', 'Hulpje']]
 };
@@ -206,6 +208,24 @@ const THEMES = {
       'De rode loper ligt uit; we ontvangen hier graag bezoekers.'
     ]
   },
+  church: {
+    label: 'Kerk', floor: 'tiles', floorA: '#ddd3bf', floorB: '#c6b89f', roles: 'church',
+    lines: [
+      'Welkom in {name}, de kerk van {zone}.',
+      'Kom gerust even zitten; de stilte doet hier altijd goed.',
+      'De gebrandschilderde ramen vertellen oude verhalen uit de streek.',
+      'Boven bij het altaar branden kaarsen voor bezoekers en bewoners.'
+    ]
+  },
+  museum: {
+    label: 'Museum', floor: 'checker', floorA: '#e9e2d4', floorB: '#cfc4ae', roles: 'museum',
+    lines: [
+      'Welkom in {name}! De tentoonstelling over {zone} is net geopend.',
+      'Kijk gerust rond langs de vitrines; alles heeft een eigen verhaal.',
+      'Onze gidsen vertellen graag meer over de geschiedenis van de streek.',
+      'De mooiste stukken staan achterin, bij de grote zaal.'
+    ]
+  },
   barn: {
     label: 'Schuur', floor: 'dirt', floorA: '#c2a36b', floorB: '#ad8e57', roles: 'barn',
     lines: [
@@ -281,6 +301,8 @@ function themeFor(b) {
   const s = `${b.id} ${b.name}`.toLowerCase();
   switch (b.kind) {
     case 'townhall': return 'townhall';
+    case 'church': return 'church';
+    case 'museum': return 'museum';
     case 'barn': return 'barn';
     case 'farmhouse': return 'farmhouse';
     case 'cottage': return 'cottage';
@@ -497,6 +519,8 @@ function buildInterior(b, opts = {}) {
     x: W * f, w: 26, motif: pick(rng, ART_MOTIFS), color: pick(rng, WALL_ART_COLORS)
   }));
   if (theme === 'townhall') I.wallArt[0].motif = 'map';
+  if (theme === 'church') { I.wallArt[0].motif = 'cross'; I.wallArt[1].motif = 'cross'; for (const win of I.windows) win.curtain = 'none'; }
+  if (theme === 'museum') { I.wallArt[0].motif = 'portrait'; for (const win of I.windows) win.curtain = 'none'; }
   if (theme === 'office') I.wallArt[1].motif = 'map';
 
   const cxFix = (w, f) => {
@@ -903,6 +927,38 @@ const LAYOUTS = {
     addFree('crate', W / 2 + 94, H - WALL - 34, 30, 30, {});
     addFree('plant', W - WALL - 28, WALL + 32, 28, 28, { green: pick(rng, PLANTS) });
     addFree('plant', WALL + 28, H - WALL - 34, 26, 26, { green: pick(rng, PLANTS) });
+  },
+
+  church({ I, rng, W, H, addOn, addFree, addRug }) {
+    addRug(W * 0.56, H * 0.58, Math.min(92, W * 0.2), Math.min(210, H * 0.56), 'rounded', ['#7a2b28', '#e9c46a', '#a83f3a'], 'runner');
+    addOn('top', 0.56, 'desk', 112, 46, { kind: 'office' });
+    addOn('top', 0.22, 'flowerTable', 62, 34, {});
+    addOn('top', 0.88, 'flowerTable', 62, 34, {});
+    addFree('flagStand', W * 0.56, H * 0.31, 28, 28, { color: pick(rng, ['#e9b44c', '#a83f3a', '#3f6f86']) });
+    const rows = [0.43, 0.55, 0.67];
+    for (const fy of rows) {
+      addFree('bench', W * 0.27, H * fy, Math.min(86, W * 0.2), 25, { color: '#7a5230' });
+      addFree('bench', W * 0.81, H * fy, Math.min(86, W * 0.2), 25, { color: '#7a5230' });
+    }
+    addOn('bottom', 0.10, 'bench', 64, 25, { color: '#7a5230' });
+    addOn('bottom', 0.92, 'bench', 64, 25, { color: '#7a5230' });
+    addFree('plant', W - WALL - 28, WALL + 32, 28, 28, { green: pick(rng, PLANTS) });
+    addFree('plant', WALL + 26, WALL + 34, 26, 26, { green: pick(rng, PLANTS) });
+  },
+
+  museum({ I, rng, W, H, addOn, addFree, addRug }) {
+    addRug(W * 0.56, H * 0.60, Math.min(168, W * 0.32), 94, 'rounded', ['#cfc4ae', '#f3ead8', '#8a6b4a'], 'border');
+    addOn('top', 0.24, 'display', 92, 36, { kind: 'goods' });
+    addOn('top', 0.54, 'display', 92, 36, { kind: 'goods' });
+    addOn('top', 0.80, 'desk', 100, 44, { kind: 'office' });
+    addOn('left', 0.28, 'display', 32, 88, { kind: 'goods' });
+    addOn('right', 0.26, 'display', 32, 88, { kind: 'goods' });
+    addFree('display', W * 0.34, H * 0.52, 38, 74, { kind: 'goods' });
+    addFree('display', W * 0.76, H * 0.52, 38, 74, { kind: 'goods' });
+    addFree('bench', W * 0.55, H * 0.48, 84, 26, { color: '#8a5b3a' });
+    addFree('screen', W * 0.55, H * 0.70, 72, 24, { color: pick(rng, ['#c97b5a', '#5f8fa8', '#8f9a5a']) });
+    addFree('plant', W - WALL - 28, WALL + 32, 28, 28, { green: pick(rng, PLANTS) });
+    addFree('plant', WALL + 26, H - WALL - 34, 26, 26, { green: pick(rng, PLANTS) });
   },
 
   townhall({ I, rng, W, H, addOn, addFree, addRug }) {

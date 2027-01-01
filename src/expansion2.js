@@ -469,7 +469,8 @@ list.push({
   id: 'zhStadhuis', kind: 'townhall', name: 'Stadhuis Zonnehaven',
   x: 3330 - 236 / (2 * S), y: cityFront(4570, 136), w: 236, h: 136,
   roof: '#c9583c', roof2: '#a3422d', wall: '#fff1dc', accent: '#f2b33d', icon: 'clock',
-  roofStyle: 'tower', windowGlow: true, blurb: 'Het trotse stadhuis aan het fonteinplein van Zonnehaven.'
+  roofStyle: 'tower', facadeRise: 26, stoneTrim: true, windowGlow: true,
+  blurb: 'Het trotse stadhuis aan het fonteinplein van Zonnehaven.'
 });
 cityApt(3425, 4570, 154, 102, 6);
 cityShop('zhSpeelgoed1', 'Speelgoedwinkel De Blokkenboot', 'toy', ['#ffd166', '#fff7ea'],
@@ -528,10 +529,11 @@ cityApt(3665, 5290, 168, 110, 6);
 cityShop('zhMode', 'Modehuis Zonnehaven', 'flower', ['#f7b4c8', '#fff7ef'],
   '#cf5d80', '#aa4665', 3750, 5290, 132, 86, { blurb: 'Nieuwe collecties, hoeden en tassen voor een avond uit.' });
 list.push({
-  id: 'zhMuseum', kind: 'townhall', name: 'Museum Het Zoute Verleden',
+  id: 'zhMuseum', kind: 'museum', name: 'Museum Het Zoute Verleden',
   x: 3850 - 214 / (2 * S), y: cityFront(5290, 122), w: 214, h: 122,
-  roof: '#3f6f86', roof2: '#2c5367', wall: '#f7ead2', accent: '#e9b44c', icon: 'clock',
-  roofStyle: 'gable', windowGlow: true, blurb: 'Scheepvaart, visserij en badkoorts: de geschiedenis van de kust in één museum.'
+  roof: '#3f6f86', roof2: '#2c5367', wall: '#f7ead2', accent: '#e9b44c', icon: 'museum',
+  roofStyle: 'hip', facadeRise: 34, stoneTrim: true, brick: true, windowGlow: true,
+  blurb: 'Scheepvaart, visserij en badkoorts: de geschiedenis van de kust in één museum.'
 });
 cityApt(3980, 5290, 164, 110, 4);
 cityApt(4065, 5290, 160, 104, 1);
@@ -663,6 +665,79 @@ list.push({
   roof: '#8a5a3c', roof2: '#6b432c', wall: '#ead8b8', accent: '#e0aa55', windowGlow: true,
   blurb: 'Een rustige boswachtershut aan de zuidrand, vlak bij de kustpaden.'
 });
+
+/* --- Regionale landmarks in de zuidelijke streken --- */
+function landmark2(id, name, kind, xFinal, yFinal, w, h, extra = {}) {
+  return {
+    id, kind, name, x: xFinal / S, y: yFinal / S, w, h,
+    windowGlow: true, ...extra
+  };
+}
+
+list.push(landmark2(
+  'bollenKerk', 'Bollenkerk', 'church', 2800, 12664, 164, 106, {
+    roof: '#c9657d', roof2: '#a44b60', wall: '#f6ead2', accent: '#e9b44c', icon: 'cross',
+    roofStyle: 'gable', facadeRise: 36, brick: true, steppedGable: true, stoneTrim: true,
+    blurb: 'De bloemenkerk aan het plein van Bollendam, met hoge spitsboogvensters.'
+  }
+));
+list.push(landmark2(
+  'zkKerk', 'Visserskerk Zuidkaai', 'church', 12067, 12664, 164, 106, {
+    roof: '#3f6f86', roof2: '#2c5367', wall: '#f2e7d4', accent: '#e9b44c', icon: 'cross',
+    roofStyle: 'cross', facadeRise: 34, stoneTrim: true,
+    blurb: 'De witte visserskerk aan het plein van Zuidkaai, vlak bij de haven.'
+  }
+));
+list.push(landmark2(
+  'bosKapel', 'Boskapel van het Zuidwoud', 'church', 7540, 22038, 128, 88, {
+    roof: '#6c8c57', roof2: '#527244', wall: '#efe2ca', accent: '#d39b4a', icon: 'cross',
+    roofStyle: 'gable', facadeRise: 28, timberFrame: true,
+    blurb: 'Een stil kapelletje langs de bospaden van het Groot Zuidwoud.'
+  }
+));
+
+// Regionale gevels en daken in de zuidelijke streken: baksteen en trapgevels
+// in Bollendam, zeegevels en steenbanden in Zuidkaai, en badstadsgevels in Zonnehaven.
+const arch2Hash = (id) => {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (Math.imul(h, 31) + id.charCodeAt(i)) >>> 0;
+  return h;
+};
+for (const b of list) {
+  if (b.kind === 'church' || b.kind === 'museum' || b.kind === 'townhall') continue;
+  const hh = arch2Hash(b.id);
+  if (b.id.startsWith('hb') || b.id.startsWith('bollen')) {
+    if (b.kind === 'house') {
+      b.brick = true;
+      if (hh % 3 === 0) { b.roofStyle = 'gable'; b.steppedGable = true; }
+      else if (hh % 3 === 1) { b.roofStyle = 'gable'; }
+      if (hh % 4 === 0) b.stoneTrim = true;
+    } else if (b.kind === 'shop') {
+      b.brick = true;
+      if (hh % 2 === 0) { b.roofStyle = 'gable'; b.steppedGable = true; }
+    }
+  } else if (b.id.startsWith('zk') || b.id.startsWith('zuid')) {
+    if (b.kind === 'house') {
+      if (hh % 2 === 0) { b.roofStyle = 'gable'; b.seasideGable = true; b.stoneTrim = true; }
+      else if (hh % 3 === 0) { b.roofStyle = 'gable'; b.brick = true; b.seasideGable = true; }
+      else b.stoneTrim = true;
+      if (hh % 5 === 0) b.brick = true;
+    } else if (b.kind === 'shop') {
+      b.brick = hh % 2 === 0;
+      if (hh % 3 === 0) { b.roofStyle = 'gable'; b.seasideGable = true; }
+      if (hh % 4 === 0) b.stoneTrim = true;
+    }
+  } else if (b.id.startsWith('zh')) {
+    if (b.kind === 'shop') {
+      b.brick = hh % 2 === 0;
+      if (hh % 3 === 0 && b.roofStyle !== 'flat') { b.roofStyle = 'gable'; b.seasideGable = true; }
+      if (hh % 4 === 0) b.stoneTrim = true;
+    } else if (b.kind === 'house' && b.roofStyle !== 'flat') {
+      if (hh % 2 === 0) b.seasideGable = true;
+      else b.stoneTrim = true;
+    }
+  }
+}
 
 export const expansion2Buildings = list;
 
