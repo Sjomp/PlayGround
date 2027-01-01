@@ -321,7 +321,7 @@ const zuidNorth = [
 zuidNorth.forEach(([cx, st], i) => {
   const name = i < 6
     ? ['Zeewind', 'Duinroos', 'Meeuwennest', 'Vissershuis', 'Zout & Zon', 'Strandzicht'][i]
-    : `Duinwoning ${i + 1}`;
+    : `Duinwoning Zuid ${i - 5}`;
   list.push(houseB(`zkN${i + 1}`, name, cx, 3918, 108, 84, st));
 });
 
@@ -444,7 +444,7 @@ function apartmentB(id, name, cxBase, yBase, w, h, style, extra = {}) {
 function cityApt(cxBase, streetY, w, h, style = 0, extra = {}) {
   const idx = cityAptCount++;
   const round = Math.floor(idx / CITY_APT_NAMES.length);
-  const suffix = round === 0 ? '' : (round === 1 ? ' II' : ' III');
+  const suffix = ['', ' II', ' III', ' IV', ' V', ' VI'][round] ?? ` ${round + 1}`;
   const boost = APT_HEIGHT_BOOST[(idx * 5 + style) % APT_HEIGHT_BOOST.length];
   const hh = h + boost;
   list.push(apartmentB(
