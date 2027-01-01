@@ -493,7 +493,7 @@ body.playing #title-overlay { opacity: 0; visibility: hidden; pointer-events: no
   background: rgba(255, 247, 230, .15); border: 1px solid rgba(255, 246, 225, .22);
   padding: 1px 7px; border-radius: 6px; margin: 0 1px;
 }
-.mobile-hint { display: none; }
+.mobile-hint, .handheld-hint { display: none; }
 .title-footer {
   position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 12px;
   padding: 16px clamp(22px, 6vw, 86px) calc(16px + var(--safe-b));
@@ -1318,3 +1318,86 @@ body.touch-ui #dialogue { width: min(620px, calc(100vw - 20px)); }
   #v-panel { overflow-y: auto; }
   .v-tab { padding: 5px 9px; font-size: 11px; }
 }
+
+/* ==========================================================================
+   Confirm modal & controller focus
+   ========================================================================== */
+
+.confirm-card { width: min(440px, 100%); padding: 26px 26px 22px; }
+.confirm-text { margin: 0 0 18px; font-size: 14.5px; line-height: 1.5; font-weight: 600; color: var(--ink-soft); }
+.confirm-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.confirm-danger {
+  color: #fff8ee; background: linear-gradient(180deg, #f08a72, #e25f45 56%, #c94731);
+  box-shadow: 0 5px 0 #96392a, 0 12px 22px rgba(150, 50, 35, .32), inset 0 2px 0 rgba(255, 255, 255, .35);
+}
+.confirm-danger:active { box-shadow: 0 2px 0 #96392a, 0 6px 12px rgba(150, 50, 35, .3); }
+
+.pad-focus {
+  outline: 3px solid #ffe07a !important;
+  outline-offset: 3px;
+  filter: brightness(1.06);
+}
+
+/* ==========================================================================
+   Handheld (RG35XX SP / 640×480) — fysieke knoppen, compacte HUD
+   ========================================================================== */
+
+body.handheld-ui .desktop-hint,
+body.handheld-ui .mobile-hint { display: none; }
+body.handheld-ui .handheld-hint { display: inline; }
+
+body.handheld-ui #title-overlay .title-inner {
+  max-width: 600px; padding: 12px 20px 10px; gap: 10px;
+}
+body.handheld-ui .eyebrow { font-size: 10px; letter-spacing: .18em; }
+body.handheld-ui .logo { font-size: 58px; margin-top: 2px; }
+body.handheld-ui .tagline { font-size: 15px; margin-top: 4px; }
+body.handheld-ui .title-desc,
+body.handheld-ui .title-chips,
+body.handheld-ui .title-footer { display: none; }
+body.handheld-ui .title-cta {
+  flex-direction: row; align-items: center; justify-content: center; gap: 10px 14px; margin-top: 0;
+}
+body.handheld-ui #btn-start { font-size: 21px; padding: 11px 32px 11px 25px; }
+body.handheld-ui .save-info { font-size: 11px; padding: 5px 10px; }
+body.handheld-ui .title-hint { font-size: 11.5px; line-height: 1.5; text-align: center; width: 100%; }
+body.handheld-ui .title-hint b { font-size: 10.5px; padding: 1px 6px; }
+
+body.handheld-ui #hud-left { top: 8px; left: 8px; width: 236px; gap: 5px; }
+body.handheld-ui #hud-right { top: 8px; right: 8px; gap: 5px; }
+body.handheld-ui #minimap-wrap { display: block; padding: 3px; border-radius: 11px; }
+body.handheld-ui #minimap { width: 98px; height: 73px; border-radius: 8px; }
+body.handheld-ui #minimap-label { font-size: 7.5px; padding-top: 1px; }
+body.handheld-ui .minimap-expand { top: 6px; right: 6px; width: 18px; height: 18px; font-size: 10px; border-radius: 5px; }
+
+body.handheld-ui #zone-banner {
+  top: 78px; right: auto; left: 50%; max-width: 240px;
+  font-size: 12.5px; padding: 7px 14px 7px 10px;
+  transform: translate(-50%, -8px);
+}
+body.handheld-ui #zone-banner.show { transform: translate(-50%, 0); }
+body.handheld-ui #toasts {
+  top: calc(140px + var(--safe-t)); right: 8px; left: auto; bottom: auto;
+  width: 196px; align-items: flex-end; gap: 4px; transform: none;
+}
+body.handheld-ui #toasts .toast { font-size: 11px; padding: 5px 9px; }
+body.handheld-ui #toasts .toast:nth-last-child(n+3) { display: none; }
+body.handheld-ui.inside #toasts { top: calc(56px + var(--safe-t)); }
+body.handheld-ui.inside #minimap-wrap { display: none; }
+body.handheld-ui #drive-meter {
+  left: 10px; bottom: 10px; transform: none; width: 136px;
+  padding: 6px 10px 8px; border-radius: 14px;
+}
+body.handheld-ui #context-hint {
+  bottom: 14px; font-size: 13.5px; padding: 7px 14px 7px 8px; gap: 8px;
+}
+body.handheld-ui #context-hint .key { min-width: 24px; height: 24px; font-size: 12px; border-radius: 7px; }
+body.handheld-ui #dialogue {
+  bottom: 10px; width: min(600px, calc(100vw - 20px));
+  padding: 10px 14px; gap: 10px; border-radius: 18px;
+}
+body.handheld-ui .dlg-avatar { width: 40px; height: 40px; font-size: 19px; }
+body.handheld-ui #dlg-name { font-size: 16px; }
+body.handheld-ui #dlg-text { font-size: 14px; line-height: 1.4; min-height: 0; margin: 3px 0 5px; }
+body.handheld-ui .dlg-foot { font-size: 9.5px; }
+body.handheld-ui .pad-focus { outline-width: 4px; outline-offset: 3px; }
