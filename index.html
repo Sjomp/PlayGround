@@ -168,6 +168,7 @@
           <div class="title-hint">
             <span class="desktop-hint"><b>WASD</b> lopen · <b>E</b> actie · <b>R</b> ritten · <b>F</b> toeter</span>
             <span class="mobile-hint"><b>Joystick</b> lopen · <b>A</b> actie · aparte truckknoppen</span>
+            <span class="handheld-hint"><b>D-pad / stick</b> lopen · <b>A</b> actie · <b>B</b> terug · <b>Start</b> opties</span>
           </div>
         </div>
       </div>
@@ -191,13 +192,15 @@
               <li><b>E</b>, <b>Spatie</b> of <b>Enter</b>: praten, lezen, instappen, naar binnen</li>
               <li>Loop naar een voordeur om een woning of winkel binnen te gaan; elk pand heeft een eigen interieur en bewoners.</li>
               <li><b>Mobiel:</b> sleep de joystick linksonder en tik op <b>A</b></li>
+              <li><b>Controller:</b> linkerstick of D-pad lopen · <b>A</b> actie · <b>B</b> terug</li>
             </ul>
             <h3><span class="help-ico">🚚</span> In de truck</h3>
             <ul>
               <li><b>W / S</b>: gas en rem · <b>A / D</b>: sturen</li>
+              <li><b>Controller:</b> stick of D-pad sturen, omhoog/omlaag gas en rem; <b>LT / RT</b> remmen en gas</li>
               <li><b>Mobiel:</b> aparte knoppen voor sturen, gas en rem</li>
-              <li><b>E</b> of <b>A</b>: uitstappen · <b>C</b>: trailer koppelen of losmaken</li>
-              <li><b>F</b> of <b>TOET</b>: claxonneren</li>
+              <li><b>E</b> of <b>A</b>: uitstappen · <b>C</b> of <b>RB</b>: trailer koppelen of losmaken</li>
+              <li><b>F</b>, <b>X</b> of <b>TOET</b>: claxonneren · <b>LB</b> of <b>Select</b>: kaart · <b>Start</b>: opties</li>
               <li>Bij <b>Garage Zonnekracht</b>, <b>AutoPlaza</b> en <b>Inruilplein Zon</b> koop, verkoop, stall en tune je al je voertuigen en trailers.</li>
             </ul>
           </div>
@@ -219,7 +222,8 @@
             </ul>
             <h3><span class="help-ico">⌨️</span> Handig</h3>
             <ul>
-              <li><b>R</b>: ritten · <b>O</b>: opties · <b>K</b> of klik op de minikaart: grote kaart</li>
+              <li><b>R</b> of <b>Y</b>: ritten · <b>O</b> of <b>Start</b>: opties · <b>K</b>, <b>LB</b>, <b>Select</b> of klik op de minikaart: grote kaart</li>
+              <li>In een venster: D-pad of stick kiest een knop, <b>A</b> bevestigt en <b>B</b> sluit. Op de kaart schuift de linkerstick en zoomen <b>L2 / R2</b>.</li>
               <li>Onder <b>Opties</b> vind je naast de GPS ook geluid, de spelgids en het versnellen van de tijd.</li>
               <li><b>M</b> zet geluid aan/uit · <b>T</b> spoelt de tijd 1,5 uur vooruit · <b>H</b> opent deze gids.</li>
               <li>Kies bij <b>Opties</b> hoe de GPS je naar de bestemming leidt: geen, een richtingpijl of een lichte routelijn over de wegen.</li>
@@ -409,6 +413,19 @@
           <span><b>Sleep</b> om te verschuiven</span>
           <span><b>Scroll / knijp</b> om te zoomen</span>
           <span><b>Klik</b> op een marker voor info</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================= Reset confirmation modal ======================= -->
+    <div id="modal-confirm" class="modal hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div class="modal-card confirm-card glass-strong">
+        <div class="modal-kicker">Nieuw spel</div>
+        <h2 id="confirm-title">Opnieuw beginnen?</h2>
+        <p class="confirm-text">Je opgeslagen geld, voertuigen en ritten worden gewist. Dit kan niet ongedaan worden gemaakt.</p>
+        <div class="confirm-actions">
+          <button id="confirm-cancel" class="btn-secondary" type="button">Annuleren</button>
+          <button id="confirm-ok" class="btn-primary confirm-danger" type="button">Nieuw spel</button>
         </div>
       </div>
     </div>

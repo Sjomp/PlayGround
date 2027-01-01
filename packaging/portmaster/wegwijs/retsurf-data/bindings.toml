@@ -1,0 +1,6 @@
+# WEGWIJS gebruikt Start voor Opties in de game. De standaard Quick Access-plek
+# van retsurf ligt daarom op een gecombineerde stickklik die op de RG35XX SP
+# niet aanwezig is. Start + Select sluit de game nog steeds af.
+[gamepad]
+start = "none"
+"l3+r3" = "quick_access"
