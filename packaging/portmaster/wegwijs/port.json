@@ -13,7 +13,7 @@
         ],
         "desc": "Een vrolijk open-wereld avontuur: verken de Zonnevallei te voet of in de truck, bezoek winkels en bewoners en neem bezorgritten aan.",
         "desc_md": null,
-        "inst": "Installeer eerst de retsurf-port via PortMaster. WEGWIJS gebruikt retsurf als browserruntime en werkt de game automatisch bij wanneer er internet is; zonder internet start de lokaal geïnstalleerde versie.",
+        "inst": "Startklaar: de retsurf-browserruntime zit in het pakket. WEGWIJS werkt de game automatisch bij wanneer er internet is; zonder internet start de lokaal geïnstalleerde versie.",
         "inst_md": null,
         "genres": [
             "adventure"

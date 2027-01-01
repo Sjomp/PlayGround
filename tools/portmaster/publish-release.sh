@@ -26,12 +26,15 @@ fi
 
 bash "$ROOT/tools/portmaster/build-release.sh" "$OUT"
 
+NOTES="WEGWIJS voor PortMaster op muOS/RG35XX SP, inclusief de retsurf-runtime in WEGWIJS.zip. De game werkt zichzelf automatisch bij via manifest.json en wegwijs-game.tar.gz; daarbij blijven retsurf-data/ en de meegeleverde runtime staan. WEGWIJS.zip is het volledige installatiepakket."
+
 if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
   gh release upload "$TAG" "$OUT"/* --repo "$REPO" --clobber
+  gh release edit "$TAG" --repo "$REPO" --notes "$NOTES"
 else
   gh release create "$TAG" "$OUT"/* \
     --repo "$REPO" \
     --target "$TARGET" \
     --title "WEGWIJS (PortMaster)" \
-    --notes "WEGWIJS voor PortMaster op muOS/RG35XX SP. retsurf wordt apart via PortMaster geïnstalleerd. De game werkt zichzelf automatisch bij via manifest.json en wegwijs-game.tar.gz; WEGWIJS.zip is het installatiepakket."
+    --notes "$NOTES"
 fi

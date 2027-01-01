@@ -35,7 +35,7 @@ Alleen bij wijzigingen aan besturing, camera, botsingen, verkeer, voetgangers, s
 
 - Alleen bouwen: `tools/dev/check.sh --release` of `tools/portmaster/build-release.sh`.
 - Publiceren onder vaste tag `wegwijs-port`: `GH_TOKEN=... tools/portmaster/publish-release.sh`.
-- Gamebestanden staan in `dist/wegwijs-release/`; `retsurf` hoort nooit in het pakket.
+- Gamebestanden staan in `dist/wegwijs-release/`; `WEGWIJS.zip` bevat de gepinde retsurf-runtime onder `wegwijs/retsurf/`, terwijl `wegwijs-game.tar.gz` geen retsurf bevat.
 
 ## Uitvoeringsregels
 
