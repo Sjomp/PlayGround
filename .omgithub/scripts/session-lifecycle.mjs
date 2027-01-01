@@ -1,3 +1,4 @@
+import { activityRecorder, lastRunnerWork, runnerDeadline } from './runner-watch.mjs'
 import { createV2Client, v2SessionUrl } from './opencode-v2-api.mjs'
 import { V2LifecycleBridge, isV2MainInterrupt, isV2MainPrompt } from './session-lifecycle-v2.mjs'
 import { registerRun } from './run-record.mjs'
@@ -216,7 +217,7 @@ async function serve() {
       const appURL = readFileSync(join(directory, 'app-url'), 'utf8').trim()
       if (!appURL) throw new Error('Preview failed: app tunnel unavailable')
       await child(process.execPath, [join(env.RUNTIME_DIR, 'scripts/session-deploy.mjs')], { signal, env: { ...env, APP_URL: appURL, CHECKPOINT_COMMIT: checkpoint.commit, CHECKPOINT_GENERATION: checkpoint.generation, MAIN_MESSAGE_ID: messageID, DEPLOYMENT_GENERATION: String(generation) } })
-      writeFileSync(join(directory, 'runner-activity.json'), JSON.stringify({ at: Date.now() }))
+      writeFileSync(join(directory, 'delivery-activity.json'), JSON.stringify({ at: Date.now() }))
     },
     awaiting: async ({ messageID }) => {
       const id = mainID()
@@ -264,7 +265,15 @@ async function serve() {
         return
       }
       if (req.url === '/omgithub/heartbeat') { await heartbeat(); res.end('ok'); return }
-      if (req.url === '/omgithub/reconcile') { await reconcile(); res.end('ok'); return }
+      if (req.url === '/omgithub/reconcile') {
+        // Only expose ordering and outcomes, never the transcript.
+        let projection = null
+        await reconcile(({ id, busy, messages }) => {
+          projection = { id, busy, messages: messages.map(({ id, type, outcome, error }) => ({ id, type, outcome, error: Boolean(error) })) }
+        })
+        res.end(JSON.stringify(projection))
+        return
+      }
       if (req.url === '/omgithub/deployment') { res.setHeader('content-type', 'application/json'); res.end(readFileSync(join(directory, 'deployment-status.json'), 'utf8')); return }
       if (isV2MainInterrupt(req.method, req.url, mainID())) { bridge.sessionID = mainID(); bridge.beforeInterrupt() }
       if (isV2MainPrompt(req.method, req.url, mainID())) {
@@ -310,10 +319,12 @@ async function serve() {
   const heartbeatTimer = setInterval(() => void heartbeat(), 30000)
   // Independent watchdog covers validation, preview holds and silent main processes.
   const startedAt = Number(env.JOB_STARTED_AT) * 1000 || Date.now()
+  const recordActivity = activityRecorder(directory, 'events')
   let lastWork = startedAt
   const deadlineTimer = setInterval(() => {
-    try { lastWork = Math.max(lastWork, JSON.parse(readFileSync(join(directory, 'runner-activity.json'), 'utf8')).at || 0) } catch {}
-    const reason = Date.now() - startedAt >= 18000000 ? 'five-hour limit' : Date.now() - lastWork >= 3600000 ? 'one hour idle' : null
+    const now = Date.now()
+    lastWork = lastRunnerWork(directory, lastWork, now)
+    const reason = runnerDeadline({ started: startedAt, lastActivity: lastWork, now })
     if (reason) {
       console.error(`Runner stopped: ${reason}`)
       writeFileSync(join(directory, 'runner-stop.json'), JSON.stringify({ reason }))
@@ -351,10 +362,10 @@ async function serve() {
       finally { clearTimeout(deadline); terminateChildren(); writeFileSync(join(directory, 'lifecycle-shutdown.json'), JSON.stringify({ exitCode: process.exitCode || 0 })); process.exit(process.exitCode || 0) }
     })
   })
-  async function reconcile() {
+  async function reconcile(onSnapshot) {
     const id = mainID()
     if (!id || lifecycle.stopping) return
-    bridge.sessionID = id; await bridge.reconcile()
+    bridge.sessionID = id; await bridge.reconcile({ onSnapshot })
   }
   // Reconnect the event stream, not a checkpoint timer. Reconcile missed idle
   // events after reconnecting so the first quick response is not lost.
@@ -365,11 +376,7 @@ async function serve() {
         if (event.type === 'server.connected') await reconcile()
         bridge.sessionID = mainID()
         if (bridge.sessionID) {
-          // Only session work resets the idle deadline. Heartbeats and browser polls do not.
-          const id = event.data?.sessionID || event.data?.info?.sessionID || event.data?.part?.sessionID
-          if (id === bridge.sessionID && /^(session\.execution\.|message\.|part\.|tool\.)/.test(event.type)) {
-            writeFileSync(join(directory, 'runner-activity.json'), JSON.stringify({ at: Date.now() }))
-          }
+          recordActivity(event, bridge.sessionID)
           await bridge.observe(event)
         }
       }
