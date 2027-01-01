@@ -1339,7 +1339,7 @@ body.touch-ui #dialogue { width: min(620px, calc(100vw - 20px)); }
 }
 
 /* ==========================================================================
-   Handheld (RG35XX SP / 640×480) — fysieke knoppen, compacte HUD
+   Handheld (RG35XX SP 640×480 / RG34XX SP 720×480) — fysieke knoppen, compacte HUD
    ========================================================================== */
 
 body.handheld-ui .desktop-hint,

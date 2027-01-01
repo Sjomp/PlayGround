@@ -27,7 +27,7 @@ Alleen bij wijzigingen aan besturing, camera, botsingen, verkeer, voetgangers, s
 
 - `tools/dev/sync-preview.sh`
 - `tools/dev/check.sh`
-- `node tools/dev/check-handheld.mjs` voor de 640×480 handheld- en gamepad-smoke (server op poort 3000; `SHOT_DIR=/tmp/...` voor screenshots).
+- `node tools/dev/check-handheld.mjs` voor de handheld- en gamepad-smoke (standaard 640×480; `VIEWPORT=720x480` voor de RG34XX SP; server op poort 3000; `SHOT_DIR=/tmp/...` voor screenshots).
 - Draai `capture.sh` voor desktop en mobiel en controleer op consolefouten.
 - Geen volledige wereld-audit tenzij expliciet gevraagd of iets onverklaarbaar kapot is.
 

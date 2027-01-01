@@ -1,9 +1,10 @@
 # WEGWIJS (PortMaster)
 
-WEGWIJS is een open-wereld browseravontuur dat op de RG35XX SP (muOS) via
-PortMaster en retsurf wordt gestart. Deze port bevat de game, de launcher, de
-updatebootstrapper en de **retsurf-runtime** onder `wegwijs/retsurf/`. Je hoeft
-retsurf niet apart te installeren.
+WEGWIJS is een open-wereld browseravontuur dat op de RG35XX SP en RG34XX SP
+(muOS, Anbernic H700) via PortMaster en retsurf wordt gestart. Deze port bevat
+de game, de launcher, de updatebootstrapper en de **retsurf-runtime** onder
+`wegwijs/retsurf/`. Je hoeft retsurf niet apart te installeren. De
+handheld-layout ondersteunt zowel 640×480 (RG35XX SP) als 720×480 (RG34XX SP).
 
 ## Installatie
 
