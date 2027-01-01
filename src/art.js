@@ -2994,9 +2994,9 @@ function drawPicnicBasket(g, p) {
 /*  Trees, bushes, lamps                                               */
 /* ------------------------------------------------------------------ */
 
-export function drawTree(g, sprite, tree, time = 0) {
+export function drawTree(g, sprite, tree, time = 0, swaying = true) {
   const s = tree.scale || 1;
-  const sway = Math.sin(time * 0.9 + tree.seed) * 0.012;
+  const sway = swaying ? Math.sin(time * 0.9 + tree.seed) * 0.012 : 0;
   g.save();
   g.translate(tree.x, tree.y);
   g.rotate(sway);

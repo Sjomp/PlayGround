@@ -39,7 +39,7 @@ import { drawShowroomTopDown, showroomStatsHtml } from './showroom.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
-const ctx = canvas.getContext('2d');
+const ctx = canvas.getContext('2d', { alpha: false });
 const body = document.body;
 const audio = new GameAudio();
 const S = WORLD_SCALE;
@@ -311,6 +311,23 @@ const G = {
 
 let isTouchLayout = false;
 let isHandheldLayout = false;
+
+// Performance/quality state. De handhelds (H700) krijgen een iets lagere
+// interne renderresolutie en schakelen zware effecten uit. Als de frametijd
+// alsnog te hoog oploopt, verlaagt de lus de resolutie automatisch verder.
+const perf = {
+  scale: 1,
+  baseDpr: 1,
+  initialized: false,
+  sampleTime: 0,
+  sampleFrames: 0,
+  frameMs: 0,
+  warmup: 0.8
+};
+
+function lowFx() {
+  return isHandheldLayout || perf.scale < 0.99;
+}
 
 /* ------------------------------------------------------------------ */
 /*  Input                                                              */
@@ -651,13 +668,65 @@ function pollGamepad(dt) {
 /*  View / camera helpers                                              */
 /* ------------------------------------------------------------------ */
 
+function applyRenderScale() {
+  view.dpr = Math.max(0.5, Math.min(2, perf.baseDpr * perf.scale));
+  const bw = Math.max(1, Math.round(view.w * view.dpr));
+  const bh = Math.max(1, Math.round(view.h * view.dpr));
+  if (canvas.width !== bw) canvas.width = bw;
+  if (canvas.height !== bh) canvas.height = bh;
+}
+
+function sizeMinimapCanvas() {
+  const mc = $('minimap');
+  if (!mc) return;
+  // De HUD-minikaart is op handhelds maar ~98 px breed. Een kleinere
+  // backing-store scheelt veel tekenwerk zonder zichtbaar verlies.
+  const cssW = mc.clientWidth || 204;
+  const cssH = mc.clientHeight || 153;
+  const dpr = isHandheldLayout ? 1 : Math.min(1.5, perf.baseDpr);
+  const bw = Math.max(96, Math.round(cssW * dpr));
+  const bh = Math.max(72, Math.round(cssH * dpr));
+  if (mc.width !== bw) mc.width = bw;
+  if (mc.height !== bh) mc.height = bh;
+}
+
 function resize() {
   view.w = window.innerWidth;
   view.h = window.innerHeight;
-  view.dpr = Math.min(2, window.devicePixelRatio || 1);
-  canvas.width = Math.round(view.w * view.dpr);
-  canvas.height = Math.round(view.h * view.dpr);
+  perf.baseDpr = Math.min(2, window.devicePixelRatio || 1);
   detectTouch();
+  if (!perf.initialized) {
+    // 540×360 op 720×480 is duidelijk sneller en blijft scherp op het
+    // kleine handheldscherm; desktop/tablet houden 1.0.
+    perf.scale = isHandheldLayout ? 0.75 : 1;
+    perf.initialized = true;
+  }
+  applyRenderScale();
+  sizeMinimapCanvas();
+}
+
+function updateAdaptiveQuality(rawDt) {
+  if (!ready || G.state !== 'playing' || G.modalOpen) {
+    perf.sampleTime = 0;
+    perf.sampleFrames = 0;
+    return;
+  }
+  if (rawDt > 0.25) return;
+  if (perf.warmup > 0) {
+    perf.warmup = Math.max(0, perf.warmup - rawDt);
+    return;
+  }
+  perf.sampleTime += rawDt;
+  perf.sampleFrames++;
+  if (perf.sampleTime < 1.2 || perf.sampleFrames < 8) return;
+  const avgMs = (perf.sampleTime / perf.sampleFrames) * 1000;
+  perf.frameMs = avgMs;
+  perf.sampleTime = 0;
+  perf.sampleFrames = 0;
+  if (avgMs > 34 && perf.scale > 0.51) {
+    perf.scale = Math.max(0.5, perf.scale * 0.8);
+    applyRenderScale();
+  }
 }
 
 function basePlayZoom() {
@@ -692,6 +761,10 @@ const PROP_SORT_OFFSET = {
 function addStatic(kind, ref, sortY, x, y, x0, y0, x1, y1, extra = {}) {
   staticItems.push({ kind, ref, sortY, x, y, x0, y0, x1, y1, ...extra });
 }
+
+let staticGrid = null;
+let staticQueryStamp = 0;
+const STATIC_GRID_SIZE = 256;
 
 function buildStaticItems() {
   staticItems = [];
@@ -728,6 +801,23 @@ function buildStaticItems() {
     addStatic('boat', b, b.y + 8, b.x, b.y, b.x - 70, b.y - 50, b.x + 70, b.y + 50, {});
   }
   staticItems.sort((a, b) => a.sortY - b.sortY);
+  // Ruimtelijke index: scheelt elke frame het doorlopen van alle ~4400
+  // statische objecten wanneer er maar een handvol in beeld is.
+  staticGrid = new Map();
+  for (const it of staticItems) {
+    const c0 = Math.floor(it.x0 / STATIC_GRID_SIZE);
+    const c1 = Math.floor(it.x1 / STATIC_GRID_SIZE);
+    const r0 = Math.floor(it.y0 / STATIC_GRID_SIZE);
+    const r1 = Math.floor(it.y1 / STATIC_GRID_SIZE);
+    for (let gy = r0; gy <= r1; gy++) {
+      for (let gx = c0; gx <= c1; gx++) {
+        const key = gx + ',' + gy;
+        let cell = staticGrid.get(key);
+        if (!cell) { cell = []; staticGrid.set(key, cell); }
+        cell.push(it);
+      }
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -2521,6 +2611,10 @@ function startGame() {
   }
   G.camTarget.zoom = basePlayZoom();
   G.cam.zoom = Math.min(G.cam.zoom, basePlayZoom());
+  G.minimapAccum = 1;
+  perf.warmup = 0.8;
+  perf.sampleTime = 0;
+  perf.sampleFrames = 0;
   updateZone(true);
   updateHud();
   updateDeliveryUI(true);
@@ -3611,9 +3705,13 @@ function drawMinimap() {
   g.lineWidth = 1.2;
   g.strokeRect(vx0, vy0, vw, vh);
 
+  const viewMinX = cx - viewW / 2 - 90, viewMaxX = cx + viewW / 2 + 90;
+  const viewMinY = cy - viewH / 2 - 90, viewMaxY = cy + viewH / 2 + 90;
+
   // traffic
   if (traffic) {
     for (const v of traffic.vehicles) {
+      if (v.x < viewMinX || v.x > viewMaxX || v.y < viewMinY || v.y > viewMaxY) continue;
       g.fillStyle = v.color || '#fff6e6';
       g.strokeStyle = 'rgba(36,48,54,.7)';
       g.lineWidth = 0.9;
@@ -3631,6 +3729,7 @@ function drawMinimap() {
 
   // Brandstofstations op de minikaart.
   for (const st of world.stations || []) {
+    if (st.pump.x < viewMinX || st.pump.x > viewMaxX || st.pump.y < viewMinY || st.pump.y > viewMaxY) continue;
     const x = sx(st.pump.x), y = sy(st.pump.y);
     g.save();
     g.fillStyle = '#ffd45c';
@@ -4116,6 +4215,7 @@ function drawNightLights(wx0, wx1, wy0, wy1, zoom, cx, cy, env) {
   g.scale(zoom, zoom);
   g.translate(-cx, -cy);
   g.globalCompositeOperation = 'lighter';
+  const lightScale = lowFx() ? 0.72 : 1;
 
   const drawGlow = (img, x, y, r, alpha) => {
     if (alpha <= 0.01) return;
@@ -4126,19 +4226,22 @@ function drawNightLights(wx0, wx1, wy0, wy1, zoom, cx, cy, env) {
 
   // street lamps
   for (const l of world.lamps) {
-    drawGlow(glowCache.warm, l.x, l.y - 12, 142, 0.62 * night + 0.08 * env.dusk);
+    drawGlow(glowCache.warm, l.x, l.y - 12, 142 * lightScale, (0.62 * night + 0.08 * env.dusk) * (lowFx() ? 0.88 : 1));
   }
-  // lit windows
-  for (const b of world.buildings) {
-    if (!b.windowGlow) continue;
-    drawGlow(glowCache.warm, b.x + b.w / 2, b.y + b.h + 24, 100 + b.w * 0.22, 0.5 * night);
+  // lit windows (op handhelds alleen de grotere ramen/etalages houden de sfeer)
+  if (!lowFx()) {
+    for (const b of world.buildings) {
+      if (!b.windowGlow) continue;
+      drawGlow(glowCache.warm, b.x + b.w / 2, b.y + b.h + 24, 100 + b.w * 0.22, 0.5 * night);
+    }
   }
   // camp fire & lighthouse (anchors move with the scaled valley)
-  drawGlow(glowCache.warm, 2152 * S, 284 * S, 155, 0.72 * night + 0.28);
-  drawGlow(glowCache.warm, 3550 * S, 645 * S, 235, 0.78 * night + 0.2);
+  drawGlow(glowCache.warm, 2152 * S, 284 * S, 155 * lightScale, 0.72 * night + 0.28);
+  drawGlow(glowCache.warm, 3550 * S, 645 * S, 235 * lightScale, 0.78 * night + 0.2);
 
   // rotating lighthouse beams
-  if (night > 0.12) {
+  const lx = 3550 * S, ly = 645 * S;
+  if (night > 0.12 && lx > wx0 - 520 && lx < wx1 + 520 && ly > wy0 - 220 && ly < wy1 + 220) {
     const a = t * 0.55;
     for (const dir of [a, a + PI]) {
       g.save();
@@ -4351,7 +4454,7 @@ function drawWorldLabels() {
 }
 
 /* ---- sprite caches for static scenery (big software-raster win) ---- */
-const SPR_SS = 2;
+let SPR_SS = 2;
 const buildingSprites = new Map();
 const BLD_PAD = { l: 16, t: 18, r: 18, b: 22 };
 function drawBuildingFast(g, b, night) {
@@ -4501,6 +4604,7 @@ function drawGpsOverlay() {
   const color = target.product.color;
   const route = getGpsRoute();
   const actorX = G.actorX, actorY = G.actorY;
+  const blur = lowFx() ? 0 : 1;
 
   g.save();
   g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
@@ -4523,7 +4627,7 @@ function drawGpsOverlay() {
     g.globalAlpha = 0.4;
     g.lineWidth = 14;
     g.shadowColor = color;
-    g.shadowBlur = 18;
+    g.shadowBlur = 18 * blur;
     g.stroke();
 
     g.beginPath(); traceGpsPath(g, pts);
@@ -4531,7 +4635,7 @@ function drawGpsOverlay() {
     g.strokeStyle = '#fff9e9';
     g.lineWidth = 5.4;
     g.shadowColor = '#ffe6a3';
-    g.shadowBlur = 8;
+    g.shadowBlur = 8 * blur;
     g.stroke();
 
     g.beginPath(); traceGpsPath(g, pts);
@@ -4558,13 +4662,13 @@ function drawGpsOverlay() {
     g.globalAlpha = 0.2 + pulse * 0.08;
     g.fillStyle = color;
     g.shadowColor = color;
-    g.shadowBlur = 18;
+    g.shadowBlur = 18 * blur;
     g.beginPath(); g.arc(0, 0, 25 + pulse * 1.8, 0, TAU); g.fill();
 
     // kompasring
     g.globalAlpha = 1;
     g.shadowColor = 'rgba(8, 26, 22, .34)';
-    g.shadowBlur = 9;
+    g.shadowBlur = 9 * blur;
     g.shadowOffsetY = 3;
     g.fillStyle = '#fff9ea';
     g.strokeStyle = color;
@@ -4601,6 +4705,7 @@ function drawDeliveryBeacon() {
   const t = getActiveTarget(deliveries);
   if (!t) return;
   const g = ctx;
+  const blur = lowFx() ? 0 : 1;
   const zoom = G.cam.zoom;
   const sx = (t.x - G.cam.x) * zoom + view.w / 2;
   const sy = (t.y - G.cam.y) * zoom + view.h / 2;
@@ -4644,7 +4749,7 @@ function drawDeliveryBeacon() {
     g.save();
     g.translate(ex, py);
     g.shadowColor = 'rgba(8,26,22,.35)';
-    g.shadowBlur = 10;
+    g.shadowBlur = 10 * blur;
     g.shadowOffsetY = 4;
     g.fillStyle = 'rgba(255,250,238,.96)';
     g.strokeStyle = color;
@@ -4677,6 +4782,9 @@ function renderInterior() {
 }
 
 function render() {
+  // Modals bedekken het speelveld; de laatste frame blijft staan en er is
+  // geen reden om de wereld elke frame opnieuw te tekenen.
+  if (G.modalOpen) return;
   if (G.inside) { renderInterior(); return; }
   const env = G.env;
   const cam = G.cam;
@@ -4712,9 +4820,29 @@ function render() {
   const items = frameItems;
   items.length = 0;
   const m = 120;
-  for (const it of staticItems) {
-    if (it.x1 < wx0 - m || it.x0 > wx1 + m || it.y1 < wy0 - m || it.y0 > wy1 + m) continue;
-    items.push(it);
+  if (staticGrid) {
+    staticQueryStamp++;
+    const c0 = Math.floor((wx0 - m) / STATIC_GRID_SIZE);
+    const c1 = Math.floor((wx1 + m) / STATIC_GRID_SIZE);
+    const r0 = Math.floor((wy0 - m) / STATIC_GRID_SIZE);
+    const r1 = Math.floor((wy1 + m) / STATIC_GRID_SIZE);
+    for (let gy = r0; gy <= r1; gy++) {
+      for (let gx = c0; gx <= c1; gx++) {
+        const cell = staticGrid.get(gx + ',' + gy);
+        if (!cell) continue;
+        for (const it of cell) {
+          if (it._qstamp === staticQueryStamp) continue;
+          it._qstamp = staticQueryStamp;
+          if (it.x1 < wx0 - m || it.x0 > wx1 + m || it.y1 < wy0 - m || it.y0 > wy1 + m) continue;
+          items.push(it);
+        }
+      }
+    }
+  } else {
+    for (const it of staticItems) {
+      if (it.x1 < wx0 - m || it.x0 > wx1 + m || it.y1 < wy0 - m || it.y0 > wy1 + m) continue;
+      items.push(it);
+    }
   }
   for (const n of world.npcs) {
     if (n.x < wx0 - 70 || n.x > wx1 + 70 || n.y < wy0 - 90 || n.y > wy1 + 70) continue;
@@ -4753,7 +4881,7 @@ function render() {
     const r = it.ref;
     switch (it.kind) {
       case 'building': drawBuildingFast(ctx, r, env.night); break;
-      case 'tree': drawTree(ctx, it.sprite, r, t); break;
+      case 'tree': drawTree(ctx, it.sprite, r, t, !lowFx()); break;
       case 'prop': drawPropFast(ctx, r, t, env.night); break;
       case 'lamp': drawLampFast(ctx, r, env.night); break;
       case 'boat': drawBoat(ctx, r, t); break;
@@ -5003,7 +5131,6 @@ function update(dt) {
     updateViewBounds();
     updateEffects(dt, truckThrottle);
     updateParticles(dt);
-    drawMinimap();
     }
   } else {
     if (G.modalOpen === 'modal-vehicles') updateShowroom(dt);
@@ -5084,6 +5211,7 @@ function onKeyUp(e) {
 
 function onResize() {
   resize();
+  if (ready && minimapBg) drawMinimap();
   if (G.modalOpen === 'modal-map') {
     clampMapView();
     drawBigMap();
@@ -5297,11 +5425,27 @@ function bindUI() {
 let lastErrLog = 0;
 
 function loop(now) {
-  const dt = Math.min(0.05, Math.max(0.0001, (now - lastFrame) / 1000));
+  const rawDt = Math.max(0, (now - lastFrame) / 1000);
+  const frameDt = Math.min(0.15, Math.max(0.0001, rawDt));
   lastFrame = now;
   try {
-    update(dt);
+    // Bij lage fps in kleine stappen simuleren: de spelwereld blijft dan op
+    // echte tijd lopen in plaats van in slow-motion te raken.
+    let remaining = frameDt;
+    while (remaining > 0.00001) {
+      const step = Math.min(0.05, remaining);
+      update(step);
+      remaining -= step;
+    }
+    updateAdaptiveQuality(rawDt);
     render();
+    if (ready && G.state === 'playing' && !G.modalOpen && !G.inside) {
+      G.minimapAccum = (G.minimapAccum || 0) + frameDt;
+      if (G.minimapAccum >= 0.12) {
+        G.minimapAccum = 0;
+        drawMinimap();
+      }
+    }
   } catch (err) {
     if (now - lastErrLog > 1000) {
       console.error('WEGWIJS loop error:', err);
@@ -5356,7 +5500,8 @@ async function boot() {
   deliveries = createDeliveryState(deliveryCatalog, G.clock, 11, activeCapacity());
   loadGame();
   G.env = computeEnv();
-  sprites = createTreeSprites();
+  SPR_SS = isHandheldLayout ? 1 : 2;
+  sprites = createTreeSprites(SPR_SS);
   for (const n of world.npcs) n.angle = n.facing ?? PI / 2;
   buildMinimapBg();
   buildStaticItems();
@@ -5417,7 +5562,8 @@ async function boot() {
     openOptions, closeOptions, toggleOptions,
     renderRoutesPanel, updateDeliveryUI,
     saveGame, loadGame, resetSavedGame,
-    get saveLoaded() { return saveLoaded; }
+    get saveLoaded() { return saveLoaded; },
+    get perf() { return perf; }
   };
 
   if (pendingStart) {
