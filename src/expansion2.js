@@ -221,7 +221,7 @@ export const expansion2Signs = [
 
   { x: 360, y: 4588, label: 'Klaverweiden', title: 'Klaverweiden', text: 'Boerenland vol akkers, weilanden en kronkelende landweggetjes. Volg de lanen langs de boerderijen en proef de oogst.' },
   { x: 770, y: 5572, label: 'Boerderij Klaverzicht', title: 'Boerderij Klaverzicht', text: 'Vers van het land: melk, kaas en groenten gaan rechtstreeks van de Klaverweiden naar de keukens van Zonnehaven.' },
-  { x: 3050, y: 4490, label: 'Zonnehaven', title: 'Zonnehaven', text: 'Bruisende badstad aan zee. Winkels, nachtclubs, restaurants en appartementen liggen rond de boulevards; het strand is om de hoek.' },
+  { x: 3050, y: 4438, label: 'Zonnehaven', title: 'Zonnehaven', text: 'Bruisende badstad aan zee. Winkels, nachtclubs, restaurants en appartementen liggen rond de boulevards; het strand is om de hoek.' },
   { x: 4550, y: 5010, label: 'Strandpromenade', title: 'Strandpromenade Zonnehaven', text: 'Langs de promenade loop je van de stad naar zee. Zoek een plekje op het strand of strijk neer bij een van de terrassen.' },
   { x: 1556, y: 6028, label: 'Groot Zuidwoud', title: 'Groot Zuidwoud', text: 'Een uitgestrekt bos met onverharde paden. Trek de natuur in en volg de bospaden naar de boswachtershut en de zuidkust.' }
 ];
@@ -582,6 +582,70 @@ cityApt(4260, 6010, 156, 106, 2);
 cityApt(4345, 6010, 162, 108, 5);
 cityApt(4436, 6010, 138, 98, 6);
 cityApt(4552, 6010, 116, 96, 0);
+
+// Zesde rij: buurtflats en kleine zaken langs de smalle lanen tussen de
+// boulevards. Zo krijgt elke laan een eigen gevelwand en oogt de stad voller.
+// Eerste laan (y = 4770): tussen de eerste en tweede boulevard.
+cityApt(3060, 4770, 148, 96, 2);
+cityApt(3178, 4770, 138, 90, 5);
+cityApt(3660, 4770, 160, 104, 4);
+cityApt(3752, 4770, 150, 98, 0);
+cityShop('zhKoffiebar', 'Café De Binnenplaats', 'cup', ['#ffd166', '#fff7ea'],
+  '#2f8a80', '#246c64', 3842, 4770, 142, 88, { blurb: 'Koffie en warme appeltaart in een rustig steegje achter de boulevard.' });
+cityApt(3932, 4770, 152, 96, 1);
+cityApt(4022, 4770, 156, 100, 3);
+cityApt(4112, 4770, 150, 104, 5);
+cityApt(4262, 4770, 150, 98, 2);
+cityApt(4352, 4770, 152, 102, 0);
+cityApt(4440, 4770, 136, 94, 6);
+cityApt(4552, 4770, 116, 96, 4);
+
+// Tweede laan (y = 5110): tussen de tweede en derde boulevard.
+cityApt(3060, 5110, 150, 98, 6);
+cityApt(3150, 5110, 150, 102, 2);
+cityShop('zhBoekhandel', 'Boekhandel Zeevonk', 'tag', ['#45b8bd', '#fff7ea'],
+  '#2f7d75', '#225d57', 3240, 5110, 146, 88, { blurb: 'Romans, reisgidsen en kinderboeken in een gezellige buurtwinkel.' });
+cityApt(3330, 5110, 150, 100, 1);
+cityApt(3418, 5110, 152, 104, 0);
+cityApt(3508, 5110, 140, 94, 3);
+cityApt(3685, 5110, 110, 90, 5);
+cityShop('zhBanket', 'Banketbakkerij Het Laantje', 'croissant', ['#ffd166', '#fff6e5'],
+  '#e58a3d', '#c56e28', 4090, 5110, 130, 86, { blurb: 'Klein banketbakkersatelier met taartjes, koekjes en kaneelbroodjes.' });
+cityApt(4262, 5110, 152, 98, 4);
+cityApt(4352, 5110, 150, 102, 6);
+cityApt(4440, 5110, 136, 94, 2);
+cityApt(4552, 5110, 116, 96, 0);
+
+// Derde, gebogen laan (y = 5450/5515): kronkelend langs de binnenblokken.
+cityApt(3060, 5450, 148, 94, 1);
+cityApt(3152, 5450, 128, 90, 5);
+cityApt(3435, 5515, 122, 88, 0);
+cityApt(3528, 5515, 112, 92, 3);
+cityApt(3685, 5515, 152, 100, 2);
+cityApt(3773, 5515, 150, 96, 4);
+cityApt(3861, 5515, 152, 102, 6);
+cityApt(4262, 5450, 152, 96, 3);
+cityShop('zhBoetiek2', 'Boetiek Het Steegje', 'flower', ['#f7b4c8', '#fff7ef'],
+  '#cf5d80', '#aa4665', 4352, 5450, 142, 88, { blurb: 'Handgemaakte sieraden, tassen en zomerjurken in hartje Zonnehaven.' });
+cityApt(4440, 5450, 136, 92, 1);
+cityApt(4552, 5450, 116, 94, 4);
+
+// Vierde laan (y = 5800): tussen de vierde en vijfde boulevard.
+cityApt(3060, 5800, 150, 98, 5);
+cityApt(3150, 5800, 152, 102, 0);
+cityApt(3240, 5800, 148, 96, 2);
+cityApt(3330, 5800, 150, 100, 4);
+cityShop('zhBloemen2', 'Bloemenstal De Zonnesteeg', 'flower', ['#f7b4c8', '#fff7ef'],
+  '#cf5d80', '#aa4665', 3418, 5800, 140, 86, { blurb: 'Verse boeketten en planten voor op het balkon of de vensterbank.' });
+cityApt(3508, 5800, 140, 94, 1);
+cityApt(3940, 5800, 120, 90, 4);
+cityShop('zhSpeelgoed3', 'Speelgoedwinkel De Blokkensteeg', 'toy', ['#ffd166', '#fff7ea'],
+  '#2f8f9a', '#226b75', 4050, 5800, 146, 88, { blurb: 'Houten blokken, poppen en bordspellen voor jonge speurneuzen.' });
+cityApt(4138, 5800, 120, 90, 5);
+cityApt(4262, 5800, 152, 100, 1);
+cityApt(4352, 5800, 150, 102, 3);
+cityApt(4440, 5800, 136, 94, 6);
+cityApt(4552, 5800, 116, 96, 0);
 
 /* --- Groot Zuidwoud: twee hutten in open plekken van het bos. --- */
 list.push({

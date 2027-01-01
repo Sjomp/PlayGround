@@ -2272,6 +2272,7 @@ function enterBuilding(b) {
     buildingId: b.id,
     building: b,
     level: 0,
+    floorDirection: 'up',
     interior: I,
     x: I.spawn.x, y: I.spawn.y,
     vx: 0, vy: 0,
@@ -2280,6 +2281,10 @@ function enterBuilding(b) {
     moving: false,
     returnPos: { x: G.hero.x, y: G.hero.y, angle: G.hero.angle }
   };
+  if (I.portal) {
+    I.portal.direction = 'up';
+    I.portal.label = I.portal.type === 'elevator' ? 'Lift naar boven' : 'Trap naar boven';
+  }
   G.hero.vx = G.hero.vy = 0;
   G.hero.moving = false;
   body.classList.add('inside');
@@ -2321,11 +2326,21 @@ function useFloorPortal() {
   const maxLevel = Math.max(0, Math.floor(Number(b.levels) || 2) - 1);
   if (maxLevel < 1) return;
   const currentLevel = Math.max(0, Math.floor(Number(s.level) || 0));
-  const nextLevel = currentLevel < maxLevel ? currentLevel + 1 : currentLevel - 1;
+  let direction = s.floorDirection === 'down' ? 'down' : 'up';
+  if (currentLevel <= 0) direction = 'up';
+  else if (currentLevel >= maxLevel) direction = 'down';
+  const nextLevel = currentLevel + (direction === 'down' ? -1 : 1);
   if (nextLevel === currentLevel) return;
   const I = getInteriorFor(b, nextLevel);
   s.level = nextLevel;
+  s.floorDirection = nextLevel >= maxLevel ? 'down' : (nextLevel <= 0 ? 'up' : direction);
   s.interior = I;
+  if (I.portal) {
+    I.portal.direction = s.floorDirection;
+    I.portal.label = I.portal.type === 'elevator'
+      ? `Lift naar ${s.floorDirection === 'up' ? 'boven' : 'beneden'}`
+      : `Trap naar ${s.floorDirection === 'up' ? 'boven' : 'beneden'}`;
+  }
   if (I.portalStand) {
     s.x = I.portalStand.x; s.y = I.portalStand.y;
   } else {
