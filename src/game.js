@@ -843,6 +843,7 @@ function saveGame() {
       savedAt: Date.now(),
       clock: G.clock,
       flags: { ...G.flags },
+      inTruck: !!G.inTruck,
       hero,
       activeTruckUid: G.truck.uid,
       trailerUid: G.trailer ? G.trailer.uid : null,
@@ -958,6 +959,11 @@ function loadGame() {
     G.hero.angle = Number.isFinite(hero.angle) ? hero.angle : 0;
     G.hero.vx = 0; G.hero.vy = 0; G.hero.moving = false;
   }
+  G.inTruck = data.inTruck === true && heroOk;
+  active.speed = 0;
+  active.braking = false;
+  active.throttle = 0;
+  resetTouchDrive();
   if (Number.isFinite(data.clock) && data.clock >= 0) G.clock = data.clock;
   if (data.flags && typeof data.flags === 'object') {
     G.flags.enteredTruck = !!data.flags.enteredTruck;
@@ -2165,7 +2171,12 @@ function startGame() {
   audio.sfx('start');
   G.state = 'playing';
   body.classList.add('playing');
+  body.classList.toggle('driving', G.inTruck);
   $('btn-start').blur();
+  if (G.inTruck) {
+    refreshEngineProfile();
+    audio.setEngineState(0.12, 0.2, true);
+  }
   G.camTarget.zoom = basePlayZoom();
   G.cam.zoom = Math.min(G.cam.zoom, basePlayZoom());
   updateZone(true);
