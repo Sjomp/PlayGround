@@ -16,3 +16,12 @@
 - 👤 [Explore the creator's projects](https://go.ondev.store/Sjomp).
 - 🌍 [Create with OMGithub](https://go.ondev.store/).
 <!-- omgithub:readme:end -->
+
+## Ontwikkelen
+
+- Preview: `bash start.sh` (poort 3000)
+- Gewijzigde bestanden naar `dist/`: `tools/dev/sync-preview.sh [bestand]`
+- Snelle statische controle: `tools/dev/check.sh` (met `--release` ook PortMaster-assets)
+- Handheld/controller-smoke: `node tools/dev/check-handheld.mjs`
+- Codekaart: `tools/dev/code-map.sh` en `docs/CODE_MAP.md`
+- PortMaster-release publiceren: `tools/portmaster/publish-release.sh`
