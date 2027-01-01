@@ -310,6 +310,7 @@ const G = {
 };
 
 let isTouchLayout = false;
+let isHandheldLayout = false;
 
 /* ------------------------------------------------------------------ */
 /*  Input                                                              */
@@ -320,10 +321,34 @@ const joy = { active: false, pointerId: null, x: 0, y: 0, cx: 0, cy: 0, radius: 
 const touchDrive = { left: false, right: false, gas: false, brake: false };
 const touchDrivePointers = { left: null, right: null, gas: null, brake: null };
 
+const padState = {
+  connected: false,
+  id: '',
+  buttons: [],
+  prevButtons: [],
+  stick: { x: 0, y: 0 },
+  dpad: { x: 0, y: 0 },
+  move: { x: 0, y: 0 },
+  drive: { throttle: 0, steer: 0 },
+  navHeld: null
+};
+let padFocusEl = null;
+
 function resetTouchDrive() {
   touchDrive.left = touchDrive.right = touchDrive.gas = touchDrive.brake = false;
   for (const key of Object.keys(touchDrivePointers)) touchDrivePointers[key] = null;
   document.querySelectorAll('.drive-btn.pressed').forEach((el) => el.classList.remove('pressed'));
+}
+
+function resetPadInputs() {
+  padState.stick.x = padState.stick.y = 0;
+  padState.dpad.x = padState.dpad.y = 0;
+  padState.move.x = padState.move.y = 0;
+  padState.drive.throttle = padState.drive.steer = 0;
+  padState.navHeld = null;
+  // Onthoud de huidige knoppen zodat vasthouden na sluiten van een venster
+  // niet meteen een actie in het volgende venster start.
+  padState.prevButtons = padState.buttons.slice();
 }
 
 function detectTouch() {
@@ -332,8 +357,293 @@ function detectTouch() {
   const params = new URLSearchParams(location.search);
   const forceTouch = params.get('touch') === '1';
   const forceKey = params.get('touch') === '0';
-  isTouchLayout = forceTouch || (!forceKey && (coarse || (noHover && window.innerWidth <= 1024) || window.innerWidth <= 900));
+  const forceHandheld = params.get('handheld') === '1';
+  const shortLandscape = window.innerWidth <= 720 && window.innerHeight <= 540 && window.innerWidth > window.innerHeight;
+  // De RG35XX SP (640×480) en vergelijkbare handhelds hebben fysieke knoppen.
+  // Toon daar geen virtuele touch-knoppen, maar de compacte handheld-layout.
+  isHandheldLayout = forceHandheld || (params.get('handheld') !== '0' && shortLandscape && !forceTouch);
+  isTouchLayout = forceTouch || (!isHandheldLayout && !forceKey && (coarse || (noHover && window.innerWidth <= 1024) || window.innerWidth <= 900));
   body.classList.toggle('touch-ui', isTouchLayout);
+  body.classList.toggle('handheld-ui', isHandheldLayout);
+}
+
+/* ---- Controller / gamepad (Gamepad API, standard mapping) ---- */
+
+function activePadContainer() {
+  if (G.modalOpen) return $(G.modalOpen);
+  if (G.state === 'title') return $('title-overlay');
+  return null;
+}
+
+function padElementVisible(el) {
+  if (!el || !el.isConnected || el.disabled) return false;
+  if (el.closest('.hidden')) return false;
+  const r = el.getBoundingClientRect();
+  if (r.width < 2 || r.height < 2) return false;
+  const cs = window.getComputedStyle(el);
+  return cs.display !== 'none' && cs.visibility !== 'hidden';
+}
+
+function padFocusables(container) {
+  if (!container) return [];
+  const selector = 'button:not([disabled]):not([tabindex="-1"]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  return Array.from(container.querySelectorAll(selector)).filter(padElementVisible);
+}
+
+function defaultPadFocus(container) {
+  if (!container) return null;
+  const pick = (sel) => {
+    const el = container.querySelector(sel);
+    return el && padElementVisible(el) && !el.disabled ? el : null;
+  };
+  if (!G.modalOpen) return pick('#btn-start');
+  switch (G.modalOpen) {
+    case 'modal-help': return pick('.modal-ok') || pick('.modal-close');
+    case 'modal-options': return pick('.gps-choice[aria-checked="true"]') || pick('.gps-choice') || pick('.modal-ok');
+    case 'modal-routes': return pick('.routes-active button:not([disabled])') || pick('.rc-take:not([disabled])') || pick('.modal-close');
+    case 'modal-vehicles': return pick('.v-card.selected') || pick('.v-tab[aria-selected="true"]') || pick('.modal-close');
+    case 'modal-map': return pick('#map-center') || pick('.modal-close');
+    case 'modal-confirm': return pick('#confirm-cancel') || pick('button');
+    default: return pick('.modal-ok') || pick('.modal-close') || padFocusables(container)[0] || null;
+  }
+}
+
+function setPadFocus(el, scroll = false) {
+  if (padFocusEl && padFocusEl !== el) padFocusEl.classList.remove('pad-focus');
+  if (!el || !padElementVisible(el)) {
+    padFocusEl = null;
+    return;
+  }
+  padFocusEl = el;
+  el.classList.add('pad-focus');
+  try { el.focus({ preventScroll: true }); } catch (err) { try { el.focus(); } catch (e2) { /* ignore */ } }
+  if (scroll) {
+    try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (err) { /* ignore */ }
+  }
+}
+
+function syncPadFocus(force = false) {
+  const container = activePadContainer();
+  if (!container) { setPadFocus(null); return; }
+  if (!force && padFocusEl && container.contains(padFocusEl) && padElementVisible(padFocusEl)) return;
+  const target = defaultPadFocus(container) || padFocusables(container)[0] || null;
+  setPadFocus(target, true);
+}
+
+const PAD_FOCUS_ATTRS = ['data-vtab', 'data-vfilter', 'data-vselect-model', 'data-vselect-owned', 'data-vcolor', 'data-vpaintjob', 'data-vrims', 'data-vexhaust', 'data-vacc', 'data-gps', 'data-take'];
+
+function capturePadFocus(el) {
+  if (!el) return null;
+  for (const attr of PAD_FOCUS_ATTRS) {
+    if (el.hasAttribute(attr)) return { attr, value: el.getAttribute(attr) };
+  }
+  if (el.id) return { id: el.id };
+  return null;
+}
+
+function findPadFocusMatch(container, info) {
+  if (!container || !info) return null;
+  if (info.id) {
+    const el = container.querySelector('#' + info.id);
+    return el && padElementVisible(el) ? el : null;
+  }
+  const list = Array.from(container.querySelectorAll('[' + info.attr + ']'));
+  return list.find((el) => el.getAttribute(info.attr) === info.value && padElementVisible(el)) || null;
+}
+
+function movePadFocus(nx, ny) {
+  const container = activePadContainer();
+  if (!container) return;
+  const list = padFocusables(container);
+  if (!list.length) return;
+  if (!padFocusEl || !list.includes(padFocusEl)) {
+    setPadFocus(defaultPadFocus(container) || list[0], true);
+    return;
+  }
+  const cr = padFocusEl.getBoundingClientRect();
+  const cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
+  let best = null, bestScore = Infinity;
+  for (const el of list) {
+    if (el === padFocusEl) continue;
+    const r = el.getBoundingClientRect();
+    const ex = r.left + r.width / 2, ey = r.top + r.height / 2;
+    const vx = ex - cx, vy = ey - cy;
+    const primary = nx ? vx * nx : vy * ny;
+    if (primary <= 2) continue;
+    const ortho = nx ? Math.abs(vy) : Math.abs(vx);
+    // Naastliggende knoppen in dezelfde rij/kolom krijgen voorrang.
+    let score = primary + ortho * 2.35;
+    if (nx && Math.abs(vy) < Math.min(cr.height, r.height) * 0.55) score -= 8;
+    if (ny && Math.abs(vx) < Math.min(cr.width, r.width) * 0.55) score -= 8;
+    if (score < bestScore) { bestScore = score; best = el; }
+  }
+  if (!best) {
+    best = (ny > 0 || nx > 0) ? list[0] : list[list.length - 1];
+  }
+  if (best) setPadFocus(best, true);
+}
+
+function activatePadFocus() {
+  const container = activePadContainer();
+  if (!container) return;
+  syncPadFocus(false);
+  if (!padFocusEl || !padElementVisible(padFocusEl)) return;
+  const el = padFocusEl;
+  const info = capturePadFocus(el);
+  const modalBefore = G.modalOpen;
+  el.click();
+  if (G.modalOpen !== modalBefore) {
+    padState.navHeld = null;
+    syncPadFocus(true);
+    return;
+  }
+  if (!el.isConnected || !padElementVisible(el)) {
+    const nextContainer = activePadContainer();
+    const match = findPadFocusMatch(nextContainer, info);
+    setPadFocus(match || defaultPadFocus(nextContainer), true);
+  }
+}
+
+function closeCurrentModal() {
+  const id = G.modalOpen;
+  if (!id) return;
+  if (id === 'modal-help') closeHelp();
+  else if (id === 'modal-options') closeOptions();
+  else if (id === 'modal-routes') closeRoutes();
+  else if (id === 'modal-vehicles') closeVehiclesModal();
+  else if (id === 'modal-map') closeMap();
+  else if (id === 'modal-confirm') cancelResetSavedGame();
+}
+
+function padAxisValue(v) {
+  const a = Math.abs(v || 0);
+  if (a < 0.22) return 0;
+  return Math.sign(v) * Math.min(1, (a - 0.22) / 0.78);
+}
+
+function readGamepadButtons(gp) {
+  const out = new Array(16).fill(false);
+  if (!gp || !gp.buttons) return out;
+  for (let i = 0; i < 16; i++) {
+    const b = gp.buttons[i];
+    if (typeof b === 'number') out[i] = b > 0.5;
+    else if (b) out[i] = !!(b.pressed || b.value > 0.5);
+  }
+  return out;
+}
+
+function pollGamepad(dt) {
+  let gp = null;
+  if (navigator.getGamepads) {
+    let pads = [];
+    try { pads = navigator.getGamepads() || []; } catch (err) { pads = []; }
+    for (const p of pads) {
+      if (p && p.connected !== false) { gp = p; break; }
+    }
+  }
+  if (!gp) {
+    if (padState.connected) {
+      padState.connected = false;
+      padState.buttons = [];
+      padState.prevButtons = [];
+      padState.stick.x = padState.stick.y = 0;
+      padState.dpad.x = padState.dpad.y = 0;
+      padState.move.x = padState.move.y = 0;
+      padState.drive.throttle = padState.drive.steer = 0;
+      padState.navHeld = null;
+    }
+    return;
+  }
+  padState.connected = true;
+  padState.id = gp.id || 'gamepad';
+  const cur = readGamepadButtons(gp);
+  const prev = padState.prevButtons;
+  const just = (i) => !!cur[i] && !prev[i];
+  const axes = gp.axes || [];
+  const ax = Number(axes[0]) || 0;
+  const ay = Number(axes[1]) || 0;
+
+  const dpadX = (cur[15] ? 1 : 0) - (cur[14] ? 1 : 0);
+  const dpadY = (cur[13] ? 1 : 0) - (cur[12] ? 1 : 0);
+  const sx = padAxisValue(ax), sy = padAxisValue(ay);
+  padState.stick.x = sx;
+  padState.stick.y = sy;
+  padState.dpad.x = dpadX;
+  padState.dpad.y = dpadY;
+  padState.move.x = clamp(sx + dpadX, -1, 1);
+  padState.move.y = clamp(sy + dpadY, -1, 1);
+
+  const gas = Math.max(cur[7] ? 1 : 0, dpadY < 0 ? 1 : 0, Math.max(0, -sy));
+  const brake = Math.max(cur[6] ? 1 : 0, dpadY > 0 ? 1 : 0, Math.max(0, sy));
+  padState.drive.throttle = clamp(gas - brake, -1, 1);
+  padState.drive.steer = clamp(sx + dpadX, -1, 1);
+
+  if (G.state === 'title') {
+    if (just(0) || just(9)) startGame();
+    else syncPadFocus(false);
+  } else if (G.dialogue) {
+    if (just(0)) advanceDialogue();
+    else if (just(1)) closeDialogue();
+  } else if (G.state === 'playing' && G.modalOpen) {
+    const modal = G.modalOpen;
+    if (just(0)) {
+      activatePadFocus();
+    } else if (just(1) || just(9)) {
+      closeCurrentModal();
+    } else if (modal === 'modal-map' && just(6)) {
+      zoomMap(1 / 1.35);
+    } else if (modal === 'modal-map' && just(7)) {
+      zoomMap(1.35);
+    }
+    if (G.modalOpen) {
+      syncPadFocus(false);
+      // De linkerstick bedient de kaart (schuiven) en showroom (draaien);
+      // de D-pad blijft door de knoppen navigeren.
+      if (G.modalOpen === 'modal-map') {
+        if (Math.abs(sx) > 0.05 || Math.abs(sy) > 0.05) {
+          const m = clampMapView();
+          const speed = 480 * dt / Math.max(0.0001, m.scale);
+          mapState.cx += sx * speed;
+          mapState.cy += sy * speed;
+          clampMapView();
+          drawBigMap();
+        }
+      } else if (G.modalOpen === 'modal-vehicles') {
+        if (Math.abs(sx) > 0.05) G.vehicleModal.yaw += sx * dt * 2.4;
+      }
+      let nx = dpadX, ny = dpadY;
+      if (G.modalOpen !== 'modal-map' && G.modalOpen !== 'modal-vehicles') {
+        if (!nx && Math.abs(ax) > 0.55) nx = Math.sign(ax);
+        if (!ny && Math.abs(ay) > 0.55) ny = Math.sign(ay);
+      }
+      if (nx || ny) {
+        if (nx && ny) {
+          if (Math.abs(nx) >= Math.abs(ny)) ny = 0; else nx = 0;
+        }
+        const now = performance.now();
+        const held = padState.navHeld;
+        if (!held || held.x !== nx || held.y !== ny) {
+          padState.navHeld = { x: nx, y: ny, next: now + 360 };
+          movePadFocus(nx, ny);
+        } else if (now >= held.next) {
+          held.next = now + 135;
+          movePadFocus(nx, ny);
+        }
+      } else {
+        padState.navHeld = null;
+      }
+    }
+  } else if (G.state === 'playing') {
+    if (just(0)) doAction();
+    if (just(2)) horn();
+    if (just(3)) toggleRoutes();
+    if (just(4) || just(8)) toggleMap();
+    if (just(5)) toggleTrailerHitch();
+    if (just(9)) toggleOptions();
+  }
+
+  padState.buttons = cur;
+  padState.prevButtons = cur.slice();
 }
 
 /* ------------------------------------------------------------------ */
@@ -691,6 +1001,7 @@ function openDialogue(name, role, pages, initial) {
   $('dlg-initial').textContent = (initial || name[0] || '?').toUpperCase();
   $('dlg-text').textContent = pages[0];
   $('dlg-count').textContent = `1 / ${pages.length}`;
+  $('dlg-more').textContent = (isHandheldLayout || padState.connected) ? 'A om verder te gaan · B sluit' : 'Klik of tik om verder te gaan';
   $('dlg-more').style.visibility = pages.length > 1 ? 'visible' : 'hidden';
   $('dialogue').classList.remove('hidden');
   body.classList.add('dialogue-open');
@@ -729,6 +1040,10 @@ function openModal(id) {
   body.classList.add('modal-open');
   const el = $(id);
   if (el) el.classList.remove('hidden');
+  if (padState.connected || isHandheldLayout) {
+    padState.navHeld = null;
+    syncPadFocus(true);
+  }
 }
 
 function closeModal(id) {
@@ -738,6 +1053,8 @@ function closeModal(id) {
   G.modalOpen = null;
   body.classList.remove('modal-open');
   clearInputs();
+  setPadFocus(null);
+  padState.navHeld = null;
 }
 
 function closeHelp() {
@@ -990,10 +1307,33 @@ function loadGame() {
 }
 
 function resetSavedGame() {
-  if (!window.confirm('Nieuw spel starten? Je opgeslagen geld, voertuigen en ritten worden gewist.')) return;
+  if (G.state !== 'playing' || G.modalOpen === 'modal-confirm') return;
+  if (G.dialogue) closeDialogue();
+  if (G.modalOpen === 'modal-options') {
+    closeModal('modal-options');
+    audio.sfx('click');
+  }
+  if (G.modalOpen) return;
+  openModal('modal-confirm');
+  audio.sfx('click');
+  audio.setEngine(0, false);
+  updateContextUI(true);
+}
+
+function cancelResetSavedGame() {
+  if (G.modalOpen !== 'modal-confirm') return;
+  closeModal('modal-confirm');
+  audio.sfx('click');
+  updateContextUI(true);
+}
+
+function confirmResetSavedGame() {
+  if (G.modalOpen !== 'modal-confirm') return;
+  closeModal('modal-confirm');
   saveDisabled = true;
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
   try { localStorage.removeItem(SAVE_STORAGE_KEY); } catch (err) { /* niets op te slaan */ }
+  audio.sfx('click');
   location.reload();
 }
 
@@ -2172,6 +2512,7 @@ function startGame() {
   G.state = 'playing';
   body.classList.add('playing');
   body.classList.toggle('driving', G.inTruck);
+  setPadFocus(null);
   $('btn-start').blur();
   if (G.inTruck) {
     refreshEngineProfile();
@@ -2904,16 +3245,17 @@ function updateContextUI(force) {
   const hint = $('context-hint'), keyEl = $('context-key'), textEl = $('context-text');
   const labelEl = $('btn-action-label'), subEl = $('btn-action-sub');
   const hc = G.hudCache;
+  const usePad = isHandheldLayout || padState.connected;
   let key = '', text = '', label = 'Actie', sub = '', off = !c;
   if (G.dialogue) {
-    key = ''; text = ''; label = 'Verder'; sub = isTouchLayout ? 'Praten' : 'E'; off = true;
+    key = ''; text = ''; label = 'Verder'; sub = usePad ? 'A' : (isTouchLayout ? 'Praten' : 'E'); off = true;
   } else if (c) {
-    key = isTouchLayout ? 'A' : 'E';
+    key = (isTouchLayout || usePad) ? 'A' : 'E';
     text = c.text;
     label = c.label;
-    sub = isTouchLayout ? c.sub : 'E';
+    sub = isTouchLayout ? c.sub : (usePad ? 'A' : 'E');
   } else {
-    sub = isTouchLayout ? '' : 'E';
+    sub = isTouchLayout ? '' : (usePad ? 'A' : 'E');
   }
   if (force || hc.ctxKey !== key) { hc.ctxKey = key; keyEl.textContent = key || 'E'; }
   if (force || hc.ctxText !== text) { hc.ctxText = text; textEl.textContent = text; }
@@ -4559,6 +4901,7 @@ function updatePartHist() {
 }
 
 function update(dt) {
+  pollGamepad(dt);
   G.animTime += dt;
   if (ready && G.state === 'playing') {
     G.saveAccum = (G.saveAccum || 0) + dt;
@@ -4593,8 +4936,8 @@ function update(dt) {
         if (keys.right) ix += 1;
         if (keys.up) iy -= 1;
         if (keys.down) iy += 1;
-        ix += joy.x;
-        iy += joy.y;
+        ix += joy.x + padState.move.x;
+        iy += joy.y + padState.move.y;
         const m2 = Math.hypot(ix, iy);
         if (m2 > 1) { ix /= m2; iy /= m2; }
       }
@@ -4618,8 +4961,10 @@ function update(dt) {
       const tBrake = inputAllowed && touchDrive.brake ? 1 : 0;
       const tLeft = inputAllowed && touchDrive.left ? 1 : 0;
       const tRight = inputAllowed && touchDrive.right ? 1 : 0;
-      const throttle = clamp((kUp - kDown) + (tGas - tBrake), -1, 1);
-      const steer = clamp((kRight - kLeft) + (tRight - tLeft), -1, 1);
+      const pThrottle = inputAllowed ? padState.drive.throttle : 0;
+      const pSteer = inputAllowed ? padState.drive.steer : 0;
+      const throttle = clamp((kUp - kDown) + (tGas - tBrake) + pThrottle, -1, 1);
+      const steer = clamp((kRight - kLeft) + (tRight - tLeft) + pSteer, -1, 1);
       truckThrottle = throttle;
       updateTruck(dt, throttle, steer);
       checkTrafficCollision(dt);
@@ -4633,8 +4978,8 @@ function update(dt) {
         if (keys.right) ix += 1;
         if (keys.up) iy -= 1;
         if (keys.down) iy += 1;
-        ix += joy.x;
-        iy += joy.y;
+        ix += joy.x + padState.move.x;
+        iy += joy.y + padState.move.y;
         const m2 = Math.hypot(ix, iy);
         if (m2 > 1) { ix /= m2; iy /= m2; }
       }
@@ -4678,6 +5023,7 @@ function clearInputs() {
   keys.up = keys.down = keys.left = keys.right = false;
   joyResetFn();
   resetTouchDrive();
+  resetPadInputs();
   if (G.inTruck) audio.setEngine(0, false);
 }
 
@@ -4717,6 +5063,7 @@ function onKeyDown(e) {
     else if (G.modalOpen === 'modal-routes') closeRoutes();
     else if (G.modalOpen === 'modal-options') closeOptions();
     else if (G.modalOpen === 'modal-vehicles') closeVehiclesModal();
+    else if (G.modalOpen === 'modal-confirm') cancelResetSavedGame();
     else if (G.dialogue) closeDialogue();
     return;
   }
@@ -4754,6 +5101,8 @@ function bindUI() {
   $('opt-help').addEventListener('click', toggleHelp);
   $('opt-time').addEventListener('click', advanceClock);
   $('opt-reset').addEventListener('click', resetSavedGame);
+  $('confirm-cancel').addEventListener('click', cancelResetSavedGame);
+  $('confirm-ok').addEventListener('click', confirmResetSavedGame);
   $('minimap-wrap').addEventListener('click', toggleMap);
   $('btn-routes').addEventListener('click', toggleRoutes);
   $('rh-open-board').addEventListener('click', openRoutes);
@@ -4794,6 +5143,9 @@ function bindUI() {
   $('modal-routes').addEventListener('click', (e) => {
     if (e.target === $('modal-routes')) closeRoutes();
   });
+  $('modal-confirm').addEventListener('click', (e) => {
+    if (e.target === $('modal-confirm')) cancelResetSavedGame();
+  });
   $('map-zoom-in').addEventListener('click', () => { zoomMap(1.35); audio.sfx('click'); });
   $('map-zoom-out').addEventListener('click', () => { zoomMap(1 / 1.35); audio.sfx('click'); });
   $('map-center').addEventListener('click', () => {
@@ -4813,6 +5165,17 @@ function bindUI() {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', clearInputs);
+  const onPadChange = () => {
+    pollGamepad(0);
+    updateContextUI(true);
+    if (G.dialogue) {
+      $('dlg-more').textContent = (isHandheldLayout || padState.connected) ? 'A om verder te gaan · B sluit' : 'Klik of tik om verder te gaan';
+    }
+    if (padState.connected) syncPadFocus(true);
+    else setPadFocus(null);
+  };
+  window.addEventListener('gamepadconnected', onPadChange);
+  window.addEventListener('gamepaddisconnected', onPadChange);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return;
     clearInputs();
