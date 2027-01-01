@@ -63,6 +63,7 @@ const ROLE_SETS = {
   boutique: [['Boetiekhouder', 'Verkoopster', 'Stylist'], ['Klant', 'Modefan', 'Bezoeker', 'Vriendin']],
   office: [['Havenmeester', 'Kantoormedewerker', 'Administrateur'], ['Schipper', 'Bezoeker', 'Visser', 'Koerier']],
   beach: [['Paviljoenhouder', 'Barman', 'Serveerster', 'Strandtenthouder'], ['Strandgast', 'Vakantieganger', 'Wandelgast', 'Stamgast']],
+  hotel: [['Receptionist', 'Hotelmanager', 'Conciërge', 'Portier'], ['Hotelgast', 'Gast', 'Reiziger', 'Bezoeker']],
   shop: [['Winkelier', 'Eigenaar', 'Medewerker', 'Verkoopster'], ['Klant', 'Bezoeker', 'Vaste klant', 'Buurtbewoner']],
   townhall: [['Ambtenaar', 'Gemeentesecretaris', 'Wethouder', 'Baliechef'], ['Bezoeker', 'Inwoner', 'Ondernemer', 'Bruidspaar']],
   barn: [['Boer', 'Boerin', 'Stalknecht', 'Stalmeisje'], ['Knecht', 'Veearts', 'Helper', 'Bezoeker']],
@@ -225,6 +226,44 @@ const THEMES = {
   }
 };
 
+/* Verdiepingsgebonden thema's voor appartementsgebouwen en het hotel. */
+const APARTMENT_GROUND_CFG = {
+  label: 'Entreehal', floor: 'tiles', floorA: '#d9cdb8', floorB: '#c2b39a', roles: 'house', homeLike: false,
+  lines: [
+    'Dit is de gedeelde entreehal van {name}; de trap of lift zit links in de muur.',
+    'Vanuit deze hal kom je op alle verdiepingen van {name}.',
+    'De brievenbussen en kapstok staan hier beneden in de hal van {zone}.',
+    'Neem de trap of de lift naar boven; daar liggen de woonkamers.'
+  ]
+};
+const APARTMENT_FLOOR_CFG = {
+  label: 'Woonverdieping', floor: 'planks', floorA: '#c99a63', floorB: '#b78752', roles: 'house', homeLike: true,
+  lines: [
+    'Dit is een woonverdieping van {name}; de trap of lift komt uit op de overloop.',
+    'Boven woont het heerlijk rustig met uitzicht over {zone}.',
+    'De woonkamer en keuken liggen aan de raamkant, de slaapkamer rechts.',
+    'Alles is hier netjes ingericht; kijk gerust even rond.'
+  ]
+};
+const HOTEL_LOBBY_CFG = {
+  label: 'Hotellobby', floor: 'checker', floorA: '#e9ddc6', floorB: '#c8b391', roles: 'hotel', homeLike: false,
+  lines: [
+    'Welkom in de lobby van {name}! De receptie staat voor je klaar.',
+    'Vanuit de lobby neem je de lift naar de hotelkamers op de bovenste verdiepingen.',
+    'Gasten van {name} melden zich hier in de lobby van {zone} aan.',
+    'Laat gerust je bagage even staan; de kamers zijn zo klaar.'
+  ]
+};
+const HOTEL_ROOM_CFG = {
+  label: 'Hotelkamer', floor: 'planks', floorA: '#c99a63', floorB: '#b78752', roles: 'hotel', homeLike: false,
+  lines: [
+    'Dit is een hotelkamer van {name}, met uitzicht over {zone}.',
+    'De lift komt uit op de gang; vanaf hier stap je zo je kamer binnen.',
+    'Het bed staat aan de raamkant en de kledingkast rechts bij de muur.',
+    'Een verblijf in {name} voelt als thuiskomen aan zee.'
+  ]
+};
+
 const SHOP_NAMES = {
   bakery: /bakker|bolletje/,
   cafe: /caf|branding|heuvelkling|zoete appel|bollenkroon/,
@@ -338,7 +377,7 @@ function fillTemplate(text, vars) {
 }
 
 function makeNpcs(I, b, themeCfg, theme, zoneName, rng, spots) {
-  const homeLike = ['home', 'cottage', 'villa', 'farmhouse'].includes(theme);
+  const homeLike = themeCfg.homeLike ?? ['home', 'cottage', 'villa', 'farmhouse'].includes(theme);
   const roles = ROLE_SETS[themeCfg.roles] || ROLE_SETS.shop;
   const names = shuffle(rng, FIRST_NAMES);
   const count = spots.length;
@@ -387,7 +426,17 @@ function buildInterior(b, opts = {}) {
   const floor = Math.max(0, Math.floor(opts.floor || 0));
   const rng = mulberry32(hashStr(`${b.id}|${b.name}|interior-v1${floor ? `|floor${floor}` : ''}`));
   const theme = themeFor(b);
-  const cfg = THEMES[theme] || THEMES.home;
+  const baseCfg = THEMES[theme] || THEMES.home;
+  const levelCount = Math.max(1, Math.floor(Number(b.levels) || 1));
+  const maxFloor = Math.max(0, levelCount - 1);
+  const isHotel = b.id === 'zhHotel';
+  const multiLevelHouse = b.kind === 'house' && levelCount > 1;
+  const cfg = multiLevelHouse
+    ? (isHotel
+        ? (floor === 0 ? HOTEL_LOBBY_CFG : HOTEL_ROOM_CFG)
+        : (floor === 0 ? APARTMENT_GROUND_CFG : APARTMENT_FLOOR_CFG))
+    : baseCfg;
+  const npcTheme = isHotel ? 'hotel' : (multiLevelHouse ? 'home' : theme);
   const W = clamp(Math.round(360 + b.w * 1.2), 460, 660);
   const H = clamp(Math.round(240 + b.h * 1.0), 310, 410);
   const wall = shade(b.wall || '#f3e7d0', -0.08);
@@ -401,22 +450,22 @@ function buildInterior(b, opts = {}) {
   const items = [];
   const solids = [];
   const rugs = [];
-  const levelCount = Math.max(1, Math.floor(Number(b.levels) || 1));
-  const maxFloor = Math.max(0, levelCount - 1);
   const hasVerticalAccess = maxFloor > 0 && (floor > 0 || b.elevator || b.stairs || levelCount > 1);
   const portalType = hasVerticalAccess ? (b.elevator ? 'elevator' : 'stairs') : null;
   const portalDirection = floor < maxFloor ? 'up' : 'down';
+  // De lift/trap zit tegen de linkerzijwand, zoals een echt trappenhuis.
   const portal = portalType ? {
     type: portalType,
-    x: WALL + 46, y: H - WALL - 40, w: 56, h: 44,
+    x: WALL + 30, y: H - WALL - 96, w: 58, h: 46,
     direction: portalDirection,
     floor,
     label: portalType === 'elevator'
       ? (portalDirection === 'up' ? 'Lift naar boven' : 'Lift naar beneden')
       : (portalDirection === 'up' ? 'Trap naar boven' : 'Trap naar beneden')
   } : null;
+  const portalStand = portal ? { x: portal.x + portal.w / 2 + 24, y: portal.y } : null;
   const portalZone = portal ? {
-    x0: WALL + 4, x1: portal.x + portal.w / 2 + 46,
+    x0: WALL + 4, x1: Math.max(portal.x + portal.w / 2 + 40, W / 2 - 64),
     y0: portal.y - portal.h / 2 - 16, y1: H - WALL - 4
   } : null;
   const I = {
@@ -519,19 +568,26 @@ function buildInterior(b, opts = {}) {
     });
   }
 
-  const layoutTheme = LAYOUTS[theme] || LAYOUTS.home;
-  layoutTheme({ I, b, rng, W, H, addOn, addFree, addRug, addSolid });
-
   if (portal) {
     items.push(portal);
     solids.push({ x: portal.x, y: portal.y, w: portal.w, h: portal.h });
     I.portal = portal;
-    I.portalStand = { x: portal.x + portal.w / 2 + 22, y: portal.y };
+    I.portalStand = portalStand;
   }
+
+  let layoutTheme;
+  if (multiLevelHouse) {
+    layoutTheme = isHotel
+      ? (floor === 0 ? LAYOUTS.hotelLobby : LAYOUTS.hotelRoom)
+      : (floor === 0 ? LAYOUTS.apartmentGround : LAYOUTS.apartment);
+  } else {
+    layoutTheme = LAYOUTS[theme] || LAYOUTS.home;
+  }
+  layoutTheme({ I, b, rng, W, H, addOn, addFree, addRug, addSolid });
 
   // Rooster met vrije, bereikbare plekken voor de personages.
   const spots = pickNpcSpots(I, rng, theme === 'townhall' ? 3 : 2);
-  I.npcs = makeNpcs(I, b, cfg, theme, zoneName, rng, spots);
+  I.npcs = makeNpcs(I, b, cfg, npcTheme, zoneName, rng, spots);
   return I;
 }
 
@@ -640,6 +696,53 @@ const LAYOUTS = {
     if (rng() < 0.55) addFree('toyBox', W / 2 + 90, H - WALL - 32, 38, 28, { color: pick(rng, ['#d96b5a', '#3f8f8c', '#d9a441']) });
     if (rng() < 0.65) addFree('floorLamp', cx + (flip ? 86 : -86), H * 0.46, 24, 24, { color: I.accent });
     if (rng() < 0.5) addFree('cabinet', W * (flip ? 0.17 : 0.83), H * 0.72, 54, 32, { color: I.wood });
+  },
+
+  apartmentGround({ I, rng, W, H, addOn, addFree, addRug }) {
+    addRug(W * 0.56, H * 0.58, Math.min(150, W * 0.30), Math.min(190, H * 0.42), 'rounded', pick(rng, RUGS), 'runner');
+    addOn('top', 0.26, 'cabinet', 90, 36, { color: I.wood });
+    addOn('top', 0.56, 'plant', 34, 34, { green: pick(rng, PLANTS) });
+    addOn('top', 0.80, 'bench', 72, 28, { color: '#8a5b3a' });
+    addOn('right', 0.42, 'cabinet', 34, 82, { color: I.wood });
+    addFree('armchair', W * 0.76, H * 0.68, 44, 38, { color: pick(rng, SOFA_COLORS) });
+    addFree('plant', W - WALL - 30, H - WALL - 34, 28, 28, { green: pick(rng, PLANTS) });
+    addFree('coatRack', W * 0.64, H * 0.46, 24, 24, {});
+    addFree('fileStack', W * 0.42, H * 0.56, 26, 26, {});
+  },
+
+  apartment({ I, rng, W, H, addOn, addFree, addRug }) {
+    addRug(W * 0.62, H * 0.60, Math.min(216, W * 0.40), 112, rng() < 0.5 ? 'rounded' : 'oval');
+    addOn('top', 0.78, 'counter', 132, 44, { kind: 'kitchen' });
+    addOn('top', 0.18, 'sofa', 102, 42, { color: pick(rng, SOFA_COLORS) });
+    addOn('right', 0.46, 'bed', 88, 108, { blanket: pick(rng, BLANKETS) });
+    addFree('diningTable', W * 0.50, H * 0.40, 88, 62, { chairs: 4 });
+    addFree('coffeeTable', W * 0.54, H * 0.64, 64, 38, { color: I.wood });
+    addOn('right', 0.82, 'wardrobe', 76, 32, { color: pick(rng, ['#8a5b3a', '#a8744a', '#6f7f8f']) });
+    addFree('armchair', W * 0.68, H * 0.78, 44, 38, { color: pick(rng, SOFA_COLORS) });
+    addFree('floorLamp', W * 0.36, H * 0.44, 24, 24, { color: I.accent });
+    addOn('left', 0.20, 'plant', 28, 28, { green: pick(rng, PLANTS) });
+  },
+
+  hotelLobby({ I, rng, W, H, addOn, addFree, addRug }) {
+    addRug(W * 0.60, H * 0.60, Math.min(230, W * 0.42), 100, 'rounded', pick(rng, RUGS), 'runner');
+    addOn('top', 0.72, 'counter', 164, 46, { kind: 'register' });
+    addOn('top', 0.20, 'bench', 76, 28, { color: '#8a5b3a' });
+    addOn('right', 0.48, 'sofa', 110, 42, { color: pick(rng, SOFA_COLORS) });
+    addFree('coffeeTable', W * 0.58, H * 0.62, 64, 38, { color: I.wood });
+    addOn('bottom', 0.90, 'cabinet', 72, 32, { color: I.wood });
+    addFree('plant', W * 0.38, WALL + 42, 28, 28, { green: pick(rng, PLANTS) });
+    addFree('plant', W - WALL - 30, H - WALL - 34, 28, 28, { green: pick(rng, PLANTS) });
+  },
+
+  hotelRoom({ I, rng, W, H, addOn, addFree, addRug }) {
+    addRug(W * 0.58, H * 0.58, Math.min(190, W * 0.36), 100, 'rounded', pick(rng, RUGS), 'runner');
+    addOn('top', 0.72, 'bed', 96, 108, { blanket: pick(rng, BLANKETS) });
+    addOn('top', 0.22, 'cabinet', 64, 32, { color: I.wood });
+    addOn('right', 0.68, 'wardrobe', 78, 32, { color: pick(rng, ['#8a5b3a', '#a8744a', '#6f7f8f']) });
+    addFree('diningTable', W * 0.44, H * 0.44, 72, 58, { chairs: 2 });
+    addFree('armchair', W * 0.72, H * 0.82, 44, 38, { color: pick(rng, SOFA_COLORS) });
+    addFree('floorLamp', W * 0.34, H * 0.34, 24, 24, { color: I.accent });
+    addFree('plant', W * 0.30, WALL + 44, 28, 28, { green: pick(rng, PLANTS) });
   },
 
   cottage({ I, rng, W, H, addOn, addFree, addRug }) {

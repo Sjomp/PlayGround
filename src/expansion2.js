@@ -431,12 +431,15 @@ const APT_HEIGHT_BOOST = [0, 12, 28, 6, 42, 18, 0, 24, 52, 10, 34, 14, 46, 20, 3
 function apartmentB(id, name, cxBase, yBase, w, h, style, extra = {}) {
   const st = HOUSE_STYLES[style % HOUSE_STYLES.length];
   const levels = extra.levels ?? Math.max(2, Math.min(6, Math.round((h - 48) / 20)));
+  // Zes woonlagen krijgen altijd een lift; bij vijf lagen houden smallere,
+  // historische panden een trap (portiekflat) en krijgen bredere flats een lift.
+  const useLift = extra.elevator ?? (levels >= 6 || (levels === 5 && w >= 150 && style % 3 !== 1));
   return {
     id, kind: 'house', name, x: cxBase - w / (2 * S), y: yBase, w, h,
     ...st, roofStyle: 'flat', upperRow: true, windowGlow: true,
     levels,
-    elevator: extra.elevator ?? (levels >= 5),
-    stairs: extra.stairs ?? (levels < 5),
+    elevator: useLift,
+    stairs: extra.stairs ?? !useLift,
     ...extra
   };
 }

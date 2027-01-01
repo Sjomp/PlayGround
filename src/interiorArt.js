@@ -352,6 +352,8 @@ function drawDoorMat(g, I, inside, time) {
 }
 
 function drawDoorFrame(g, I, inside, time) {
+  // Bovenverdiepingen hebben geen buitendeur.
+  if (I.exitEnabled === false) return;
   const d = I.door;
   const x0 = d.x - d.w / 2, y = I.h - WALL;
   // drempel
@@ -548,15 +550,22 @@ function drawElevator(g, it, I, time) {
   const { x, y, w, h } = box(it);
   const up = it.direction !== 'down';
   g.save();
-  shadowBox(g, x, y, w, h, 6);
-  rr(g, x, y, w, h, 6, '#4f5a5e', 'rgba(20,24,26,.55)', 2);
-  rr(g, x + 4, y + 4, w - 8, h - 8, 4, '#a8b8bb', 'rgba(40,48,52,.5)', 1.4);
-  const dw = (w - 16) / 2;
-  rr(g, x + 7, y + 7, dw, h - 14, 2, '#dbe6e8', 'rgba(50,60,64,.45)', 1.2);
-  rr(g, x + 8 + dw, y + 7, dw, h - 14, 2, '#cbd8db', 'rgba(50,60,64,.45)', 1.2);
+  // Schacht in de zijwand: omlijsting loopt door in de muur, geen losse doos.
+  g.fillStyle = 'rgba(18,24,26,.32)';
+  g.fillRect(2, y - 7, WALL + 12, h + 14);
+  rr(g, WALL - 6, y - 8, w + 18, h + 16, 5, shade(I.wallTrim, -0.10), 'rgba(40,28,20,.5)', 1.8);
+  rr(g, x - 1, y - 1, w + 2, h + 2, 4, '#4f5a5e', 'rgba(20,24,26,.55)', 1.8);
+  rr(g, x + 3, y + 3, w - 6, h - 6, 3, '#a8b8bb', 'rgba(40,48,52,.5)', 1.4);
+  const dw = (w - 14) / 2;
+  rr(g, x + 6, y + 6, dw, h - 12, 2, '#dbe6e8', 'rgba(50,60,64,.45)', 1.2);
+  rr(g, x + 7 + dw, y + 6, dw, h - 12, 2, '#cbd8db', 'rgba(50,60,64,.45)', 1.2);
   g.strokeStyle = 'rgba(60,72,76,.4)';
   g.lineWidth = 1.2;
-  g.beginPath(); g.moveTo(x + 8 + dw, y + 8); g.lineTo(x + 8 + dw, y + h - 8); g.stroke();
+  g.beginPath(); g.moveTo(x + 7 + dw, y + 7); g.lineTo(x + 7 + dw, y + h - 7); g.stroke();
+  // knoppenpaneel op de wand naast de lift
+  rr(g, 4, y + h / 2 - 11, 7, 22, 2, '#68767a', 'rgba(30,36,38,.5)', 1);
+  circle(g, 7.5, y + h / 2 - 4, 1.8, up ? '#ffd166' : '#c8d2d4');
+  circle(g, 7.5, y + h / 2 + 4, 1.8, up ? '#c8d2d4' : '#ffd166');
   // indicatielampje en richtingpijl
   const glow = 0.5 + 0.5 * Math.sin(time * 4 + it.x);
   circle(g, x + w - 10, y + 9, 2.6, `rgba(255,211,105,${0.55 + glow * 0.4})`);
@@ -578,21 +587,24 @@ function drawStairs(g, it, I, time) {
   const { x, y, w, h } = box(it);
   const up = it.direction !== 'down';
   g.save();
-  shadowBox(g, x, y, w, h, 5);
-  rr(g, x, y, w, h, 5, shade(I.wood, -0.16), 'rgba(50,34,20,.5)', 1.8);
-  const steps = 5;
+  // Trapgat dat in de zijwand is uitgespaard, met een stevige wandboom links.
+  g.fillStyle = 'rgba(18,22,18,.30)';
+  g.fillRect(2, y - 6, WALL + 10, h + 12);
+  rr(g, WALL - 6, y - 7, w + 16, h + 14, 4, shade(I.wallTrim, -0.12), 'rgba(40,28,20,.48)', 1.8);
+  rr(g, x, y, w, h, 4, shade(I.wood, -0.20), 'rgba(50,34,20,.52)', 1.8);
+  const steps = 6;
   for (let i = 0; i < steps; i++) {
     const sy = y + 3 + i * ((h - 6) / steps);
-    const inset = up ? i * 2.6 : (steps - 1 - i) * 2.6;
-    rr(g, x + 4 + inset, sy, w - 8 - inset * 2, (h - 6) / steps - 1.4, 1.5,
+    const inset = up ? i * 1.8 : (steps - 1 - i) * 1.8;
+    rr(g, x + 3, sy, w - 6 - inset, (h - 6) / steps - 1.3, 1.4,
       i % 2 ? shade(I.wood, 0.14) : shade(I.wood, 0.04), 'rgba(50,34,20,.32)', 1);
   }
-  // leuningen
+  // wandboom links tegen de muur en leuning rechts
+  rr(g, x - 4, y - 2, 6, h + 4, 2, shade(I.wood, -0.28), 'rgba(40,26,16,.55)', 1.4);
   g.strokeStyle = '#6f5138';
   g.lineWidth = 2.4;
   g.lineCap = 'round';
   g.beginPath();
-  g.moveTo(x + 3, y + 5); g.lineTo(x + 3, y + h - 5);
   g.moveTo(x + w - 3, y + 5); g.lineTo(x + w - 3, y + h - 5);
   g.stroke();
   // richtingpijl
