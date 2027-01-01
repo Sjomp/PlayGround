@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Fast 640x480 handheld + standard-gamepad smoke test.
+// Fast handheld + standard-gamepad smoke test (default 640x480 RG35XX SP).
+// Set VIEWPORT=720x480 for the 3:2 RG34XX SP.
 // Requires the preview server (start.sh) on URL, default http://localhost:3000/.
 // Set SHOT_DIR to also save screenshots.
 
@@ -10,6 +11,11 @@ import { join } from 'node:path';
 const url = process.env.URL || 'http://localhost:3000/';
 const runtime = process.env.PLAYWRIGHT_RUNTIME || join(process.env.HOME || '', '.local/share/omgithub-playwright');
 const shotDir = process.env.SHOT_DIR || '';
+const [viewportW, viewportH] = (process.env.VIEWPORT || '640x480').split('x').map(Number);
+if (!Number.isFinite(viewportW) || !Number.isFinite(viewportH) || viewportW < 320 || viewportH < 240) {
+  console.error('Ongeldige VIEWPORT; gebruik bijvoorbeeld 640x480 of 720x480.');
+  process.exit(2);
+}
 const { chromium } = createRequire(join(runtime, 'package.json'))('playwright');
 const config = JSON.parse(readFileSync(join(runtime, 'linux.json'), 'utf8'));
 if (!process.env.DISPLAY) {
@@ -20,7 +26,7 @@ const browser = await chromium.launch({
   ...config.browser.launchOptions,
   headless: process.env.HEADED === '1' ? false : true
 });
-const context = await browser.newContext({ viewport: { width: 640, height: 480 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
+const context = await browser.newContext({ viewport: { width: viewportW, height: viewportH }, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
 const page = await context.newPage();
 const errors = [];
 const failures = [];
@@ -50,8 +56,8 @@ try {
     touch: document.body.classList.contains('touch-ui'),
     startVisible: document.getElementById('btn-start').getBoundingClientRect().width > 20,
     hint: getComputedStyle(document.querySelector('.handheld-hint')).display !== 'none',
-    overflowX: document.documentElement.scrollWidth > 640,
-    overflowY: document.documentElement.scrollHeight > 480
+    overflowX: document.documentElement.scrollWidth > window.innerWidth,
+    overflowY: document.documentElement.scrollHeight > window.innerHeight
   }));
   check('handheld-layout', layout.handheld && !layout.touch && layout.startVisible && layout.hint && !layout.overflowX && !layout.overflowY, JSON.stringify(layout));
   await screenshot('handheld-title');
