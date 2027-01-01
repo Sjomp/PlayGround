@@ -12,7 +12,7 @@ import { buildFloor, circleTouchesWater, insideWorld } from './floor.js';
 import { createTreeSprites, treeSpriteKey } from './sprites.js';
 import { buildGround, drawGround } from './ground.js';
 import {
-  drawBuilding, drawPerson, HERO_LOOK, drawVehicle,
+  drawBuilding, buildingRise, drawPerson, HERO_LOOK, drawVehicle,
   drawProp, drawTree, drawLamp, drawBoat, drawAnimal
 } from './art.js';
 import { createTraffic } from './traffic.js';
@@ -386,7 +386,8 @@ function buildStaticItems() {
   staticItems = [];
   for (const b of world.buildings) {
     const pad = 26;
-    addStatic('building', b, b.y + b.h + 18, b.x + b.w / 2, b.y + b.h / 2, b.x - pad, b.y - pad, b.x + b.w + pad, b.y + b.h + 40, {});
+    const rise = buildingRise(b);
+    addStatic('building', b, b.y + b.h + 18, b.x + b.w / 2, b.y + b.h / 2, b.x - pad, b.y - rise - pad, b.x + b.w + pad, b.y + b.h + 40, {});
   }
   for (const t of world.trees) {
     const sp = sprites[treeSpriteKey(t.type, t.variant)];
@@ -4007,14 +4008,15 @@ function drawBuildingFast(g, b, night) {
   const key = b.id + ':' + nk;
   let sp = buildingSprites.get(key);
   if (!sp) {
-    const w = b.w + BLD_PAD.l + BLD_PAD.r, h = b.h + 18 + BLD_PAD.t + BLD_PAD.b;
+    const rise = buildingRise(b);
+    const w = b.w + BLD_PAD.l + BLD_PAD.r, h = b.h + 18 + rise + BLD_PAD.t + BLD_PAD.b;
     const c = document.createElement('canvas');
     c.width = Math.ceil(w * SPR_SS); c.height = Math.ceil(h * SPR_SS);
     const sg = c.getContext('2d');
     sg.scale(SPR_SS, SPR_SS);
-    sg.translate(-(b.x - BLD_PAD.l), -(b.y - BLD_PAD.t));
+    sg.translate(-(b.x - BLD_PAD.l), -(b.y - rise - BLD_PAD.t));
     drawBuilding(sg, b, 0, nk === 'n' ? 1 : 0);
-    sp = { canvas: c, x: b.x - BLD_PAD.l, y: b.y - BLD_PAD.t, w, h };
+    sp = { canvas: c, x: b.x - BLD_PAD.l, y: b.y - rise - BLD_PAD.t, w, h };
     buildingSprites.set(key, sp);
   }
   g.drawImage(sp.canvas, sp.x, sp.y, sp.w, sp.h);
