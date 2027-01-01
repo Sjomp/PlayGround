@@ -1,2 +1,18 @@
 [game_mode]
 input_map = "gamepad"
+
+# WEGWIJS draait volledig lokaal in kioskmodus. Schakel netwerk- en
+# browserextra's uit die anders bij de eerste start kunnen blokkeren of
+# onnodig geheugen gebruiken op een 1 GB handheld.
+[adblock]
+enabled = false
+
+[update]
+auto_check = false
+
+[browser]
+restore_tabs = false
+persist_site_data = true
+
+[performance]
+loaded_tabs = 1

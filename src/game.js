@@ -5310,6 +5310,27 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+function waitForPaint(ms = 300) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve();
+    };
+    const timer = setTimeout(finish, ms);
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        clearTimeout(timer);
+        finish();
+      }));
+    } else {
+      clearTimeout(timer);
+      finish();
+    }
+  });
+}
+
 async function boot() {
   loadOptions();
   resize();
@@ -5320,7 +5341,9 @@ async function boot() {
 
   const loadingEl = $('title-loading');
   // Let the browser paint the title overlay before the heavy lifting starts.
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  // Some kiosk/embedded browsers throttle rAF until after the first paint, so
+  // never block startup on it indefinitely.
+  await waitForPaint();
   if (loadingEl) loadingEl.textContent = 'De vallei wordt getekend…';
   await new Promise((r) => setTimeout(r, 40));
 
@@ -5340,7 +5363,10 @@ async function boot() {
 
   if (loadingEl) loadingEl.textContent = 'De wegen worden geasfalteerd…';
   await new Promise((r) => setTimeout(r, 30));
-  groundCanvas = buildGround(world, floor, sprites, { tiled: isTouchLayout });
+  groundCanvas = buildGround(world, floor, sprites, {
+    tiled: isTouchLayout,
+    handheld: isHandheldLayout
+  });
   pedestrianSystem = createPedestrianSystem(world);
   traffic = createTraffic(world);
   trafficCtx.onTrafficHonk = (v) => {

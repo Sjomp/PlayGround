@@ -57,7 +57,12 @@ fi
 
 # A crashed run's log survives the relaunch.
 mv -f "$GAMEDIR/log.txt" "$GAMEDIR/log.prev.txt" 2>/dev/null
+mv -f "$GAMEDIR/retsurf.log" "$GAMEDIR/retsurf.prev.log" 2>/dev/null
 : > "$GAMEDIR/log.txt" && exec > >(tee -a "$GAMEDIR/log.txt") 2>&1
+
+log() { printf '[wegwijs] %s\n' "$*"; }
+log "start $(date '+%Y-%m-%d %H:%M:%S')"
+log "GAMEDIR=$GAMEDIR"
 
 DATA_DIR="$GAMEDIR/retsurf-data"
 mkdir -p "$DATA_DIR" "$GAMEDIR/downloads"
@@ -119,7 +124,62 @@ ensure_gamepad_config() {
   rm -f "$tmp" 2>/dev/null
 }
 
+ensure_toml_value() {
+  local cfg="$1" section="$2" key="$3" value="$4" tmp="${cfg}.tmp"
+
+  awk -v section="$section" -v key="$key" -v value="$value" '
+    function finish_section() {
+      if (in_sec && !found) {
+        print key " = " value
+        found = 1
+      }
+    }
+    BEGIN { in_sec = 0; found = 0; seen = 0 }
+    /^[[:space:]]*\[/ {
+      finish_section()
+      line = $0
+      sub(/\r$/, "", line)
+      if (line ~ "^[[:space:]]*\\[" section "\\][[:space:]]*(#.*)?$") {
+        in_sec = 1
+        seen = 1
+        found = 0
+        print line
+        next
+      }
+      in_sec = 0
+      print line
+      next
+    }
+    {
+      line = $0
+      sub(/\r$/, "", line)
+      if (in_sec && line ~ "^[[:space:]]*" key "[[:space:]]*=") {
+        if (!found) {
+          print key " = " value
+          found = 1
+        }
+        next
+      }
+      print line
+    }
+    END {
+      finish_section()
+      if (!seen) {
+        print "[" section "]"
+        print key " = " value
+      }
+    }
+  ' "$cfg" > "$tmp" && [ -s "$tmp" ] && mv "$tmp" "$cfg"
+  rm -f "$tmp" 2>/dev/null
+}
+
 ensure_gamepad_config "$DATA_DIR/config.toml"
+# WEGWIJS gebruikt dit privéprofiel alleen lokaal in kioskmodus. Houd
+# netwerkacties en extra tabs uit zodat de eerste start niet blijft hangen.
+ensure_toml_value "$DATA_DIR/config.toml" "adblock" "enabled" "false"
+ensure_toml_value "$DATA_DIR/config.toml" "update" "auto_check" "false"
+ensure_toml_value "$DATA_DIR/config.toml" "browser" "restore_tabs" "false"
+ensure_toml_value "$DATA_DIR/config.toml" "performance" "loaded_tabs" "1"
 
 # Keep Start free for WEGWIJS (Opties). Start+Select still quits through
 # PortMaster/retsurf; L3+R3 is the fallback browser Quick Access gesture.
@@ -139,7 +199,7 @@ fi
 if [ -f "$GAMEDIR/bootstrap.sh" ]; then
   bash "$GAMEDIR/bootstrap.sh" "$GAMEDIR" || true
 else
-  echo "[wegwijs] bootstrap.sh ontbreekt; lokale game wordt gebruikt."
+  log "bootstrap.sh ontbreekt; lokale game wordt gebruikt."
 fi
 
 PLAY_HTML="$GAMEDIR/game/play.html"
@@ -181,6 +241,9 @@ if [ -z "$RETSURF_BIN" ]; then
 fi
 
 RETSURF_DIR="$(cd "$(dirname "$RETSURF_BIN")" && pwd)"
+log "retsurf=$RETSURF_BIN"
+log "retsurf-versie=$("$RETSURF_BIN" --version 2>&1 | head -n 1)"
+log "game-versie=$(tr -d '[:space:]' < "$GAMEDIR/game-version" 2>/dev/null || echo onbekend)"
 
 # Reuse the retsurf port's private libraries when the firmware lacks one.
 if [ -d "$RETSURF_DIR/libs" ] &&
@@ -208,7 +271,9 @@ export SDL_GAMECONTROLLERCONFIG="${RETSURF_GAMECONTROLLERCONFIG:-${sdl_controlle
 export RETSURF_DATA_DIR="$DATA_DIR"
 export RETSURF_CONFIG="$DATA_DIR/config.toml"
 export RETSURF_DOWNLOAD_DIR="$GAMEDIR/downloads"
-export RETSURF_LOG_FILE=-
+# Bewaar de browserlog naast log.txt, zodat een zwart scherm te diagnosticeren is.
+export RETSURF_LOG_FILE="$GAMEDIR/retsurf.log"
+export RETSURF_LOG_LEVEL="${RETSURF_LOG_LEVEL:-info}"
 
 cd "$GAMEDIR"
 
@@ -219,12 +284,19 @@ if type pm_platform_helper >/dev/null 2>&1; then
   pm_platform_helper "$RETSURF_BIN"
 fi
 
-retsurf() {
-  "$RETSURF_BIN" "$@"
-}
-
-retsurf --kiosk "$GAMEDIR/game/play.html"
+RETSURF_HELP="$("$RETSURF_BIN" --help 2>&1 || true)"
+if printf '%s\n' "$RETSURF_HELP" | grep -q -- '--kiosk'; then
+  log "start retsurf --kiosk"
+  "$RETSURF_BIN" --kiosk "$PLAY_HTML"
+elif printf '%s\n' "$RETSURF_HELP" | grep -q -- '--game-mode'; then
+  log "start retsurf --game-mode (oudere retsurf zonder --kiosk)"
+  "$RETSURF_BIN" --game-mode "$PLAY_HTML"
+else
+  log "start retsurf zonder kioskoptie (onbekende retsurf-versie)"
+  "$RETSURF_BIN" "$PLAY_HTML"
+fi
 WEGWIJS_EXIT=$?
+log "retsurf gestopt met code $WEGWIJS_EXIT"
 
 if type pm_finish >/dev/null 2>&1; then
   pm_finish
