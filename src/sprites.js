@@ -1,6 +1,6 @@
 import { TAU, mulberry32, rand, randInt, pick, rgba, ellipse, fillEllipse, roundRectPath } from './utils.js';
 
-const SS = 2; // sprite supersampling
+let SS = 2; // sprite supersampling (1 op handhelds voor snellere blits)
 
 function makeSprite(w, h, draw) {
   const c = document.createElement('canvas');
@@ -150,7 +150,8 @@ function drawTrunkColors(type) {
   return { dark: '#5f452f', base: '#7b5a3c', light: '#9d7650' };
 }
 
-export function createTreeSprites() {
+export function createTreeSprites(supersample = 2) {
+  SS = supersample;
   const sprites = {};
   const rng = mulberry32(7771);
 

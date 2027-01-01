@@ -1344,6 +1344,9 @@ body.touch-ui #dialogue { width: min(620px, calc(100vw - 20px)); }
 
 body.handheld-ui .desktop-hint,
 body.handheld-ui .mobile-hint { display: none; }
+/* De vignette is een extra fullscreen blendlaag; op de kleine handheldpanelen
+   scheelt weglaten compositiewerk zonder noemenswaardig beeldverschil. */
+body.handheld-ui #vignette { display: none; }
 body.handheld-ui .handheld-hint { display: inline; }
 
 body.handheld-ui #title-overlay .title-inner {
