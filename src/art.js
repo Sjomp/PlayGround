@@ -133,6 +133,19 @@ function drawIcon(g, kind, x, y, r, color = '#fff4dc', accent = '#8a4a2a') {
       g.beginPath(); g.moveTo(0, r * 0.65); g.lineTo(Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9 + r * 0.2); g.stroke();
     }
     g.beginPath(); g.arc(0, r * 0.55, r * 0.5, PI, TAU); g.stroke();
+  } else if (kind === 'honey') {
+    // Honingpot met druipende lepel.
+    roundRectPath(g, -r * 0.58, -r * 0.35, r * 1.16, r * 1.05, r * 0.28); g.stroke();
+    g.beginPath(); g.moveTo(-r * 0.68, -r * 0.28); g.lineTo(r * 0.68, -r * 0.28); g.stroke();
+    g.beginPath(); g.arc(0, r * 0.2, r * 0.22, 0, TAU); g.fill();
+    g.beginPath(); g.moveTo(r * 0.35, -r * 0.9); g.lineTo(r * 0.52, -r * 0.35); g.stroke();
+    fillCircleSimple(g, r * 0.35, -r * 0.95, r * 0.2, color);
+  } else if (kind === 'clover') {
+    for (let i = 0; i < 3; i++) {
+      const a = -PI / 2 + i * TAU / 3;
+      g.beginPath(); g.arc(Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.42, r * 0.42, 0, TAU); g.stroke();
+    }
+    g.beginPath(); g.moveTo(0, r * 0.2); g.quadraticCurveTo(-r * 0.2, r * 0.72, r * 0.25, r * 0.95); g.stroke();
   }
   g.restore();
 }
@@ -898,6 +911,32 @@ export function drawBuilding(g, b, time, night = 0) {
     // round roof window
     fillCircleSimple(g, x + w / 2, y + h * 0.5, 17, 'rgba(255,244,220,.55)');
     g.strokeStyle = 'rgba(70,44,28,.35)'; g.lineWidth = 2.5; g.beginPath(); g.arc(x + w / 2, y + h * 0.5, 17, 0, TAU); g.stroke();
+  }
+  // Extra schoorstenen (naast de standaardschoorsteen rechts).
+  const extraChimneys = Math.max(0, Math.min(2, (Number(b.chimneys) || 1) - 1));
+  for (let i = 0; i < extraChimneys; i++) {
+    const ccx = x + (extraChimneys === 1 ? 30 : 30 + i * (w - 82));
+    const ccy = roofY + 17 + (i % 2) * 4;
+    roundRectPath(g, ccx - 7, ccy - 9, 14, 18, 3.5);
+    g.fillStyle = b.brick ? '#b07a60' : '#a8765a'; g.fill();
+    g.strokeStyle = 'rgba(50,32,24,.5)'; g.lineWidth = 1.8; g.stroke();
+    roundRectPath(g, ccx - 9, ccy - 11, 18, 6, 2.5);
+    g.fillStyle = b.brick ? '#cf957b' : '#c99474'; g.fill();
+  }
+  // Voortuinportaal: klein houten afdak boven de voordeur.
+  if (b.porch && !isChurch && !isMuseum && b.kind !== 'garage') {
+    const pcy = fy - 1;
+    roundRectPath(g, x + w / 2 - 25, pcy - 9, 50, 11, 3);
+    g.fillStyle = shadeHex(b.roof2 || '#6b4a32', -0.08); g.fill();
+    g.strokeStyle = 'rgba(45,28,18,.5)'; g.lineWidth = 1.6; g.stroke();
+    g.fillStyle = 'rgba(255,244,220,.25)';
+    g.fillRect(x + w / 2 - 22, pcy - 8, 44, 2);
+    g.fillStyle = b.wall || '#f3e7d0';
+    g.fillRect(x + w / 2 - 23, pcy + 1, 4, front - 2);
+    g.fillRect(x + w / 2 + 19, pcy + 1, 4, front - 2);
+    g.strokeStyle = 'rgba(55,36,24,.4)'; g.lineWidth = 1.2;
+    g.strokeRect(x + w / 2 - 23, pcy + 1, 4, front - 2);
+    g.strokeRect(x + w / 2 + 19, pcy + 1, 4, front - 2);
   }
   g.restore();
 }
@@ -1773,43 +1812,360 @@ export function drawVehicle(g, v, time = 0) {
 /*  Props                                                              */
 /* ------------------------------------------------------------------ */
 
+/* Symbolen voor standbeelden en fonteinmiddelpunten. Elk gebied heeft een
+ * eigen bronzen embleem, zodat geen twee pleinmonumenten hetzelfde zijn. */
+function drawEmblem(g, kind, x, y, r, color, accent = '#7c4a25') {
+  g.save();
+  g.translate(x, y);
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.strokeStyle = color;
+  g.fillStyle = color;
+  g.lineWidth = Math.max(1.3, r * 0.15);
+  switch (kind) {
+    case 'apple': {
+      g.beginPath();
+      g.arc(-r * 0.24, r * 0.12, r * 0.48, 0, TAU);
+      g.arc(r * 0.24, r * 0.12, r * 0.48, 0, TAU);
+      g.fill();
+      g.strokeStyle = accent; g.lineWidth = Math.max(1.2, r * 0.13);
+      g.beginPath(); g.moveTo(0, -r * 0.28); g.quadraticCurveTo(r * 0.06, -r * 0.72, r * 0.32, -r * 0.86); g.stroke();
+      g.fillStyle = accent;
+      g.beginPath(); g.ellipse(-r * 0.2, -r * 0.58, r * 0.27, r * 0.14, -0.5, 0, TAU); g.fill();
+      break;
+    }
+    case 'tulip': {
+      g.lineWidth = Math.max(1.4, r * 0.16);
+      g.beginPath(); g.moveTo(0, r * 0.95); g.lineTo(0, r * 0.02); g.stroke();
+      g.beginPath(); g.moveTo(0, r * 0.45); g.quadraticCurveTo(-r * 0.6, r * 0.3, -r * 0.55, r * 0.8); g.stroke();
+      g.beginPath(); g.moveTo(0, r * 0.48); g.quadraticCurveTo(r * 0.55, r * 0.3, r * 0.5, r * 0.82); g.stroke();
+      g.beginPath(); g.ellipse(0, -r * 0.32, r * 0.28, r * 0.5, 0, 0, TAU); g.fill();
+      g.beginPath(); g.ellipse(-r * 0.34, -r * 0.28, r * 0.22, r * 0.42, -0.55, 0, TAU); g.fill();
+      g.beginPath(); g.ellipse(r * 0.34, -r * 0.28, r * 0.22, r * 0.42, 0.55, 0, TAU); g.fill();
+      break;
+    }
+    case 'fish': {
+      g.beginPath(); g.ellipse(-r * 0.12, 0, r * 0.58, r * 0.36, 0, 0, TAU); g.fill();
+      g.beginPath(); g.moveTo(r * 0.36, 0); g.lineTo(r * 0.92, -r * 0.42); g.lineTo(r * 0.92, r * 0.42); g.closePath(); g.fill();
+      fillCircleSimple(g, -r * 0.38, -r * 0.08, r * 0.09, accent);
+      g.strokeStyle = color; g.lineWidth = Math.max(1.2, r * 0.12);
+      g.beginPath(); g.arc(0, r * 0.72, r * 0.62, PI * 0.12, PI * 0.88); g.stroke();
+      break;
+    }
+    case 'windmill': {
+      g.lineWidth = Math.max(1.3, r * 0.13);
+      g.beginPath(); g.moveTo(-r * 0.2, r * 0.9); g.lineTo(-r * 0.12, r * 0.05); g.lineTo(r * 0.12, r * 0.05); g.lineTo(r * 0.2, r * 0.9); g.closePath(); g.stroke();
+      for (let i = 0; i < 4; i++) {
+        const a = i * PI / 2 + PI / 4;
+        const c = Math.cos(a), s = Math.sin(a);
+        g.beginPath(); g.moveTo(c * r * 0.18, s * r * 0.18 - r * 0.05); g.lineTo(c * r * 0.94, s * r * 0.94 - r * 0.05); g.stroke();
+        g.fillStyle = color;
+        g.beginPath();
+        g.moveTo(c * r * 0.45 - s * r * 0.16, s * r * 0.45 + c * r * 0.16 - r * 0.05);
+        g.lineTo(c * r * 0.86 - s * r * 0.16, s * r * 0.86 + c * r * 0.16 - r * 0.05);
+        g.lineTo(c * r * 0.86, s * r * 0.86 - r * 0.05);
+        g.closePath(); g.fill();
+      }
+      fillCircleSimple(g, 0, -r * 0.05, r * 0.16, color);
+      break;
+    }
+    case 'peak': {
+      g.beginPath();
+      g.moveTo(-r, r * 0.65);
+      g.lineTo(-r * 0.34, -r * 0.65);
+      g.lineTo(r * 0.04, r * 0.05);
+      g.lineTo(r * 0.42, -r * 0.48);
+      g.lineTo(r, r * 0.65);
+      g.closePath(); g.fill();
+      g.strokeStyle = accent; g.lineWidth = Math.max(1.1, r * 0.11);
+      g.beginPath(); g.moveTo(-r * 0.52, -r * 0.22); g.lineTo(-r * 0.34, -r * 0.32); g.lineTo(-r * 0.18, -r * 0.2); g.stroke();
+      g.beginPath(); g.moveTo(r * 0.27, -r * 0.16); g.lineTo(r * 0.42, -r * 0.25); g.lineTo(r * 0.55, -r * 0.12); g.stroke();
+      break;
+    }
+    case 'shell': {
+      for (let i = 0; i < 7; i++) {
+        const a = PI + (i / 6) * PI;
+        g.beginPath(); g.moveTo(0, r * 0.72); g.lineTo(Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86 + r * 0.18); g.stroke();
+      }
+      g.beginPath(); g.arc(0, r * 0.62, r * 0.55, PI, TAU); g.stroke();
+      break;
+    }
+    case 'wave': {
+      g.lineWidth = Math.max(1.3, r * 0.15);
+      for (let k = 0; k < 3; k++) {
+        const yy = r * (0.16 + k * 0.3);
+        g.beginPath();
+        g.moveTo(-r * 0.88, yy);
+        g.quadraticCurveTo(-r * 0.45, yy - r * 0.26, 0, yy);
+        g.quadraticCurveTo(r * 0.45, yy + r * 0.26, r * 0.88, yy);
+        g.stroke();
+      }
+      fillCircleSimple(g, r * 0.46, -r * 0.48, r * 0.22, color);
+      break;
+    }
+    case 'crown': {
+      g.beginPath();
+      g.moveTo(-r * 0.8, r * 0.5);
+      g.lineTo(-r * 0.72, -r * 0.42);
+      g.lineTo(-r * 0.32, -r * 0.02);
+      g.lineTo(0, -r * 0.66);
+      g.lineTo(r * 0.32, -r * 0.02);
+      g.lineTo(r * 0.72, -r * 0.42);
+      g.lineTo(r * 0.8, r * 0.5);
+      g.closePath(); g.fill();
+      fillCircleSimple(g, 0, r * 0.62, r * 0.14, accent);
+      fillCircleSimple(g, -r * 0.72, -r * 0.46, r * 0.1, accent);
+      fillCircleSimple(g, r * 0.72, -r * 0.46, r * 0.1, accent);
+      break;
+    }
+    case 'compass': {
+      for (let i = 0; i < 8; i++) {
+        const a = i * PI / 4;
+        const len = i % 2 === 0 ? r * 0.94 : r * 0.58;
+        const w = i % 2 === 0 ? r * 0.16 : r * 0.1;
+        const c = Math.cos(a), s = Math.sin(a);
+        g.beginPath();
+        g.moveTo(c * len, s * len);
+        g.lineTo(c * r * 0.16 - s * w, s * r * 0.16 + c * w);
+        g.lineTo(c * r * 0.16 + s * w, s * r * 0.16 - c * w);
+        g.closePath(); g.fill();
+      }
+      fillCircleSimple(g, 0, 0, r * 0.2, accent);
+      break;
+    }
+    case 'anchor': {
+      g.lineWidth = Math.max(1.4, r * 0.16);
+      g.beginPath(); g.arc(0, -r * 0.68, r * 0.2, 0, TAU); g.stroke();
+      g.beginPath(); g.moveTo(0, -r * 0.46); g.lineTo(0, r * 0.78); g.moveTo(-r * 0.42, -r * 0.2); g.lineTo(r * 0.42, -r * 0.2); g.stroke();
+      g.beginPath(); g.arc(0, r * 0.08, r * 0.72, PI * 0.15, PI * 0.85); g.stroke();
+      break;
+    }
+    case 'cherry': {
+      fillCircleSimple(g, -r * 0.3, r * 0.42, r * 0.34, color);
+      fillCircleSimple(g, r * 0.34, r * 0.46, r * 0.32, color);
+      g.lineWidth = Math.max(1.2, r * 0.12);
+      g.beginPath(); g.moveTo(-r * 0.18, r * 0.14); g.quadraticCurveTo(-r * 0.02, -r * 0.45, r * 0.22, -r * 0.74); g.stroke();
+      g.beginPath(); g.moveTo(r * 0.22, r * 0.18); g.quadraticCurveTo(r * 0.16, -r * 0.32, r * 0.22, -r * 0.74); g.stroke();
+      g.fillStyle = accent;
+      g.beginPath(); g.ellipse(r * 0.4, -r * 0.62, r * 0.28, r * 0.13, -0.4, 0, TAU); g.fill();
+      break;
+    }
+    case 'wheat': {
+      g.lineWidth = Math.max(1.2, r * 0.13);
+      g.beginPath(); g.moveTo(0, r * 0.95); g.lineTo(0, -r * 0.7); g.stroke();
+      for (let i = 0; i < 4; i++) {
+        const yy = -r * 0.58 + i * r * 0.3;
+        g.beginPath(); g.ellipse(-r * 0.2, yy, r * 0.18, r * 0.11, -0.55, 0, TAU); g.fill();
+        g.beginPath(); g.ellipse(r * 0.2, yy, r * 0.18, r * 0.11, 0.55, 0, TAU); g.fill();
+      }
+      g.beginPath(); g.ellipse(0, -r * 0.82, r * 0.15, r * 0.26, 0, 0, TAU); g.fill();
+      break;
+    }
+    case 'bee': {
+      g.beginPath(); g.ellipse(0, r * 0.08, r * 0.48, r * 0.64, 0, 0, TAU); g.fill();
+      g.strokeStyle = accent; g.lineWidth = Math.max(1.1, r * 0.12);
+      for (let k = -1; k <= 1; k++) {
+        g.beginPath(); g.moveTo(-r * 0.4, k * r * 0.22 + r * 0.08); g.lineTo(r * 0.4, k * r * 0.22 + r * 0.08); g.stroke();
+      }
+      g.fillStyle = accent;
+      g.beginPath(); g.ellipse(-r * 0.42, -r * 0.48, r * 0.34, r * 0.2, -0.5, 0, TAU); g.fill();
+      g.beginPath(); g.ellipse(r * 0.42, -r * 0.48, r * 0.34, r * 0.2, 0.5, 0, TAU); g.fill();
+      fillCircleSimple(g, 0, -r * 0.78, r * 0.2, color);
+      break;
+    }
+    case 'heron': {
+      g.beginPath(); g.ellipse(-r * 0.08, r * 0.3, r * 0.52, r * 0.32, -0.15, 0, TAU); g.fill();
+      g.lineWidth = Math.max(1.4, r * 0.16);
+      g.beginPath(); g.moveTo(r * 0.18, r * 0.14); g.quadraticCurveTo(r * 0.62, -r * 0.18, r * 0.4, -r * 0.68); g.stroke();
+      fillCircleSimple(g, r * 0.38, -r * 0.74, r * 0.2, color);
+      g.beginPath(); g.moveTo(r * 0.56, -r * 0.76); g.lineTo(r * 0.94, -r * 0.68); g.stroke();
+      g.beginPath(); g.moveTo(-r * 0.1, r * 0.58); g.lineTo(-r * 0.1, r * 0.98); g.moveTo(r * 0.18, r * 0.56); g.lineTo(r * 0.18, r * 0.96); g.stroke();
+      break;
+    }
+    case 'oak': {
+      g.beginPath();
+      g.moveTo(0, -r * 0.9);
+      g.quadraticCurveTo(r * 0.65, -r * 0.42, r * 0.46, r * 0.28);
+      g.quadraticCurveTo(r * 0.12, r * 0.18, 0, r * 0.72);
+      g.quadraticCurveTo(-r * 0.12, r * 0.18, -r * 0.46, r * 0.28);
+      g.quadraticCurveTo(-r * 0.65, -r * 0.42, 0, -r * 0.9);
+      g.closePath(); g.fill();
+      g.strokeStyle = accent; g.lineWidth = Math.max(1.1, r * 0.11);
+      g.beginPath(); g.moveTo(0, -r * 0.66); g.lineTo(0, r * 0.48); g.stroke();
+      fillCircleSimple(g, -r * 0.56, r * 0.6, r * 0.18, accent);
+      fillCircleSimple(g, r * 0.56, r * 0.6, r * 0.18, accent);
+      break;
+    }
+    case 'clover': {
+      for (let i = 0; i < 3; i++) {
+        const a = -PI / 2 + i * TAU / 3;
+        g.beginPath(); g.arc(Math.cos(a) * r * 0.38, Math.sin(a) * r * 0.38 - r * 0.08, r * 0.4, 0, TAU); g.fill();
+      }
+      g.lineWidth = Math.max(1.3, r * 0.14);
+      g.beginPath(); g.moveTo(0, r * 0.18); g.quadraticCurveTo(-r * 0.12, r * 0.62, r * 0.28, r * 0.92); g.stroke();
+      break;
+    }
+    case 'flower': {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU;
+        g.beginPath(); g.ellipse(Math.cos(a) * r * 0.48, Math.sin(a) * r * 0.48, r * 0.3, r * 0.2, a, 0, TAU); g.fill();
+      }
+      fillCircleSimple(g, 0, 0, r * 0.24, accent);
+      break;
+    }
+    case 'star': {
+      g.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -PI / 2 + i * PI / 5;
+        const rr = i % 2 === 0 ? r * 0.96 : r * 0.42;
+        if (i === 0) g.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        else g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      g.closePath(); g.fill();
+      break;
+    }
+    case 'sun':
+    default: {
+      fillCircleSimple(g, 0, 0, r * 0.36, color);
+      g.lineWidth = Math.max(1.3, r * 0.15);
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * TAU;
+        g.beginPath();
+        g.moveTo(Math.cos(a) * r * 0.54, Math.sin(a) * r * 0.54);
+        g.lineTo(Math.cos(a) * (i % 2 ? r * 0.78 : r * 0.96), Math.sin(a) * (i % 2 ? r * 0.78 : r * 0.96));
+        g.stroke();
+      }
+      break;
+    }
+  }
+  g.restore();
+}
+
+const STATUE_STYLES = {
+  sun: ['#d9a94e', '#8a4f22'], apple: ['#c97a4a', '#5f7d43'], tulip: ['#d98aa0', '#5e7d4a'],
+  fish: ['#8fa8b5', '#3f6a7a'], windmill: ['#c6a36a', '#6c4d2e'], peak: ['#b9c1c7', '#546a7a'],
+  shell: ['#e6cfae', '#9c7b58'], wave: ['#94c1d1', '#336a7d'], crown: ['#e2b64e', '#8a5a22'],
+  compass: ['#d4b16a', '#4a6f78'], anchor: ['#93a4ad', '#3e5965'], cherry: ['#c96b72', '#5c864d'],
+  wheat: ['#dcb75e', '#7c5a2e'], bee: ['#e0a83b', '#5c4222'], heron: ['#c8d0d2', '#526772'],
+  oak: ['#b98d55', '#627a4d'], clover: ['#8fb389', '#4e6d48'], flower: ['#d998b4', '#618351'],
+  star: ['#e2b64e', '#4a6f78']
+};
+
+function drawStatue(g, p) {
+  const { x, y } = p;
+  const r = p.r || 18;
+  const variant = p.variant || 'sun';
+  const [metal, accent] = STATUE_STYLES[variant] || STATUE_STYLES.sun;
+  fillEllipse(g, x + 3, y + 7, r + 6, (r + 6) * 0.62, 'rgba(18,36,30,.25)');
+  // Travertijnen voetstuk met staprand.
+  fillCircleSimple(g, x, y + 4, r + 5, '#9a8f7d');
+  fillCircleSimple(g, x, y + 1, r + 4, '#c8bca6');
+  fillCircleSimple(g, x, y - 1, r + 1, '#e7dcc7');
+  fillCircleSimple(g, x, y - 2, r - 2, '#d4c8b1');
+  // Bronzen plaquette met uniek streekembleem.
+  fillCircleSimple(g, x, y - 3, r - 4.5, '#6f5337');
+  fillCircleSimple(g, x + 0.6, y - 4.2, r - 6, '#8a6844');
+  drawEmblem(g, variant, x, y - 4.5, (r - 7) * 0.92, metal, accent);
+  // Goudglans op de rand.
+  g.strokeStyle = 'rgba(255,244,214,.72)';
+  g.lineWidth = 1.4;
+  g.beginPath(); g.arc(x, y - 2, r + 1, PI * 1.05, PI * 1.55); g.stroke();
+}
+
+const FOUNTAIN_STYLES = {
+  sun: { stone: '#cfc3ae', rim: '#e9dfca', water: ['#9fe6ee', '#55b9d2', '#2e87a9'], metal: '#d8a94e', accent: '#8a4f22' },
+  peak: { stone: '#c3c7c8', rim: '#e5e3dc', water: ['#b6ebef', '#66bfd1', '#377f98'], metal: '#c4ccd0', accent: '#506878' },
+  apple: { stone: '#cfc2a4', rim: '#eee2c9', water: ['#b4ebdf', '#5cc3b5', '#2f8a84'], metal: '#cf8b5b', accent: '#5f7d43' },
+  crown: { stone: '#d2c6b0', rim: '#f0e5cd', water: ['#a9e2f1', '#57b3d6', '#2c7fa8'], metal: '#e2b64e', accent: '#8a5a22' },
+  shell: { stone: '#d8cdbb', rim: '#f3e9d6', water: ['#c2f0ef', '#7acdd2', '#3d97a8'], metal: '#eee0c2', accent: '#9c7b58' },
+  tulip: { stone: '#d9c6bd', rim: '#f2e2dd', water: ['#bfe9f2', '#72c8dc', '#3d93b4'], metal: '#dc93a8', accent: '#5e7d4a' },
+  fish: { stone: '#bfc6c5', rim: '#e4e8e3', water: ['#a8e4ea', '#59b9c9', '#2e8596'], metal: '#9fb6c1', accent: '#3f6a7a' },
+  compass: { stone: '#cbc4b3', rim: '#ece5d4', water: ['#9fe3ee', '#58b6d3', '#2f86aa'], metal: '#d4b16a', accent: '#4a6f78' },
+  tiered: { stone: '#c9beaa', rim: '#ece2ce', water: ['#a9e8ef', '#5fc0d6', '#338aa8'], metal: '#d8b567', accent: '#7a4f2b' },
+  bee: { stone: '#d6c39c', rim: '#f3e4bf', water: ['#f2da8f', '#dfab52', '#b77d30'], metal: '#e0a83b', accent: '#5c4222' },
+  cherry: { stone: '#d0c0ae', rim: '#efe2d3', water: ['#bfe9ef', '#6cc4d2', '#3a8fa4'], metal: '#c96b72', accent: '#5c864d' },
+  flower: { stone: '#d4c4b8', rim: '#f1e3dc', water: ['#b5e8ef', '#64c0d4', '#368ba4'], metal: '#d998b4', accent: '#618351' },
+  wave: { stone: '#c5c6bd', rim: '#e9eae0', water: ['#a7e6f0', '#59bdd8', '#2e87aa'], metal: '#94c1d1', accent: '#336a7d' },
+  oak: { stone: '#c5bca5', rim: '#e9e0cb', water: ['#b3e6e1', '#63c0be', '#36898c'], metal: '#b98d55', accent: '#627a4d' }
+};
+const FOUNTAIN_EMBLEM = {
+  sun: 'sun', peak: 'peak', apple: 'apple', crown: 'crown', shell: 'shell', tulip: 'tulip',
+  fish: 'fish', compass: 'compass', tiered: 'sun', bee: 'bee', cherry: 'cherry',
+  flower: 'flower', wave: 'wave', oak: 'oak'
+};
+
 function drawFountain(g, p, t) {
   const { x, y } = p;
+  const variant = p.variant || 'sun';
+  const st = FOUNTAIN_STYLES[variant] || FOUNTAIN_STYLES.sun;
   fillEllipse(g, x + 4, y + 7, 46, 30, 'rgba(18,36,30,.24)');
-  // outer stone basin
-  fillCircleSimple(g, x, y, 42, '#cfc3ae');
+  // Buitenbek met streekgebonden steenkleur.
+  fillCircleSimple(g, x, y, 42, st.stone);
   g.strokeStyle = 'rgba(88,76,60,.55)'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 42, 0, TAU); g.stroke();
-  fillCircleSimple(g, x, y, 38, '#e9dfca');
-  fillCircleSimple(g, x, y, 34, '#3fa4c2');
-  // water gradient
-  const gr = g.createRadialGradient(x - 10, y - 10, 4, x, y, 34);
-  gr.addColorStop(0, '#9fe6ee'); gr.addColorStop(0.6, '#55b9d2'); gr.addColorStop(1, '#2e87a9');
-  g.fillStyle = gr; g.beginPath(); g.arc(x, y, 33, 0, TAU); g.fill();
-  // ripples
+  fillCircleSimple(g, x, y, 38, st.rim);
+  // Decoratieve rand per gebied.
+  if (variant === 'shell') {
+    g.strokeStyle = 'rgba(120,104,84,.32)'; g.lineWidth = 1.6;
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * TAU;
+      g.beginPath();
+      g.moveTo(x + Math.cos(a) * 34, y + Math.sin(a) * 34);
+      g.lineTo(x + Math.cos(a) * 41, y + Math.sin(a) * 41);
+      g.stroke();
+    }
+  } else if (variant === 'tulip') {
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU + 0.2;
+      fillEllipse(g, x + Math.cos(a) * 39, y + Math.sin(a) * 39, 6.5, 4.2, '#e7b6c4', a);
+    }
+  } else if (variant === 'crown' || variant === 'compass') {
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU;
+      fillCircleSimple(g, x + Math.cos(a) * 38.5, y + Math.sin(a) * 38.5, variant === 'crown' ? 2.1 : 1.7, variant === 'crown' ? '#e2b64e' : '#8a6844');
+    }
+  } else if (variant === 'tiered') {
+    fillCircleSimple(g, x, y, 28, st.stone);
+    fillCircleSimple(g, x, y, 24, st.rim);
+    fillCircleSimple(g, x, y, 20, st.water[2]);
+  } else if (variant === 'bee') {
+    g.strokeStyle = 'rgba(120,88,38,.32)'; g.lineWidth = 1.4;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU;
+      g.beginPath(); g.arc(x + Math.cos(a) * 37, y + Math.sin(a) * 37, 3.2, 0, TAU); g.stroke();
+    }
+  }
+  const inner = variant === 'tiered' ? 20 : 34;
+  fillCircleSimple(g, x, y, inner, st.water[2]);
+  const gr = g.createRadialGradient(x - 10, y - 10, 4, x, y, inner);
+  gr.addColorStop(0, st.water[0]); gr.addColorStop(0.6, st.water[1]); gr.addColorStop(1, st.water[2]);
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, Math.max(8, inner - 1), 0, TAU); g.fill();
+  // rimpels
   for (let i = 0; i < 3; i++) {
-    const rr = 10 + ((t * 16 + i * 9) % 26);
-    g.strokeStyle = `rgba(230,252,255,${0.4 * (1 - rr / 38)})`;
+    const rr = 10 + ((t * 16 + i * 9) % (inner - 8));
+    g.strokeStyle = `rgba(255,255,255,${0.4 * (1 - rr / (inner + 4))})`;
     g.lineWidth = 2;
     g.beginPath(); g.arc(x, y, rr, 0, TAU); g.stroke();
   }
-  // centre pedestal
-  fillCircleSimple(g, x, y, 10, '#d8ccb4');
-  fillCircleSimple(g, x, y, 7, '#f2ead9');
-  // sparkling water jets
+  // waterstralen
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU + t * 0.25;
     const r = 14 + Math.sin(t * 3 + i) * 3;
-    g.strokeStyle = 'rgba(225,252,255,.75)'; g.lineWidth = 2.4; g.lineCap = 'round';
+    g.strokeStyle = 'rgba(240,253,255,.72)'; g.lineWidth = 2.2; g.lineCap = 'round';
     g.beginPath();
     g.moveTo(x, y - 2);
     g.quadraticCurveTo(x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6 - 15, x + Math.cos(a) * r, y + Math.sin(a) * r);
     g.stroke();
   }
+  // Middelste voetstuk met het unieke bronzen embleem.
+  fillCircleSimple(g, x, y - 1, 13, '#c3b69f');
+  fillCircleSimple(g, x, y - 2, 11, st.rim);
+  fillCircleSimple(g, x, y - 2, 9.5, '#7b5c3d');
+  drawEmblem(g, FOUNTAIN_EMBLEM[variant] || 'sun', x, y - 2.5, 7.4, st.metal, st.accent);
   for (let i = 0; i < 5; i++) {
     const a = t * 1.3 + i * 1.7;
-    fillCircleSimple(g, x + Math.cos(a) * (16 + i * 3), y + Math.sin(a * 1.3) * (12 + i * 2), 1.6, 'rgba(255,255,255,.8)');
+    fillCircleSimple(g, x + Math.cos(a) * (17 + i * 3), y + Math.sin(a * 1.3) * (14 + i * 2), 1.5, 'rgba(255,255,255,.8)');
   }
-  // rim highlights
+  // randglans
   g.strokeStyle = 'rgba(255,252,242,.6)'; g.lineWidth = 2.4;
   g.beginPath(); g.arc(x, y, 40, PI * 1.05, PI * 1.55); g.stroke();
 }
@@ -2524,6 +2880,7 @@ function drawFuelSign(g, p) {
 export function drawProp(g, p, time = 0, night = 0) {
   switch (p.type) {
     case 'fountain': return drawFountain(g, p, time);
+    case 'statue': return drawStatue(g, p);
     case 'table': return drawParasolTable(g, p);
     case 'bench': return drawBench(g, p);
     case 'flowerbed': return drawFlowerbed(g, p, time);

@@ -10,6 +10,7 @@ const S = WORLD_SCALE;
 export const GROUND_SCALE = 0.5;
 const sx = (v) => v * S;
 const sblob = (g, x, y, rx, ry, col) => softBlob(g, sx(x), sx(y), rx * S, ry * S, col);
+const fillCircleSimple = (g, x, y, r, fill) => fillEllipse(g, x, y, r, r, fill);
 
 /* Smooth trail through points using midpoint quadratic curves */
 function traceSmooth(ctx, pts) {
@@ -1081,6 +1082,146 @@ function drawRoads(g, world, rng) {
 /*  Paved areas                                                        */
 /* ------------------------------------------------------------------ */
 
+const PLAZA_MOTIF_PALETTES = {
+  sun: ['#c98548', '#3d8a8b', '#f6e8c8'], peak: ['#6f8290', '#4d6474', '#f4ead6'],
+  apple: ['#c85f4b', '#5f8a52', '#f7e6c4'], crown: ['#d6a23d', '#3e7f92', '#fff0c8'],
+  shell: ['#4f9aad', '#e8d8b8', '#fff4de'], tulip: ['#d56a86', '#6f9a5e', '#ffe7ef'],
+  willow: ['#5f8e6c', '#3f7a7a', '#e8e2c2'], fish: ['#3f8d9c', '#d27b52', '#f2e7ce'],
+  compass: ['#3f8f8c', '#d6a23d', '#f7ecd0'], flower: ['#d98aa8', '#e0b24a', '#fbe9d2'],
+  wave: ['#4c9db5', '#e6c06a', '#f1ead6'], star: ['#d6a23d', '#3f8f8c', '#f9efd6']
+};
+
+function drawPlazaMotif(g, a, cx, cy) {
+  const style = a.motifStyle || 'sun';
+  const pal = PLAZA_MOTIF_PALETTES[style] || PLAZA_MOTIF_PALETTES.sun;
+  const R = Math.min(120, Math.max(46, Math.min(a.w, a.h) * 0.3));
+  g.save();
+  fillEllipse(g, cx, cy, R * 1.16, R * 1.04, 'rgba(255,250,236,.24)');
+  ellipse(g, cx, cy, R * 1.16, R * 1.04);
+  g.strokeStyle = pal[0]; g.globalAlpha = 0.5; g.lineWidth = 3.5; g.stroke();
+  ellipse(g, cx, cy, R * 0.92, R * 0.82);
+  g.strokeStyle = pal[2]; g.globalAlpha = 0.55; g.lineWidth = 3; g.stroke();
+  ellipse(g, cx, cy, R * 0.84, R * 0.75);
+  g.strokeStyle = pal[1]; g.globalAlpha = 0.35; g.lineWidth = 1.8; g.stroke();
+  g.globalAlpha = 0.55;
+  if (style === 'peak') {
+    for (let i = -1; i <= 1; i++) {
+      const px = cx + i * R * 0.42, hh = i === 0 ? R * 0.62 : R * 0.44;
+      g.beginPath();
+      g.moveTo(px - R * 0.3, cy + R * 0.32);
+      g.lineTo(px, cy - hh);
+      g.lineTo(px + R * 0.3, cy + R * 0.32);
+      g.closePath();
+      g.fillStyle = i === 0 ? pal[1] : pal[0];
+      g.fill();
+      g.beginPath();
+      g.moveTo(px - R * 0.1, cy - hh * 0.58);
+      g.lineTo(px, cy - hh);
+      g.lineTo(px + R * 0.1, cy - hh * 0.58);
+      g.closePath();
+      g.fillStyle = pal[2]; g.fill();
+    }
+  } else if (style === 'apple') {
+    fillCircleSimple(g, cx - R * 0.2, cy + R * 0.05, R * 0.36, pal[0]);
+    fillCircleSimple(g, cx + R * 0.2, cy + R * 0.05, R * 0.36, pal[0]);
+    g.strokeStyle = pal[1]; g.lineWidth = 5; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(cx, cy - R * 0.2); g.quadraticCurveTo(cx + R * 0.06, cy - R * 0.5, cx + R * 0.3, cy - R * 0.62); g.stroke();
+    g.fillStyle = pal[1];
+    g.beginPath(); g.ellipse(cx - R * 0.16, cy - R * 0.42, R * 0.22, R * 0.11, -0.5, 0, TAU); g.fill();
+  } else if (style === 'crown') {
+    g.beginPath();
+    g.moveTo(cx - R * 0.55, cy + R * 0.32);
+    g.lineTo(cx - R * 0.48, cy - R * 0.28);
+    g.lineTo(cx - R * 0.2, cy);
+    g.lineTo(cx, cy - R * 0.45);
+    g.lineTo(cx + R * 0.2, cy);
+    g.lineTo(cx + R * 0.48, cy - R * 0.28);
+    g.lineTo(cx + R * 0.55, cy + R * 0.32);
+    g.closePath();
+    g.fillStyle = pal[0]; g.fill();
+    for (const [dx, dy] of [[0, 0.42], [-0.48, -0.28], [0.48, -0.28], [0, -0.45]]) {
+      fillCircleSimple(g, cx + dx * R, cy + dy * R, R * 0.09, pal[1]);
+    }
+  } else if (style === 'shell') {
+    for (let i = 0; i < 7; i++) {
+      const an = PI + (i / 6) * PI;
+      g.strokeStyle = i % 2 ? pal[0] : pal[2]; g.lineWidth = 3; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(cx, cy + R * 0.42); g.lineTo(cx + Math.cos(an) * R * 0.68, cy + Math.sin(an) * R * 0.56 + R * 0.12); g.stroke();
+    }
+    g.beginPath(); g.arc(cx, cy + R * 0.38, R * 0.42, PI, TAU);
+    g.strokeStyle = pal[0]; g.lineWidth = 4; g.stroke();
+  } else if (style === 'tulip') {
+    g.strokeStyle = pal[1]; g.lineWidth = 5; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(cx, cy + R * 0.56); g.lineTo(cx, cy); g.stroke();
+    g.beginPath(); g.moveTo(cx, cy + R * 0.34); g.quadraticCurveTo(cx - R * 0.36, cy + R * 0.18, cx - R * 0.34, cy + R * 0.52); g.stroke();
+    g.beginPath(); g.moveTo(cx, cy + R * 0.34); g.quadraticCurveTo(cx + R * 0.36, cy + R * 0.18, cx + R * 0.34, cy + R * 0.52); g.stroke();
+    g.fillStyle = pal[0];
+    g.beginPath(); g.ellipse(cx, cy - R * 0.2, R * 0.18, R * 0.32, 0, 0, TAU); g.fill();
+    g.beginPath(); g.ellipse(cx - R * 0.22, cy - R * 0.16, R * 0.14, R * 0.26, -0.55, 0, TAU); g.fill();
+    g.beginPath(); g.ellipse(cx + R * 0.22, cy - R * 0.16, R * 0.14, R * 0.26, 0.55, 0, TAU); g.fill();
+  } else if (style === 'fish') {
+    g.fillStyle = pal[0];
+    g.beginPath(); g.ellipse(cx - R * 0.08, cy, R * 0.4, R * 0.22, 0, 0, TAU); g.fill();
+    g.beginPath(); g.moveTo(cx + R * 0.25, cy); g.lineTo(cx + R * 0.62, cy - R * 0.26); g.lineTo(cx + R * 0.62, cy + R * 0.26); g.closePath(); g.fill();
+    fillCircleSimple(g, cx - R * 0.28, cy - R * 0.05, R * 0.05, pal[2]);
+    g.strokeStyle = pal[1]; g.lineWidth = 3; g.lineCap = 'round';
+    for (const yy of [0.42, 0.58]) {
+      g.beginPath(); g.moveTo(cx - R * 0.56, cy + yy * R); g.quadraticCurveTo(cx - R * 0.22, cy + (yy - 0.14) * R, cx, cy + yy * R); g.quadraticCurveTo(cx + R * 0.26, cy + (yy + 0.12) * R, cx + R * 0.56, cy + yy * R); g.stroke();
+    }
+  } else if (style === 'compass') {
+    for (let i = 0; i < 8; i++) {
+      const an = i * PI / 4;
+      const len = i % 2 === 0 ? R * 0.7 : R * 0.42;
+      const w = i % 2 === 0 ? R * 0.13 : R * 0.08;
+      const c = Math.cos(an), s = Math.sin(an);
+      g.beginPath();
+      g.moveTo(cx + c * len, cy + s * len);
+      g.lineTo(cx + c * R * 0.13 - s * w, cy + s * R * 0.13 + c * w);
+      g.lineTo(cx + c * R * 0.13 + s * w, cy + s * R * 0.13 - c * w);
+      g.closePath();
+      g.fillStyle = i % 2 === 0 ? pal[0] : pal[1];
+      g.fill();
+    }
+    fillCircleSimple(g, cx, cy, R * 0.13, pal[2]);
+  } else if (style === 'willow') {
+    g.fillStyle = pal[0];
+    g.beginPath(); g.ellipse(cx, cy - R * 0.12, R * 0.44, R * 0.36, 0, 0, TAU); g.fill();
+    g.strokeStyle = pal[1]; g.lineWidth = 3.5; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(cx, cy + R * 0.48); g.lineTo(cx, cy - R * 0.08); g.stroke();
+    for (const dx of [-0.34, -0.18, 0, 0.18, 0.34]) {
+      g.beginPath(); g.moveTo(cx + dx * R, cy - R * 0.18); g.quadraticCurveTo(cx + dx * R * 1.1, cy + R * 0.1, cx + dx * R * 0.9, cy + R * 0.36); g.stroke();
+    }
+  } else if (style === 'flower') {
+    for (let i = 0; i < 8; i++) {
+      const an = (i / 8) * TAU;
+      fillEllipse(g, cx + Math.cos(an) * R * 0.32, cy + Math.sin(an) * R * 0.28, R * 0.17, R * 0.11, i % 2 ? pal[0] : pal[2], an);
+    }
+    fillCircleSimple(g, cx, cy, R * 0.16, pal[1]);
+  } else if (style === 'wave') {
+    g.strokeStyle = pal[0]; g.lineWidth = 4; g.lineCap = 'round';
+    for (let k = 0; k < 3; k++) {
+      const yy = cy + (k - 1) * R * 0.22 + R * 0.06;
+      g.beginPath();
+      g.moveTo(cx - R * 0.5, yy);
+      g.quadraticCurveTo(cx - R * 0.25, yy - R * 0.16, cx, yy);
+      g.quadraticCurveTo(cx + R * 0.25, yy + R * 0.16, cx + R * 0.5, yy);
+      g.stroke();
+    }
+    fillCircleSimple(g, cx + R * 0.36, cy - R * 0.36, R * 0.15, pal[1]);
+  } else if (style === 'star') {
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const an = -PI / 2 + i * PI / 5;
+      const rr = i % 2 === 0 ? R * 0.62 : R * 0.27;
+      if (i === 0) g.moveTo(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr);
+      else g.lineTo(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr);
+    }
+    g.closePath();
+    g.fillStyle = pal[0]; g.fill();
+  }
+  g.restore();
+}
+
 function drawPaved(g, world, rng, layer = 'base') {
   for (const a of world.pavedAreas) {
     if (layer === 'base' && a.type === 'asphalt') continue; // laadbaaien snijden na de wegen in de stoep
@@ -1118,6 +1259,12 @@ function drawPaved(g, world, rng, layer = 'base') {
         }
       }
       softBlob(g, a.x + a.w * 0.45, a.y + a.h * 0.4, a.w * 0.55, a.h * 0.55, 'rgba(255,247,228,0.25)');
+
+      // Eigen mozaïek per plein: elk dorp en elke stad heeft een ander
+      // streekembleem in de bestrating rond zijn fontein of middelpunt.
+      if (a.motif && a.id !== 'plaza') {
+        drawPlazaMotif(g, a, sx(a.motif[0]), sx(a.motif[1]));
+      }
 
       // Sun mosaic around the fountain on the main plaza. De kramen en het
       // meubilair houden hun lokale eindbeeldmaat, dus het mozaïek ook.

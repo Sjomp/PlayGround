@@ -100,17 +100,17 @@ export const expansion2Water = [
 ];
 
 export const expansion2Paved = [
-  { id: 'bollenplein', type: 'plaza', x: 840, y: 4058, w: 230, h: 156, r: 14, motif: [955, 4132] },
-  { id: 'wilgenTerras', type: 'plaza', x: 2130, y: 3652, w: 240, h: 76, r: 12, motif: [2250, 3688] },
-  { id: 'zuidkaaiPlein', type: 'plaza', x: 3680, y: 4058, w: 230, h: 156, r: 14, motif: [3795, 4132] },
+  { id: 'bollenplein', type: 'plaza', x: 840, y: 4058, w: 230, h: 156, r: 14, motif: [955, 4132], motifStyle: 'tulip' },
+  { id: 'wilgenTerras', type: 'plaza', x: 2130, y: 3652, w: 240, h: 76, r: 12, motif: [2250, 3688], motifStyle: 'willow' },
+  { id: 'zuidkaaiPlein', type: 'plaza', x: 3680, y: 4058, w: 230, h: 156, r: 14, motif: [3795, 4132], motifStyle: 'fish' },
 
   // Zonnehaven: stadhuisplein met fontein, vlak boven de eerste boulevard.
-  { id: 'zhStadhuisplein', type: 'plaza', x: 3150, y: 4308, w: 330, h: 132, r: 16, motif: [3315, 4374] },
+  { id: 'zhStadhuisplein', type: 'plaza', x: 3150, y: 4308, w: 330, h: 132, r: 16, motif: [3315, 4374], motifStyle: 'compass' },
 
   // Zonnehaven: drie buurtpleintjes tussen de boulevards, voor terrassen en groen.
-  { id: 'zhBinnenplein1', type: 'plaza', x: 3260, y: 4668, w: 220, h: 150, r: 14, motif: [3370, 4743] },
-  { id: 'zhBinnenplein2', type: 'plaza', x: 3760, y: 5028, w: 240, h: 150, r: 14, motif: [3880, 5103] },
-  { id: 'zhBinnenplein3', type: 'plaza', x: 3640, y: 5748, w: 220, h: 150, r: 14, motif: [3750, 5823] }
+  { id: 'zhBinnenplein1', type: 'plaza', x: 3260, y: 4668, w: 220, h: 150, r: 14, motif: [3370, 4743], motifStyle: 'flower' },
+  { id: 'zhBinnenplein2', type: 'plaza', x: 3760, y: 5028, w: 240, h: 150, r: 14, motif: [3880, 5103], motifStyle: 'wave' },
+  { id: 'zhBinnenplein3', type: 'plaza', x: 3640, y: 5748, w: 220, h: 150, r: 14, motif: [3750, 5823], motifStyle: 'star' }
 ];
 
 export const expansion2Paths = [
@@ -756,7 +756,8 @@ export const expansion2Props = [
   ep('crate', 712, 3760, { s: 20, color: '#c99a5e', kind: 'produce' }, circle(13)),
 
   /* --- Bollenvallei: bollenplein --- */
-  ep('fountain', 955, 4132, { r: 28 }, circle(29)),
+  ep('fountain', 955, 4132, { r: 28, variant: 'tulip' }, circle(29)),
+  ep('statue', 976, 4136, { r: 16, variant: 'tulip' }, circle(17)),
   ep('stall', 890, 4090, { w: 64, h: 40, colors: ['#f7b4c8', '#fff2de'], goods: 'flowers', icon: 'flower' }, rect(64, 40)),
   ep('stall', 1020, 4090, { w: 64, h: 40, colors: ['#ffd166', '#fff2de'], goods: 'flowers', icon: 'flower' }, rect(64, 40)),
   ep('table', 880, 4165, { r: 14, parasol: '#ff7b5a', parasol2: '#fff4e2' }, circle(10)),
@@ -767,6 +768,7 @@ export const expansion2Props = [
   ep('bin', 1052, 4196, {}, circle(5)),
 
   /* --- Wilgenmeer: terras, westoever en noordoever --- */
+  ep('statue', 2250, 3688, { r: 19, variant: 'oak' }, circle(20)),
   ep('table', 2185, 3698, { r: 14, parasol: '#ffd166', parasol2: '#fff4e2' }, circle(10)),
   ep('table', 2315, 3698, { r: 14, parasol: '#3ba7a3', parasol2: '#fff4e2' }, circle(10)),
   ep('flowerbed', 2152, 3672, { r: 13, colors: ['#ffd166', '#ff9fb5', '#fff2f0'] }),
@@ -781,7 +783,8 @@ export const expansion2Props = [
   /* --- Zuidkaai: velden en plein --- */
   ep('scarecrow', 3330, 3700, { hat: '#e9c56b' }, circle(7)),
   ep('haybale', 3590, 3840, { r: 15 }, circle(14)),
-  ep('fountain', 3795, 4132, { r: 28 }, circle(29)),
+  ep('fountain', 3795, 4132, { r: 28, variant: 'fish' }, circle(29)),
+  ep('statue', 3815, 4136, { r: 16, variant: 'fish' }, circle(17)),
   ep('stall', 3730, 4090, { w: 64, h: 40, colors: ['#f26b5b', '#fff2de'], goods: 'flowers', icon: 'flower' }, rect(64, 40)),
   ep('stall', 3860, 4090, { w: 64, h: 40, colors: ['#45b8bd', '#fff2de'], goods: 'flowers', icon: 'flower' }, rect(64, 40)),
   ep('table', 3735, 4165, { r: 14, parasol: '#ffd166', parasol2: '#fff4e2' }, circle(10)),
@@ -821,7 +824,8 @@ export const expansion2Props = [
   ep('bench', 175, 5628, { angle: 0.5, color: '#c98d55' }, circle(9)),
 
   /* --- Zonnehaven: stadhuisplein --- */
-  ep('fountain', 3315, 4374, { r: 26 }, circle(27)),
+  ep('fountain', 3315, 4374, { r: 26, variant: 'compass' }, circle(27)),
+  ep('statue', 3295, 4374, { r: 17, variant: 'compass' }, circle(18)),
   ep('table', 3210, 4374, { r: 14, parasol: '#ff7b5a', parasol2: '#fff4e2' }, circle(10)),
   ep('table', 3420, 4374, { r: 14, parasol: '#3ba7a3', parasol2: '#fff4e2' }, circle(10)),
   ep('bench', 3315, 4328, { angle: 0, color: '#c98d55' }, circle(9)),
@@ -832,6 +836,7 @@ export const expansion2Props = [
   ep('flowerbed', 3455, 4418, { r: 14, colors: ['#c5b3ff', '#ffd166', '#fff5e2'] }),
 
   /* --- Zonnehaven: drie buurtpleintjes tussen de boulevards --- */
+  ep('statue', 3354, 4743, { r: 15, variant: 'flower' }, circle(16)),
   ep('table', 3300, 4745, { r: 14, parasol: '#ffd166', parasol2: '#fff4e2' }, circle(10)),
   ep('table', 3440, 4745, { r: 14, parasol: '#cf5d80', parasol2: '#fff4e2' }, circle(10)),
   ep('bench', 3370, 4692, { angle: 0, color: '#c98d55' }, circle(9)),
@@ -840,6 +845,7 @@ export const expansion2Props = [
   ep('flowerbed', 3450, 4698, { r: 13, colors: ['#c5b3ff', '#ffd166', '#fff5e2'] }),
   ep('flowerbed', 3370, 4743, { r: 14, colors: ['#ff9fb5', '#fff5e2', '#ffd166'] }),
 
+  ep('statue', 3880, 5103, { r: 18, variant: 'wave' }, circle(19)),
   ep('table', 3815, 5110, { r: 14, parasol: '#45b8bd', parasol2: '#fff4e2' }, circle(10)),
   ep('table', 3945, 5110, { r: 14, parasol: '#f2b33d', parasol2: '#fff4e2' }, circle(10)),
   ep('bench', 3880, 5055, { angle: 0, color: '#c98d55' }, circle(9)),
@@ -848,6 +854,7 @@ export const expansion2Props = [
   ep('flowerbed', 3975, 5062, { r: 12, colors: ['#c5b3ff', '#ffd166', '#fff5e2'] }),
   ep('bin', 3988, 5148, {}, circle(5)),
 
+  ep('statue', 3750, 5823, { r: 18, variant: 'star' }, circle(19)),
   ep('table', 3685, 5825, { r: 14, parasol: '#ff7b5a', parasol2: '#fff4e2' }, circle(10)),
   ep('table', 3815, 5825, { r: 14, parasol: '#3ba7a3', parasol2: '#fff4e2' }, circle(10)),
   ep('bench', 3750, 5772, { angle: 0, color: '#c98d55' }, circle(9)),

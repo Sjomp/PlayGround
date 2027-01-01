@@ -4049,7 +4049,7 @@ const PROP_STATIC = new Set([
   'table', 'bench', 'flowerbed', 'stall', 'planter', 'haybale', 'scarecrow', 'crate', 'gazebo',
   'tent', 'camper', 'mushrooms', 'sign', 'beachset', 'cart', 'farmstand', 'telescope', 'rock',
   'bin', 'hydrant', 'barrel', 'rope', 'buoy', 'woodpile', 'picnicbasket',
-  'fuelpump', 'fuelKiosk', 'fuelSign'
+  'fuelpump', 'fuelKiosk', 'fuelSign', 'statue'
 ]);
 function drawPropFast(g, p, time, night) {
   if (!PROP_STATIC.has(p.type)) { drawProp(g, p, time, night); return; }
