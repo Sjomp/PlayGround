@@ -124,19 +124,43 @@ function fillCircleSimple(g, x, y, r, fill) {
   g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = fill; g.fill();
 }
 
+export function buildingRise(b) {
+  const levels = Math.max(1, Math.floor(Number(b.levels) || 1));
+  if (levels <= 1) return 0;
+  return Math.min(70, (levels - 1) * 14);
+}
+
 export function drawBuilding(g, b, time, night = 0) {
   const { x, y, w, h } = b;
   const front = 18;
   const roofStyle = b.roofStyle || 'hip';
   const isFlat = roofStyle === 'flat';
+  const levels = Math.max(1, Math.floor(Number(b.levels) || 1));
+  const rise = buildingRise(b);
+  const roofY = y - rise;
   g.save();
   // ground shadow
   g.fillStyle = 'rgba(22,42,34,.24)';
-  roundRectPath(g, x - 8, y - 4, w + 18, h + front + 14, 12);
+  roundRectPath(g, x - 8, roofY + 4, w + 18, h + rise + front + 10, 12);
   g.fill();
 
   // facade front strip (walls, doors, windows)
   const fy = y + h;
+  if (rise > 0) {
+    const wallTop = roofY + h - 4;
+    const wallGradUp = g.createLinearGradient(0, wallTop, 0, fy + front);
+    wallGradUp.addColorStop(0, shadeHex(b.wall, -0.03));
+    wallGradUp.addColorStop(1, shadeHex(b.wall, -0.18));
+    g.fillStyle = wallGradUp;
+    g.fillRect(x + 3, wallTop, w - 6, fy + front - wallTop);
+    const sideShade = g.createLinearGradient(x + 3, 0, x + w - 3, 0);
+    sideShade.addColorStop(0, 'rgba(40,30,22,.2)');
+    sideShade.addColorStop(0.12, 'rgba(40,30,22,0)');
+    sideShade.addColorStop(0.88, 'rgba(40,30,22,0)');
+    sideShade.addColorStop(1, 'rgba(40,30,22,.15)');
+    g.fillStyle = sideShade;
+    g.fillRect(x + 3, wallTop, w - 6, fy + front - wallTop);
+  }
   const wallGrad = g.createLinearGradient(0, fy, 0, fy + front);
   wallGrad.addColorStop(0, b.wall);
   wallGrad.addColorStop(1, shadeHex(b.wall, -0.18));
@@ -151,28 +175,28 @@ export function drawBuilding(g, b, time, night = 0) {
   g.fillRect(x + w - 9, fy + 3, 6, front - 4);
 
   // roof base
-  const rg = g.createLinearGradient(x, y, x + w, y + h);
+  const rg = g.createLinearGradient(x, roofY, x + w, roofY + h);
   rg.addColorStop(0, b.roof || '#c25f47');
   rg.addColorStop(1, b.roof2 || shadeHex(b.roof || '#c25f47', -0.2));
   g.fillStyle = rg;
-  roundRectPath(g, x, y, w, h + 5, 9);
+  roundRectPath(g, x, roofY, w, h + 5, 9);
   g.fill();
 
   // roof texture: dakpannen, riet, plat dak of hout
   g.save();
-  roundRectPath(g, x, y, w, h + 5, 9);
+  roundRectPath(g, x, roofY, w, h + 5, 9);
   g.clip();
   const roofCol = b.roof || '#c25f47';
   if (isFlat) {
     // Modern plat dak met dakrand en naden.
     g.fillStyle = 'rgba(255,255,255,.06)';
-    g.fillRect(x + 8, y + 8, w - 16, h - 12);
+    g.fillRect(x + 8, roofY + 8, w - 16, h - 12);
     g.strokeStyle = 'rgba(35,40,46,.22)';
     g.lineWidth = 1.2;
-    for (let yy = y + 20; yy < y + h; yy += 22) {
+    for (let yy = roofY + 20; yy < roofY + h; yy += 22) {
       g.beginPath(); g.moveTo(x + 10, yy); g.lineTo(x + w - 10, yy); g.stroke();
     }
-    roundRectPath(g, x + 8, y + 8, w - 16, h - 12, 5);
+    roundRectPath(g, x + 8, roofY + 8, w - 16, h - 12, 5);
     g.strokeStyle = 'rgba(255,250,240,.22)';
     g.lineWidth = 2;
     g.stroke();
@@ -181,7 +205,7 @@ export function drawBuilding(g, b, time, night = 0) {
     g.lineCap = 'round';
     const bands = Math.max(6, Math.round(h / 12));
     for (let i = 0; i < bands; i++) {
-      const yy = y + (i + 0.5) * (h / bands);
+      const yy = roofY + (i + 0.5) * (h / bands);
       g.strokeStyle = i % 2 ? 'rgba(255,232,186,.16)' : 'rgba(70,48,26,.18)';
       g.lineWidth = 2.2;
       g.beginPath();
@@ -197,7 +221,7 @@ export function drawBuilding(g, b, time, night = 0) {
   } else {
     const rows = Math.max(5, Math.round(h / 17));
     for (let i = 0; i < rows; i++) {
-      const yy = y + (i + 0.35) * (h / rows);
+      const yy = roofY + (i + 0.35) * (h / rows);
       g.fillStyle = i % 2 ? 'rgba(255,255,255,.075)' : 'rgba(45,25,20,.075)';
       g.fillRect(x, yy, w, h / rows * 0.5);
       g.strokeStyle = 'rgba(50,28,22,.16)';
@@ -211,25 +235,25 @@ export function drawBuilding(g, b, time, night = 0) {
     }
   }
   // sunlit slope
-  const ridgeGrad = g.createLinearGradient(x, y, x + w * 0.5, y + h);
+  const ridgeGrad = g.createLinearGradient(x, roofY, x + w * 0.5, roofY + h);
   ridgeGrad.addColorStop(0, 'rgba(255,244,214,.3)');
   ridgeGrad.addColorStop(0.45, 'rgba(255,244,214,0)');
   g.fillStyle = ridgeGrad;
-  g.fillRect(x, y, w, h);
+  g.fillRect(x, roofY, w, h);
 
   if (!isFlat) {
     // dakvorm: horizontale nok, kruisgevel, topgevel of schilddak
-    const ry = y + h * 0.3;
+    const ry = roofY + h * 0.3;
     g.lineCap = 'round';
     if (roofStyle === 'gable') {
       g.strokeStyle = 'rgba(255,240,215,.34)';
       g.lineWidth = 4;
-      g.beginPath(); g.moveTo(x + w / 2, y + 7); g.lineTo(x + w / 2, y + h - 2); g.stroke();
+      g.beginPath(); g.moveTo(x + w / 2, roofY + 7); g.lineTo(x + w / 2, roofY + h - 2); g.stroke();
       g.strokeStyle = 'rgba(40,22,18,.28)';
       g.lineWidth = 2;
-      g.beginPath(); g.moveTo(x + w / 2 + 3, y + 10); g.lineTo(x + w / 2 + 3, y + h); g.stroke();
+      g.beginPath(); g.moveTo(x + w / 2 + 3, roofY + 10); g.lineTo(x + w / 2 + 3, roofY + h); g.stroke();
       g.fillStyle = 'rgba(40,20,18,.14)';
-      g.beginPath(); g.moveTo(x, y + 8); g.lineTo(x + w / 2, y + 8); g.lineTo(x + w / 2, y + h + 4); g.lineTo(x, y + h + 4); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(x, roofY + 8); g.lineTo(x + w / 2, roofY + 8); g.lineTo(x + w / 2, roofY + h + 4); g.lineTo(x, roofY + h + 4); g.closePath(); g.fill();
     } else {
       g.strokeStyle = 'rgba(255,240,215,.34)';
       g.lineWidth = roofStyle === 'thatch' ? 5 : 3;
@@ -240,21 +264,21 @@ export function drawBuilding(g, b, time, night = 0) {
       if (roofStyle === 'cross') {
         g.strokeStyle = 'rgba(255,240,215,.3)';
         g.lineWidth = 3;
-        g.beginPath(); g.moveTo(x + w / 2, y + 7); g.lineTo(x + w / 2, y + h * 0.58); g.stroke();
+        g.beginPath(); g.moveTo(x + w / 2, roofY + 7); g.lineTo(x + w / 2, roofY + h * 0.58); g.stroke();
         g.strokeStyle = 'rgba(40,22,18,.22)';
         g.lineWidth = 1.5;
-        g.beginPath(); g.moveTo(x + w / 2 + 3, y + 10); g.lineTo(x + w / 2 + 3, y + h * 0.58); g.stroke();
+        g.beginPath(); g.moveTo(x + w / 2 + 3, roofY + 10); g.lineTo(x + w / 2 + 3, roofY + h * 0.58); g.stroke();
       }
       // hip / thatch side shading
       g.fillStyle = 'rgba(40,20,18,.2)';
-      g.beginPath(); g.moveTo(x, y + 8); g.lineTo(x + 16, y + 12); g.lineTo(x + 16, y + h + 4); g.lineTo(x, y + h + 4); g.closePath(); g.fill();
-      g.beginPath(); g.moveTo(x + w, y + 8); g.lineTo(x + w - 16, y + 12); g.lineTo(x + w - 16, y + h + 4); g.lineTo(x + w, y + h + 4); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(x, roofY + 8); g.lineTo(x + 16, roofY + 12); g.lineTo(x + 16, roofY + h + 4); g.lineTo(x, roofY + h + 4); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(x + w, roofY + 8); g.lineTo(x + w - 16, roofY + 12); g.lineTo(x + w - 16, roofY + h + 4); g.lineTo(x + w, roofY + h + 4); g.closePath(); g.fill();
       if (roofStyle === 'hip') {
         g.strokeStyle = 'rgba(40,22,18,.2)';
         g.lineWidth = 1.5;
         g.beginPath();
-        g.moveTo(x + 14, y + 8); g.lineTo(x + 24, ry);
-        g.moveTo(x + w - 14, y + 8); g.lineTo(x + w - 24, ry);
+        g.moveTo(x + 14, roofY + 8); g.lineTo(x + 24, ry);
+        g.moveTo(x + w - 14, roofY + 8); g.lineTo(x + w - 24, ry);
         g.stroke();
       }
     }
@@ -264,7 +288,7 @@ export function drawBuilding(g, b, time, night = 0) {
   if (b.solar) {
     const sw = Math.min(Math.max(42, w * 0.36), 78);
     const sh = Math.min(30, h * 0.3);
-    const px = x + 16, py = y + 13;
+    const px = x + 16, py = roofY + 13;
     roundRectPath(g, px, py, sw, sh, 3);
     g.fillStyle = '#284866';
     g.fill();
@@ -286,7 +310,7 @@ export function drawBuilding(g, b, time, night = 0) {
     for (let i = 0; i < dormers; i++) {
       const fx = dormers === 1 ? 0.5 : 0.28 + (0.44 * i) / (dormers - 1);
       const cx = x + w * fx;
-      const dy = y + h * 0.38;
+      const dy = roofY + h * 0.38;
       const dw = 22, dh = 15;
       roundRectPath(g, cx - dw / 2, dy, dw, dh, 3);
       g.fillStyle = shadeHex(b.wall || '#fbf0db', -0.05);
@@ -313,13 +337,13 @@ export function drawBuilding(g, b, time, night = 0) {
     }
   }
 
-  // Extra verdiepingsramen op de dakvoet (voor hoge herenhuizen, flats en villa's).
-  const levelRows = b.levels && b.levels > 1 ? Math.min(4, b.levels - 1) : (b.upperRow ? 1 : 0);
+  // Extra ramen op de dakvoet voor enkelvoudige huizen met een zolderrij.
+  const levelRows = rise === 0 && b.upperRow ? 1 : 0;
   if (levelRows > 0) {
     const count = Math.max(2, Math.floor(w / 42));
     for (let row = 0; row < levelRows; row++) {
-      const yy = y + h - 24 - row * 19;
-      if (yy < y + 8) break;
+      const yy = roofY + h - 24 - row * 19;
+      if (yy < roofY + 8) break;
       if (row > 0) {
         // Subtiele verdiepingsband tussen de woonlagen.
         g.fillStyle = 'rgba(28,34,38,.12)';
@@ -346,7 +370,7 @@ export function drawBuilding(g, b, time, night = 0) {
     const pw = Math.round(Math.min(w * 0.36, 68));
     const ph = Math.round(Math.min(h * 0.24, 30));
     const px = x + w / 2 - pw / 2;
-    const py = y + Math.max(12, h * 0.16);
+    const py = roofY + Math.max(12, h * 0.16);
     roundRectPath(g, px + 4, py + 5, pw, ph, 6);
     g.fillStyle = 'rgba(18,24,28,.22)';
     g.fill();
@@ -373,7 +397,7 @@ export function drawBuilding(g, b, time, night = 0) {
 
   // Rond hoektorentje bij een torenhuis.
   if (roofStyle === 'tower') {
-    const tx = x + 21, ty = y + 23, tr = 18;
+    const tx = x + 21, ty = roofY + 23, tr = 18;
     g.fillStyle = 'rgba(22,42,34,.22)';
     g.beginPath(); g.arc(tx + 3, ty + 4, tr, 0, TAU); g.fill();
     g.beginPath(); g.arc(tx, ty, tr, 0, TAU);
@@ -400,21 +424,59 @@ export function drawBuilding(g, b, time, night = 0) {
   }
 
   // roof outline
-  roundRectPath(g, x + 1.5, y + 1.5, w - 3, h + 3, 8);
+  roundRectPath(g, x + 1.5, roofY + 1.5, w - 3, h + 3, 8);
   g.strokeStyle = 'rgba(50,28,20,.42)';
   g.lineWidth = 3;
   g.stroke();
-  roundRectPath(g, x + 2.5, y + 2.5, w - 5, h + 1, 7);
+  roundRectPath(g, x + 2.5, roofY + 2.5, w - 5, h + 1, 7);
   g.strokeStyle = 'rgba(255,240,215,.28)';
   g.lineWidth = 1.4;
   g.stroke();
 
+  // Verdiepingsgevel: de bovenverdiepingen lopen zichtbaar tot aan het dak.
+  if (rise > 0) {
+    const rows = Math.max(1, levels - 1);
+    const facadeTop = roofY + h + 5;
+    const facadeH = Math.max(6, fy - facadeTop);
+    const rowH = facadeH / rows;
+    const count = Math.max(2, Math.floor((w - 28) / 34));
+    for (let row = 0; row < rows; row++) {
+      const bandY = facadeTop + row * rowH;
+      if (row > 0) {
+        g.fillStyle = 'rgba(30,36,40,.18)';
+        g.fillRect(x + 4, bandY, w - 8, 1.5);
+        g.fillStyle = 'rgba(255,248,232,.2)';
+        g.fillRect(x + 4, bandY + 1.5, w - 8, 1);
+      }
+      const wh = clamp(rowH * 0.62, 6, 10);
+      const wy = bandY + (rowH - wh) * 0.48;
+      for (let i = 0; i < count; i++) {
+        const wx = x + 18 + i * ((w - 36 - 14) / Math.max(1, count - 1 || 1));
+        roundRectPath(g, wx, wy, 14, wh, 2);
+        g.fillStyle = `rgba(${Math.round(lerp(120, 255, night))},${Math.round(lerp(190, 214, night))},${Math.round(lerp(214, 130, night))},.95)`;
+        g.fill();
+        g.strokeStyle = 'rgba(255,250,240,.85)';
+        g.lineWidth = 1.4;
+        g.stroke();
+        g.strokeStyle = 'rgba(70,58,46,.38)';
+        g.lineWidth = 1;
+        g.beginPath(); g.moveTo(wx + 7, wy); g.lineTo(wx + 7, wy + wh); g.stroke();
+      }
+    }
+    // Kroonlijst tussen de woonlagen en de begane grond.
+    g.fillStyle = 'rgba(40,30,22,.24)';
+    g.fillRect(x + 3, fy - 2.5, w - 6, 2.5);
+    g.fillStyle = 'rgba(255,248,232,.3)';
+    g.fillRect(x + 3, fy - 4, w - 6, 1.5);
+  }
+
   // eave shadow over facade
-  const ev = g.createLinearGradient(0, fy, 0, fy + 11);
+  const eaveY = rise > 0 ? roofY + h + 1 : fy;
+  const ev = g.createLinearGradient(0, eaveY, 0, eaveY + 11);
   ev.addColorStop(0, 'rgba(28,20,16,.48)');
   ev.addColorStop(1, 'rgba(28,20,16,0)');
   g.fillStyle = ev;
-  g.fillRect(x + 2, fy, w - 4, 12);
+  g.fillRect(x + 2, eaveY, w - 4, 12);
 
   // door(s) & windows along facade
   const doorW = b.kind === 'townhall' ? 24 : 18;
@@ -489,7 +551,7 @@ export function drawBuilding(g, b, time, night = 0) {
 
   // signage plaque above door or on roof front
   if (b.icon) {
-    const plaqueX = x + 16, plaqueY = y + h - 26;
+    const plaqueX = x + 16, plaqueY = roofY + h - 26;
     g.save();
     g.translate(plaqueX + 16, plaqueY + 13);
     // hanging sign with two chains
@@ -506,7 +568,7 @@ export function drawBuilding(g, b, time, night = 0) {
   if (b.kind === 'townhall') {
     // cupola with clock
     g.save();
-    g.translate(x + w / 2, y + h * 0.32);
+    g.translate(x + w / 2, roofY + h * 0.32);
     shadow(g, 26, 12, 0.25);
     roundRectPath(g, -22, -22, 44, 44, 8);
     g.fillStyle = '#f5e8cf'; g.fill();
@@ -521,25 +583,25 @@ export function drawBuilding(g, b, time, night = 0) {
     // flags
     for (const fx of [x + 15, x + w - 15]) {
       g.strokeStyle = '#7a5a3a'; g.lineWidth = 2.5;
-      g.beginPath(); g.moveTo(fx, y + 10); g.lineTo(fx, y - 12); g.stroke();
+      g.beginPath(); g.moveTo(fx, roofY + 10); g.lineTo(fx, roofY - 12); g.stroke();
       g.fillStyle = fx < x + w / 2 ? '#ef6f5b' : '#3ba7a3';
-      g.beginPath(); g.moveTo(fx, y - 12); g.lineTo(fx + 15, y - 8); g.lineTo(fx, y - 3); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(fx, roofY - 12); g.lineTo(fx + 15, roofY - 8); g.lineTo(fx, roofY - 3); g.closePath(); g.fill();
     }
   }
   if (b.kind === 'shop' || b.kind === 'barn' || b.kind === 'cottage' || b.kind === 'farmhouse' || b.kind === 'house') {
     // chimney with smoke hint
-    const cx = x + w - 26, cy = y + 18;
+    const cx = x + w - 26, cy = roofY + 18;
     roundRectPath(g, cx - 8, cy - 10, 16, 20, 4);
     g.fillStyle = '#a8765a'; g.fill();
     g.strokeStyle = 'rgba(50,32,24,.5)'; g.lineWidth = 2; g.stroke();
     roundRectPath(g, cx - 10, cy - 12, 20, 7, 3);
     g.fillStyle = '#c99474'; g.fill();
     // skylight
-    roundRectPath(g, x + 24, y + h * 0.42, 22, 15, 4);
+    roundRectPath(g, x + 24, roofY + h * 0.42, 22, 15, 4);
     g.fillStyle = 'rgba(160,215,230,.8)'; g.fill();
     g.strokeStyle = 'rgba(255,255,255,.65)'; g.lineWidth = 2; g.stroke();
     g.strokeStyle = 'rgba(80,100,110,.35)'; g.lineWidth = 1;
-    g.beginPath(); g.moveTo(x + 35, y + h * 0.42); g.lineTo(x + 35, y + h * 0.42 + 15); g.stroke();
+    g.beginPath(); g.moveTo(x + 35, roofY + h * 0.42); g.lineTo(x + 35, roofY + h * 0.42 + 15); g.stroke();
   }
   if (b.kind === 'farmhouse') {
     // front porch
