@@ -233,8 +233,8 @@ expansionBuildingList.push({
 
 // Stadsblok A (west): woningen, boetiek en een groene stadstuin.
 const dsBlockA = [
-  ['dsA1', 'Stadswoning 1', 13302, 7600, 124, 84, 0],
-  ['dsA2', 'Stadswoning 2', 13450, 7600, 120, 86, 1],
+  ['dsA1', 'Stadswoning 1', 13302, 7605, 124, 84, 0],
+  ['dsA2', 'Stadswoning 2', 13450, 7605, 120, 86, 1],
   ['dsA4', 'Stadswoning 4', 13450, 7782, 118, 84, 2],
   ['dsA5', 'Stadswoning 5', 13302, 8360, 122, 86, 3],
   ['dsA6', 'Stadswoning 6', 13450, 8362, 124, 84, 4],
@@ -253,8 +253,8 @@ expansionBuildingList.push(shopB(
 
 // Stadsblok B (oost): twee kolommen stadswoningen, met bakkerij op de hoek.
 const dsBlockB = [
-  ['dsB1', 13842, 7600, 126, 86, 5],
-  ['dsB2', 14050, 7600, 122, 86, 6],
+  ['dsB1', 13842, 7605, 126, 86, 5],
+  ['dsB2', 14050, 7605, 122, 86, 6],
   ['dsB3', 13842, 7750, 124, 84, 0],
   ['dsB4', 14050, 7750, 122, 86, 1],
   ['dsB5', 13842, 8050, 124, 84, 2],
