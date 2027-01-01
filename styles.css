@@ -1174,9 +1174,9 @@ body.touch-ui #dialogue { width: min(620px, calc(100vw - 20px)); }
 .v-layout { display: grid; grid-template-columns: minmax(300px, 0.92fr) minmax(0, 1.08fr); gap: 16px; min-height: 0; flex: 1; overflow: hidden; }
 .v-preview { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; padding-right: 2px; }
 .showroom-frame {
-  position: relative; border-radius: 18px; overflow: hidden; border: 1px solid rgba(255,244,214,.22);
+  position: sticky; top: 0; z-index: 3; border-radius: 18px; overflow: hidden; border: 1px solid rgba(255,244,214,.22);
   background: #173f3d; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 12px 26px rgba(8,30,28,.24);
-  flex: none; height: clamp(220px, 31vh, 310px);
+  flex: none; height: clamp(200px, 29vh, 270px);
 }
 #showroom-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 #showroom-canvas:active { cursor: grabbing; }
@@ -1287,18 +1287,20 @@ body.touch-ui #dialogue { width: min(620px, calc(100vw - 20px)); }
   .vehicles-head .routes-purse { display: none; }
   .v-tabs { gap: 5px; }
   .v-tab { padding: 6px 10px; font-size: 11.5px; }
-  .v-layout { grid-template-columns: 1fr; grid-auto-rows: max-content; align-content: start; overflow-y: auto; }
-  .v-preview { overflow: visible; min-height: auto; }
+  .v-layout { display: flex; flex-direction: column; overflow-y: auto; }
+  /* Preview uit elkaar halen zodat het bovenaanzicht als sticky item van de
+     scrollende kolom direct bovenaan in beeld blijft tijdens het tunen. */
+  .v-preview { display: contents; }
   .v-preview-info { flex: none; }
-  .showroom-frame { height: 195px; }
-  #v-panel { overflow: visible; min-height: auto; }
+  .showroom-frame { top: 0; z-index: 5; height: 150px; }
+  #v-panel { overflow: visible; min-height: auto; flex: none; }
   .v-opt-grid { grid-template-columns: 1fr; }
   .sh-stat { grid-template-columns: 86px 1fr 54px; }
 }
 
 @media (max-width: 520px) {
   .vehicles-card { padding: 14px 11px 12px; }
-  .showroom-frame { height: 168px; border-radius: 14px; }
+  .showroom-frame { height: 132px; border-radius: 14px; }
   .v-preview-info { padding: 10px; }
   .v-preview-title h3 { font-size: 17px; }
   .v-card { padding: 8px 9px; gap: 8px; }

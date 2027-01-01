@@ -35,7 +35,7 @@ import {
   getFuelCapacity, getFuelPer100Km, normalizeVehicleFuel
 } from './vehicles.js';
 import { findNearestStationService, STATION_TRUCK_RANGE } from './stations.js';
-import { drawShowroom3D, showroomStatsHtml } from './showroom.js';
+import { drawShowroomTopDown, showroomStatsHtml } from './showroom.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -289,7 +289,7 @@ const G = {
   truck: starterVehicle,
   ownedVehicles: [starterVehicle],
   trailer: null,
-  vehicleModal: { mode: 'dealer', tab: 'dealer', previewKey: null, selectedUid: 'voertuig-start', previewModelId: 'bakwagen-12', filter: 'all', draft: null, yaw: 0.72, pitch: 0.34, dragging: false, dragX: 0, dragY: 0, lastT: 0 },
+  vehicleModal: { mode: 'dealer', tab: 'dealer', previewKey: null, selectedUid: 'voertuig-start', previewModelId: 'bakwagen-12', filter: 'all', draft: null, yaw: -0.35, dragging: false, dragX: 0, dragY: 0, lastT: 0 },
   cam: { x: 1080 * S, y: 1020 * S, zoom: 0.8 },
   camTarget: { x: 1080 * S, y: 1020 * S, zoom: 0.8 },
   speedZoom: 0,
@@ -1499,13 +1499,11 @@ function drawVehicleShowroom() {
   const canvas = $('showroom-canvas');
   if (!canvas) return;
   const v = modalPreviewVehicle();
-  drawShowroom3D(canvas, v, { yaw: vm.yaw, pitch: vm.pitch, time: G.animTime });
+  drawShowroomTopDown(canvas, v, { angle: vm.yaw, time: G.animTime });
 }
 
-function updateShowroom(dt) {
+function updateShowroom() {
   if (G.modalOpen !== 'modal-vehicles') return;
-  const vm = G.vehicleModal;
-  if (!vm.dragging) vm.yaw += dt * 0.42;
   drawVehicleShowroom();
 }
 
@@ -1536,7 +1534,7 @@ function updateVehiclePreview() {
     capEl.innerHTML = txt;
   }
   const badgeEl = $('showroom-badge');
-  if (badgeEl) badgeEl.textContent = vm.tab === 'dealer' ? '3D-showroom · nieuw' : '3D-showroom';
+  if (badgeEl) badgeEl.textContent = vm.tab === 'dealer' ? 'Bovenaanzicht · nieuw' : 'Bovenaanzicht';
 }
 
 function dealerPanelHtml() {
@@ -1565,7 +1563,7 @@ function dealerPanelHtml() {
   const ownedSame = G.ownedVehicles.filter((v) => v.modelId === m.id).length;
   return `
     <div class="v-filter-row">${filters}</div>
-    <p class="v-panel-intro">Kies een model en bekijk het draaibaar in de showroom. Accessoires en trailers verhogen later je totale laadcapaciteit.</p>
+    <p class="v-panel-intro">Kies een model en bekijk het van bovenaf in de showroom. Accessoires en trailers verhogen later je totale laadcapaciteit.</p>
     <div class="v-list">${cards}</div>
     <div class="v-actions">
       <div class="v-action-copy">
@@ -1889,12 +1887,11 @@ function bindVehicleModalUI() {
   canvas.addEventListener('pointermove', (e) => {
     const vm = G.vehicleModal;
     if (!vm.dragging || G.modalOpen !== 'modal-vehicles') return;
-    const dx = e.clientX - vm.dragX, dy = e.clientY - vm.dragY;
-    if (!dx && !dy) return;
+    const dx = e.clientX - vm.dragX;
+    if (!dx) return;
     vm.dragX = e.clientX;
     vm.dragY = e.clientY;
     vm.yaw += dx * 0.009;
-    vm.pitch = clamp(vm.pitch + dy * 0.0035, 0.12, 0.72);
   });
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
