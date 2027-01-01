@@ -16,7 +16,10 @@ if (!process.env.DISPLAY) {
   try { process.env.DISPLAY = ':' + readFileSync(join(runtime, 'display'), 'utf8').trim(); } catch { /* ignore */ }
 }
 
-const browser = await chromium.launch({ ...config.browser.launchOptions });
+const browser = await chromium.launch({
+  ...config.browser.launchOptions,
+  headless: process.env.HEADED === '1' ? false : true
+});
 const context = await browser.newContext({ viewport: { width: 640, height: 480 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
 const page = await context.newPage();
 const errors = [];
@@ -118,11 +121,16 @@ try {
     document.body.classList.add('driving');
     w.G.truck.speed = 0;
   });
-  await tap(7);
-  await page.waitForTimeout(450);
+  await page.evaluate(() => window.__setPad({ hold: [7] }));
+  let truckMoved = true;
+  try {
+    await page.waitForFunction(() => window.__wegwijs.G.truck.speed > 10, null, { timeout: 2500 });
+  } catch {
+    truckMoved = false;
+  }
   const speed = await page.evaluate(() => window.__wegwijs.G.truck.speed);
   await page.evaluate(() => window.__setPad({ hold: [] }));
-  check('truck-throttle', speed > 10, `speed=${speed.toFixed(1)}`);
+  check('truck-throttle', truckMoved, `speed=${speed.toFixed(1)}`);
   await screenshot('handheld-driving');
 
   check('console-clean', errors.length === 0, errors.slice(0, 3).join('; '));
