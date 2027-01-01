@@ -16,6 +16,7 @@ export async function registerRun(env, state, check) {
       files: read('files-url'), preview,
       branch: `https://github.com/${env.GITHUB_REPOSITORY}/tree/opencode-checkpoints/${env.TRIGGER_ISSUE_NUMBER}` } }
   Object.assign(body, buildStats(directory))
+  if (read('checkpoint-state.json')) body.checkpoint_saved = true
   const resume = read('resume-status.json')
   if (resume) { const status = JSON.parse(resume).status; if (['fresh', 'restored'].includes(status)) body.resume_status = status }
   const expected = body.urls
