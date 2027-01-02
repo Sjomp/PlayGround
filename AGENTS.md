@@ -38,7 +38,7 @@ Base URL: https://models.ondev.store
 
 They can be chained: make or edit an image, turn it into a model, render it from the front, turn that render into a video, then animate the model with the video.
 
-All are asynchronous: create a job, poll it, then download the result. All jobs share one queue and run one at a time in the order received. No API key is needed.
+All are asynchronous: create a job, poll it, then download the result. All jobs share one queue and run one at a time in the order received. When capacity is busy, a job is retried for a few minutes before it fails. A job stops at the latest 15 minutes after it starts processing. No API key is needed.
 
 # Text to image (MiniMax-H3-Image)
 
@@ -63,7 +63,7 @@ Response `202 Accepted`:
 
     GET /v1/text-to-image/{id}
 
-Works as for images to 3D below, with `image_url` in place of `model_url`. The extra error code `image_failed` means the image could not be generated from this request.
+Works as for images to 3D below, with `image_url` in place of `model_url`. The error codes `capacity_unavailable` and `temporarily_unavailable` are explained there too. The extra error code `image_failed` means the image could not be generated from this request.
 
 ## 3. Download the image
 
@@ -124,7 +124,7 @@ Response `202 Accepted`:
 
 A succeeded job includes `model_url`. A failed job includes `error` with a `code` and a `message`:
 
-- `capacity_unavailable`: no capacity right now, try again later
+- `capacity_unavailable`: generation is busy right now, try again in a few minutes. The request itself was fine.
 - `temporarily_unavailable`: temporary problem, try again
 - `generation_failed`: the image could not be turned into a model
 
