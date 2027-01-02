@@ -1,3 +1,4 @@
+import { watchPublishedPage } from './published-page.mjs'
 import { paceFrames } from './capture-pace.mjs'
 import { startForCapture } from './capture-start.mjs'
 import captures from './wip-screenshots.cjs'
@@ -28,8 +29,8 @@ async function capture(launch, switchForWebGpu) {
     page.setDefaultTimeout(patience)
     await page.addInitScript(paceFrames)
     const failures = []
-    page.on('pageerror', error => { console.error(error.message); failures.push(error.message) })
-    page.on('response', response => { if (response.status() >= 400 && new URL(response.url()).origin === new URL(url).origin) failures.push(`HTTP ${response.status()}: ${response.url()}`) })
+    if (process.env.CAPTURE_STRICT === '1') await watchPublishedPage(page, url, failures)
+    else page.on('pageerror', error => console.error(error.message))
     const response = await page.goto(url, { waitUntil: 'load', timeout: patience }).catch(transient)
     if (!response?.ok()) throw Object.assign(new Error(`HTTP ${response?.status()} loading preview`), { exitCode: !response || [408, 429, 500, 502, 503, 504].includes(response.status()) ? 75 : 1 })
     await page.locator(process.env.CAPTURE_READY_SELECTOR || 'body').waitFor({ state: 'visible' })

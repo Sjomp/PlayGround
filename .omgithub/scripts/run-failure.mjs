@@ -25,6 +25,10 @@ export function modelFailureReason(log) {
 // Delivery problems happen after the AI finished; never blame an earlier model attempt for them.
 export function deliveryFailureReason(message) {
   const text = String(message || '')
+  const mismatch = text.match(/Preview port mismatch: python http\.server listens on (\d{1,5})\. Serve on PORT=(\d{1,5}) in start\.sh\./)
+  if (mismatch) return mismatch[0]
+  const syntax = text.match(/Published build failed: JavaScript syntax error(?: \(unexpected end of input\))?(?: in index\.html at \d{1,8}:\d{1,8})?/)
+  if (syntax) return syntax[0] + '. Check the published script before retrying.'
   if (/timed out/i.test(text)) return 'Publishing timed out: the game was not ready within 20 minutes of the AI finishing. Open the workflow logs for details.'
   if (/Incomplete production delivery/i.test(text)) return 'Publishing failed: the preview or screenshots were incomplete. Open the workflow logs for details.'
   if (/index\.html|package project|preview/i.test(text)) return 'Publishing failed: no playable game was produced. Open the workflow logs for details.'

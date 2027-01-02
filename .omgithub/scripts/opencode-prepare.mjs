@@ -67,6 +67,7 @@ export async function prepareRequest(event, env, fetcher = fetch) {
   if (!/^[a-f0-9]{40}$/.test(branch.commit?.sha || '')) throw new Error('The target branch has no valid commit.');
   // The site starts the run on the target branch. Someone can also start it by hand from another one.
   if (env.GITHUB_REF !== `refs/heads/${parsed.targetRef}`) {
+    if (env.OMGITHUB_HOST === 'colab') throw new Error('The target branch changed before Colab started. Retry this issue.')
     await api('/actions/workflows/opencode.yml/dispatches', {
       method: 'POST',
       body: JSON.stringify({ ref: parsed.targetRef, inputs: { issue_number: String(number) } }),

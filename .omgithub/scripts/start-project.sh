@@ -24,7 +24,7 @@ if [[ "${RESTART_APP:-false}" == true ]] || { [[ "$starting" == false ]] && { [[
   /usr/bin/time -p /usr/bin/printf '%s' "$current_commit" > "$OPENCODE_WEB_DIR/starting-commit"
   # Pass paths through tmux's environment; keep the script in the foreground.
   /usr/bin/time -p tmux new-session -d -s app-server -c "$PROJECT_DIR" \
-    -e "RUNTIME_DIR=${RUNTIME_DIR:?}" -e "OPENCODE_WEB_DIR=$OPENCODE_WEB_DIR" -e "PORT=$PORT" -e "STARTUP_LOG=$OPENCODE_WEB_DIR/app.log" \
+    -e "RUNTIME_DIR=${RUNTIME_DIR:?}" -e "OPENCODE_WEB_DIR=$OPENCODE_WEB_DIR" -e "PORT=$PORT" -e "APP_PORT=$PORT" -e "STARTUP_LOG=$OPENCODE_WEB_DIR/app.log" \
     'bash start.sh > "$STARTUP_LOG" 2>&1'
 fi
 ready=false
@@ -35,6 +35,15 @@ for ((attempt=0; attempt<(startup_timeout + 1) / 2; attempt++)); do
     break
   fi
   /usr/bin/time -p tmux has-session -t app-server 2>/dev/null || { echo 'Startup process exited. Inspect app.log.' >&2; exit 1; }
+  if [[ -d /proc/self ]] && pane="$(tmux display-message -p -t app-server '#{pane_pid}' 2>/dev/null)"; then
+    node "$RUNTIME_DIR/scripts/preview-listener.mjs" "$pane" || {
+      if [[ "$?" == 64 ]]; then
+        # A repaired start.sh must replace this server even at the same checkpoint.
+        rm -f "$OPENCODE_WEB_DIR/starting-commit"
+        exit 1
+      fi
+    }
+  fi
   /usr/bin/time -p sleep 2
 done
 [[ "$ready" == true ]] || { echo "Local startup failed after ${startup_timeout}s. Inspect app.log." >&2; exit 75; }

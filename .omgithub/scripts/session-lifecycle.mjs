@@ -42,11 +42,22 @@ function signalChild(proc, signal) {
   try { process.kill(-proc.pid, signal) } catch { try { proc.kill(signal) } catch {} }
 }
 
+// The receiver decodes the entire header. Stop only at a Unicode scalar boundary.
+function deploymentErrorHeader(error) {
+  let header = ''
+  for (const char of String(error).slice(0, 1001).toWellFormed()) {
+    const encoded = encodeURIComponent(char)
+    if (header.length + encoded.length > 1000) break
+    header += encoded
+  }
+  return header
+}
+
 export async function registerDeployment(env, state, generation, error = '', requestFetch = fetch) {
   const context = `run=${env.GITHUB_RUN_ID} attempt=${env.GITHUB_RUN_ATTEMPT || 1} state=${state} generation=${generation}`
   try {
     const response = await requestFetch(`${env.OMGITHUB_ORIGIN || 'https://omgithub.com'}/api/github/${env.GITHUB_REPOSITORY}/issues/${env.TRIGGER_ISSUE_NUMBER}/deployment`, {
-      method: 'POST', headers: { authorization: `Bearer ${env.OMGITHUB_CALLBACK_TOKEN || ''}`, 'x-omgithub-run': env.GITHUB_RUN_ID, 'x-omgithub-attempt': env.GITHUB_RUN_ATTEMPT || '1', 'x-omgithub-generation': String(generation), 'x-omgithub-state': state, 'x-omgithub-error': encodeURIComponent(error).slice(0, 1000) }, signal: AbortSignal.timeout(30000)
+      method: 'POST', headers: { authorization: `Bearer ${env.OMGITHUB_CALLBACK_TOKEN || ''}`, 'x-omgithub-run': env.GITHUB_RUN_ID, 'x-omgithub-attempt': env.GITHUB_RUN_ATTEMPT || '1', 'x-omgithub-generation': String(generation), 'x-omgithub-state': state, 'x-omgithub-error': deploymentErrorHeader(error) }, signal: AbortSignal.timeout(30000)
     })
     if (!response.ok) {
       const body = (await response.text()).slice(0, 2000).replace(/\s+/g, ' ').trim()

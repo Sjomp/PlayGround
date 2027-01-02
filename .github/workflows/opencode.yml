@@ -521,7 +521,9 @@ jobs:
             const fs = require('node:fs');
             const number = Number(process.env.TRIGGER_ISSUE_NUMBER);
             const statuses = ['in progress', 'validating', 'complete', 'failed'];
+            const prepared = process.env.OMGITHUB_HOST === 'colab' ? JSON.parse(process.env.LABELS_JSON) : null;
             for (const status of statuses) {
+              if (prepared && !prepared.includes(status)) continue;
               try {
                 await github.rest.issues.removeLabel({
                   owner: process.env.TARGET_OWNER, repo: process.env.TARGET_REPO,
@@ -850,7 +852,7 @@ jobs:
             require(`${process.env.RUNTIME_DIR}/.github/scripts/github-rate-observer.cjs`).attach(github, process.env.OPENCODE_WEB_DIR);
             const number = Number(process.env.TRIGGER_ISSUE_NUMBER);
             const [labelsResponse, issueResponse] = await Promise.all([
-              github.rest.issues.listLabelsOnIssue({
+              process.env.OMGITHUB_HOST === 'colab' ? null : github.rest.issues.listLabelsOnIssue({
                 owner: process.env.TARGET_OWNER,
                 repo: process.env.TARGET_REPO,
                 issue_number: number,
@@ -864,14 +866,16 @@ jobs:
                 issue_number: number
               })
             ]);
-            const names = labelsResponse.data.map(({ name }) => name);
+            const names = (labelsResponse?.data ?? issueResponse.data.labels).map(({ name }) => name);
             const modelLabels = names.filter((name) => name.startsWith('model/'));
             if (modelLabels.length > 1) {
               core.setFailed(`Expected at most one model/* label, found: ${modelLabels.join(', ')}`);
               return;
             }
             const { parseIssueRequest } = await import(`${process.env.RUNTIME_DIR}/scripts/issue-request.mjs`);
-            const { modelList } = parseIssueRequest(issueResponse.data);
+            let { modelList } = parseIssueRequest(issueResponse.data);
+            // A Retry can move an existing Actions issue to Colab.
+            if (process.env.OMGITHUB_HOST === 'colab') modelList = modelList?.filter(row => row.route !== 'warp');
             const { resolveRunModels } = await import(`${process.env.RUNTIME_DIR}/scripts/run-with-model-fallback.mjs`);
             const fusionEnabled = /^[a-f0-9]{40}$/.test(String(process.env.FUSION_PLUGIN_COMMIT || ''));
             let live = null;
